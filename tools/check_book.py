@@ -53,8 +53,19 @@ TONE_ERRORS = [
     r"下面我们来看",
     r"业界领先",
     r"遥遥领先",
+    r"十有八九",
+    r"死活",
+    r"抽丝剥茧",
 ]
 TONE_WARNS = [r"赋能", r"抓手", r"闭环打通", r"降本增效", r"颠覆"]
+# Inline bold is kept for list-item leads, whole-line labels and the opening callouts; elsewhere
+# the prose stays plain. Exclamation marks and absolute home paths never belong in the book.
+MAX_INLINE_BOLD = 3
+BOLD = re.compile(r"\*\*[^*\n]+?\*\*")
+BOLD_LEAD = re.compile(
+    r"^\s*(?:[-*+]\s+(?:\[[ x]\]\s+)?|\d+\.\s+|>\s*(?:🎯\s*)?(?:[-*]\s+)?)\*\*[^*\n]+?\*\*"
+)
+HOME_PATH = re.compile(r"/Users/[^/\s]+/|/home/[a-z][^/\s]*/")
 LEDGER = re.compile(r"账(?!单|户|号)")
 LEDGER_OK = re.compile(r"对账|转账|账务")
 
@@ -193,6 +204,7 @@ def check_article(path):
 
     body_prose = strip_code(body)
     errors += word_checks(body_prose, warns)
+    errors += [f"absolute home path {m.group(0)!r}" for m in HOME_PATH.finditer(text)]
     errors += math_checks(prose)
     return errors, warns
 
@@ -234,6 +246,19 @@ def word_checks(prose, warns):
         for hit in LEDGER.finditer(clean):
             ctx = clean[max(0, hit.start() - 15) : hit.end() + 15]
             errors.append(f"ledger metaphor {hit.group(0)!r} near: {ctx!r}")
+    for hit in re.finditer("！", prose):
+        ctx = prose[max(0, hit.start() - 15) : hit.end()]
+        errors.append(f"exclamation mark near: {ctx!r}")
+    inline = 0
+    for line in prose.splitlines():
+        if re.fullmatch(r"\s*\*\*[^*]+\*\*\s*", line):
+            continue
+        lead = BOLD_LEAD.match(line)
+        inline += len(BOLD.findall(line[lead.end() if lead else 0 :]))
+    if inline > MAX_INLINE_BOLD:
+        errors.append(
+            f"{inline} inline bold spans in prose, keep at most {MAX_INLINE_BOLD}"
+        )
     contrast = len(re.findall(r"不是[^。！？\n]{0,40}而是", prose))
     if contrast > 2:
         errors.append(f"{contrast} 不是…而是 sentences, keep at most 2")

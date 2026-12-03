@@ -14,7 +14,7 @@
 - **PostgreSQL 32 位事务号可见窗口仅约 `21 亿`，旧默认 Vacuum 限速在 TB 级大表上必饥饿**。年龄满 `200,000,000`（`2 亿`）强制拉起反回卷，距上限剩 `3,000,000`（`300 万`）直接停写 [[9]](https://www.postgresql.org/docs/17/routine-vacuuming.html)。旧默认 `20 ms / 200 点` 将单 Worker 锁在 `1.18 MiB/s`（扫 `2 TiB` 需 `20 天`），NVMe 环境须将 `autovacuum_vacuum_cost_limit` 提至 `2000`，释放单 Worker `118.37 MiB/s` 吞吐 [[10]](https://www.postgresql.org/docs/17/runtime-config-autovacuum.html)。
 - **跨小时长事务或孤儿复制槽会冻死全局回收水线，`HLL` 与最老快照年龄必须列为一级告警**。`5000 TPS` 下驻留 `12 小时` 的未提交读视图会扣留 `2.16 亿` 死行，在 `50 GiB` 活数据上制造 `51.50 GiB` 膨胀（翻至 `2.03x`）；InnoDB `HLL > 100,000` 须告警介入，突破 `1,000,000` 将触发全表回溯退化 [[18]](https://www.percona.com/blog/innodb-history-list-length-how-high-is-too-high/)。
 
-本文把四个数据维度落到引擎后台生命周期：**持久与事务**剖析 MVCC 快照水位、`FrozenXID` 冻结语义与 Undo 安全界（见 [DATA-01](./01-btree-lsm-wal.md)、[DATA-02](./02-mvcc-locks-isolation.md)）；**复制与共识**揭示复制槽与底层 RocksDB 写停顿如何反噬上层选主心跳（见 [DATA-06](./06-raft-paxos-quorum.md)、[DATA-10](./10-mysql-pg-replication-ha.md)）；**吞吐与放大**核算 LSM 写放大、分片 Bloom 内存、Vacuum 限额与膨胀速率；**分片与恢复**落地分区剪枝、`pg_repack` / `gh-ost` 无锁整理与反回卷抢险（见 [DATA-11](./11-sharding-online-ddl.md)）。
+本文把四个数据维度落到引擎后台生命周期：持久与事务剖析 MVCC 快照水位、`FrozenXID` 冻结语义与 Undo 安全界（见 [DATA-01](./01-btree-lsm-wal.md)、[DATA-02](./02-mvcc-locks-isolation.md)）；复制与共识揭示复制槽与底层 RocksDB 写停顿如何反噬上层选主心跳（见 [DATA-06](./06-raft-paxos-quorum.md)、[DATA-10](./10-mysql-pg-replication-ha.md)）；吞吐与放大核算 LSM 写放大、分片 Bloom 内存、Vacuum 限额与膨胀速率；分片与恢复落地分区剪枝、`pg_repack` / `gh-ost` 无锁整理与反回卷抢险（见 [DATA-11](./11-sharding-online-ddl.md)）。
 
 ![三类存储引擎异地写与多版本债务，都靠后台回收偿还](assets/03-compaction-gc-stall/fig-01.svg)
 
@@ -36,9 +36,9 @@ RocksDB 用实例级 `WriteController` 统一裁决所有列族（Column Family�
 
 ![RocksDB 三道背压阈值任一越界，前台写入即刻降速或停摆](assets/03-compaction-gc-stall/fig-02.svg)
 
-1. **`MemTable` 队列水线（防 OOM）**：活跃 `MemTable` 写满（默认 `64 MiB`）转为 Immutable 等待 `Flush` 落盘为 `L0` SSTable。总数达 `max_write_buffer_number`（默认 `6`）减 `1` 即满 `5` 个时进入 **Delayed 限速态**；攒满 `6` 个仍未刷完则切入 **Stalled 停写态** [[1]](https://github.com/facebook/rocksdb/wiki/Write-Stalls)。
-2. **`L0` 重叠文件数水线（防读放大）**：`L1` 至 $`L_n`$ 层内键区间互不重叠，唯独 `L0` 由内存直刷产生、键范围全量交叠，点查未命中需遍历全部 `L0` 文件 [[2]](https://github.com/facebook/rocksdb/wiki/Leveled-Compaction)。默认达 `level0_slowdown_writes_trigger = 20` 触发 **Delayed**；达 `level0_stop_writes_trigger = 36` 进入 **Stalled**。
-3. **待合并字节数水线（防爆盘）**：引擎累加超标层的预估合并输入量（`estimate-pending-compaction-bytes`）：越过 `soft_pending_compaction_bytes_limit = 64 GiB` 启动 **Delayed**；突破 `hard_pending_compaction_bytes_limit = 256 GiB` 切入 **Stalled** [[1]](https://github.com/facebook/rocksdb/wiki/Write-Stalls)。
+1. **`MemTable` 队列水线（防 OOM）**：活跃 `MemTable` 写满（默认 `64 MiB`）转为 Immutable 等待 `Flush` 落盘为 `L0` SSTable。总数达 `max_write_buffer_number`（默认 `6`）减 `1` 即满 `5` 个时进入 Delayed 限速态；攒满 `6` 个仍未刷完则切入 Stalled 停写态 [[1]](https://github.com/facebook/rocksdb/wiki/Write-Stalls)。
+2. **`L0` 重叠文件数水线（防读放大）**：`L1` 至 $`L_n`$ 层内键区间互不重叠，唯独 `L0` 由内存直刷产生、键范围全量交叠，点查未命中需遍历全部 `L0` 文件 [[2]](https://github.com/facebook/rocksdb/wiki/Leveled-Compaction)。默认达 `level0_slowdown_writes_trigger = 20` 触发 Delayed；达 `level0_stop_writes_trigger = 36` 进入 Stalled。
+3. **待合并字节数水线（防爆盘）**：引擎累加超标层的预估合并输入量（`estimate-pending-compaction-bytes`）：越过 `soft_pending_compaction_bytes_limit = 64 GiB` 启动 Delayed；突破 `hard_pending_compaction_bytes_limit = 256 GiB` 切入 Stalled [[1]](https://github.com/facebook/rocksdb/wiki/Write-Stalls)。
 
 进入 `Delayed` 态后，限速器以 `delayed_write_rate`（默认 `16 MiB/s`）起步；若下一统计窗口积压仍涨，配额按衰减因子（如 `0.8`）逐级下探至数十 `KiB/s`，前台线程在 `DelayWrite()` 中按写入字节换算微秒休眠让路 [[1]](https://github.com/facebook/rocksdb/wiki/Write-Stalls)。一旦触及 `6`、`36` 或 `256 GiB` 硬红线，前台线程直接在条件变量 `bg_cv_` 上挂起，写吞吐归 `0`。切忌把停写阈值盲目调成 `200` 或 `2 TiB`：那既不增加 `1 MB/s` 物理合并带宽，还会先把点查拖超时，再把 `50 ms` 的短反压憋成数分钟全盘假死 [[8]](https://docs.tikv.org/current/concepts/tune-tikv-memory-performance)。
 
@@ -60,11 +60,11 @@ leveled WAF 32.0x / SAF 1.11x, tiered WAF 5.0x / SAF 10.0x
 - **Leveled Compaction（默认）**：数据从 $`L_{i-1}`$ 合入大 `10` 倍的 $`L_i`$ 最坏需重写 `10` 倍重叠文件，总写放大达 `32.0x`（前台灌入 `100 MB/s` 随机写需底层提供约 `3.2 GB/s` 稳态合并读写带宽），换来仅 `1.11x` 的极低空间放大 [[2]](https://github.com/facebook/rocksdb/wiki/Leveled-Compaction)。
 - **Tiered / Universal Compaction**：同层允许多个有序运行段，写放大压至 `5.0x`；但全量大合并期间新旧双份文件并存，瞬时空间放大可达 `2x` 至理论界 `10.0x`（`SAF 10.0x`），盘使用率超 `50%` 极易爆 `ENOSPC` [[2]](https://github.com/facebook/rocksdb/wiki/Leveled-Compaction)。
 
-即便磁盘总带宽充裕，RocksDB 仍常在磁盘利用率 `30%` 时突发 `L0` 停写，病根在 **`L0→L1` 串行互斥**：因 `L0` 文件全范围重叠，单次 `L0→L1` 归并会锁住 `L1` 重叠区间，跑完前新刷下的 `L0` 无法并发合入 `L1` [[5]](https://dl.acm.org/doi/10.1145/3483840)。两项配置可直接破局：一是将 `max_subcompactions` 从 `1` 调至 `4`，按 `L1` 键边界将单次大归并切分为 `4` 路并行子任务；二是保持 `level_compaction_dynamic_level_bytes = true`（RocksDB `8.x/9.x` 默认开启），按最底层实际体量倒推各层目标大小，维持 `L0` 与基础层体积接近 `1:1` [[2]](https://github.com/facebook/rocksdb/wiki/Leveled-Compaction)。
+即便磁盘总带宽充裕，RocksDB 仍常在磁盘利用率 `30%` 时突发 `L0` 停写，病根在 `L0→L1` 串行互斥：因 `L0` 文件全范围重叠，单次 `L0→L1` 归并会锁住 `L1` 重叠区间，跑完前新刷下的 `L0` 无法并发合入 `L1` [[5]](https://dl.acm.org/doi/10.1145/3483840)。两项配置可直接破局：一是将 `max_subcompactions` 从 `1` 调至 `4`，按 `L1` 键边界将单次大归并切分为 `4` 路并行子任务；二是保持 `level_compaction_dynamic_level_bytes = true`（RocksDB `8.x/9.x` 默认开启），按最底层实际体量倒推各层目标大小，维持 `L0` 与基础层体积接近 `1:1` [[2]](https://github.com/facebook/rocksdb/wiki/Leveled-Compaction)。
 
 ### 1.3 合并抢占前台 I/O：SILK 削峰填谷机制与生产 `RateLimiter` 护栏
 
-后台合并太慢会停写，跑得太猛又会塞满 NVMe 提交队列（见 [`SRE-System` SYS-04](https://zyaochen.github.io/sre-system/04-vfs-block-nvme.html)），把前台 `4 KiB` 点查 `p99` 从 `< 2 ms` 顶到 `50–150 ms`。USENIX ATC 2019 的 **SILK** 给出了削峰填谷准则：**按离前台阻塞的远近严格排定后台优先级，借流量波谷偿还深层合并债务** [[4]](https://www.usenix.org/conference/atc19/presentation/balmau)：
+后台合并太慢会停写，跑得太猛又会塞满 NVMe 提交队列（见 [`SRE-System` SYS-04](https://zyaochen.github.io/sre-system/04-vfs-block-nvme.html)），把前台 `4 KiB` 点查 `p99` 从 `< 2 ms` 顶到 `50–150 ms`。USENIX ATC 2019 的 SILK 给出了削峰填谷准则：按离前台阻塞的远近严格排定后台优先级，借流量波谷偿还深层合并债务 [[4]](https://www.usenix.org/conference/atc19/presentation/balmau)：
 
 ![SILK 按前台负载削峰填谷，消除 L0→L1 合并引发的尾延迟尖峰](assets/03-compaction-gc-stall/fig-03.svg)
 
@@ -97,7 +97,7 @@ Stalls(count): 192 level0_slowdown, 14 level0_numfiles, 0 memtable_compaction, 3
 
 ## 第 2 章 · LSM 隐形尾延迟杀手：删除墓碑（Tombstone）读退化与两阶段分片索引
 
-即便监控上 `stall_micros` 为 `0`，LSM 引擎仍常因**删除墓碑（Tombstone）空扫**与**十亿键索引元数据撑爆内存**触发严重读退化。
+即便监控上 `stall_micros` 为 `0`，LSM 引擎仍常因删除墓碑（Tombstone）空扫与十亿键索引元数据撑爆内存触发严重读退化。
 
 ### 2.1 为什么越删越慢？点墓碑、`DeleteRange` 与删除触发式合并
 
@@ -110,7 +110,7 @@ Stalls(count): 192 level0_slowdown, 14 level0_numfiles, 0 memtable_compaction, 3
 
 ### 2.2 十亿键元数据内存算术：单体常驻 OOM 与两阶段分片索引（Partitioned Index/Filters）
 
-LSM 点查靠 **Bloom Filter** 拦截不存在键，靠 **Data Block Index** 定位 `4 KiB` 数据块。给定目标假阳性率 $`p = 0.01`$（`1%`），最优每键比特数 $`b`$ 与哈希数 $`k`$ 为（见 [DATA-22](./22-data-arithmetic.md)）：
+LSM 点查靠 Bloom Filter 拦截不存在键，靠 Data Block Index 定位 `4 KiB` 数据块。给定目标假阳性率 $`p = 0.01`$（`1%`），最优每键比特数 $`b`$ 与哈希数 $`k`$ 为（见 [DATA-22](./22-data-arithmetic.md)）：
 
 $$b = -\frac{\ln p}{(\ln 2)^2}, \qquad k = \mathrm{round}(b \cdot \ln 2)$$
 
@@ -121,35 +121,35 @@ $ python3 tools/arith.py bloom 100000000 0.01
 9.59 bits/key, k=7 hashes, 114.3 MiB, actual FP 1.004%
 ```
 
-每 `1 亿` 键需 `9.59 bits/key`、`k=7` 次哈希（实际假阳性率 `1.004%`），占 `114.3 MiB`。扩展至 **`10 亿` 键**时，Bloom Filter 占 `1,143.1 MiB`（`1.12 GiB`），叠加 `4 KiB` 块索引（约 `0.26 GiB`），**Filter + Index 总元数据达 `1.38 GiB`** [[7]](https://github.com/facebook/rocksdb/wiki/Partitioned-Index-Filters)：
+每 `1 亿` 键需 `9.59 bits/key`、`k=7` 次哈希（实际假阳性率 `1.004%`），占 `114.3 MiB`。扩展至 `10 亿` 键时，Bloom Filter 占 `1,143.1 MiB`（`1.12 GiB`），叠加 `4 KiB` 块索引（约 `0.26 GiB`），Filter + Index 总元数据达 `1.38 GiB` [[7]](https://github.com/facebook/rocksdb/wiki/Partitioned-Index-Filters)：
 
 ![两阶段分片索引将 10 亿键元数据常驻内存从 1.38 GiB 压至百 MiB](assets/03-compaction-gc-stall/fig-04.svg)
 
 1. **单体加载并全量常驻（`cache_index_and_filter_blocks = false`）**：`1.38 GiB` 元数据游离在 `BlockCache` 外直占堆内存，易触发容器 OOM，且打开新 SSTable 集中加载数 `MiB` 单体块会产生毛刺。
 2. **单体进缓存且不锁驻（常驻锁定 `0 MiB`）**：全靠缓存竞争，`3–5 MiB` 单体大过滤器一旦被扫描驱逐，点查同步重读整块会导致读 `p99` 剧烈跳变 [[7]](https://github.com/facebook/rocksdb/wiki/Partitioned-Index-Filters)。
-3. **分片索引 + 锁顶层目录（推荐）**：开启 `kTwoLevelIndexSearch`、`partition_filters = true` 与 `metadata_block_size = 4096`，将 `1.38 GiB` 元数据切为 **`4 KiB` 块**并开启 `pin_top_level_index_and_filter = true`；顶层目录常驻仅 **`< 64 MiB`**，冷分片未命中也只需按需补读 `4 KiB` 无毛刺 [[7]](https://github.com/facebook/rocksdb/wiki/Partitioned-Index-Filters) [[8]](https://docs.tikv.org/current/concepts/tune-tikv-memory-performance)。
+3. **分片索引 + 锁顶层目录（推荐）**：开启 `kTwoLevelIndexSearch`、`partition_filters = true` 与 `metadata_block_size = 4096`，将 `1.38 GiB` 元数据切为 `4 KiB` 块并开启 `pin_top_level_index_and_filter = true`；顶层目录常驻仅 `< 64 MiB`，冷分片未命中也只需按需补读 `4 KiB` 无毛刺 [[7]](https://github.com/facebook/rocksdb/wiki/Partitioned-Index-Filters) [[8]](https://docs.tikv.org/current/concepts/tune-tikv-memory-performance)。
 
 ## 第 3 章 · PostgreSQL Autovacuum 与 32 位 XID 回卷停服：从半环可见性到代价限速算术
 
-PostgreSQL 选择了“无回滚段异地多版本”路线（见 [DATA-02](./02-mvcc-locks-isolation.md)）：`UPDATE` 不覆写旧页，直接在主表堆（Heap）插入新元组并将旧元组 `t_xmax` 标为当前事务号 [[9]](https://www.postgresql.org/docs/17/routine-vacuuming.html)。这让回滚只需翻转 CLOG 状态位，却把两副重担全压给后台 `Autovacuum`：**清理死元组防膨胀**，以及**冻结（Freeze）旧事务号防 32 位 XID 回卷停写**。
+PostgreSQL 选择了“无回滚段异地多版本”路线（见 [DATA-02](./02-mvcc-locks-isolation.md)）：`UPDATE` 不覆写旧页，直接在主表堆（Heap）插入新元组并将旧元组 `t_xmax` 标为当前事务号 [[9]](https://www.postgresql.org/docs/17/routine-vacuuming.html)。这让回滚只需翻转 CLOG 状态位，却把两副重担全压给后台 `Autovacuum`：清理死元组防膨胀，以及冻结（Freeze）旧事务号防 32 位 XID 回卷停写。
 
 ### 3.1 模 $`2^{32}`$ 环形空间、可见窗口半环与 `xidStopLimit` 停写五步升级
 
-PostgreSQL 元组头的 `t_xmin` 与 `t_xmax` 各占 `4 B`（`32 位`无符号整数，共 $`2^{32} = 4,294,967,296`$）[[9]](https://www.postgresql.org/docs/17/routine-vacuuming.html)。内核按**模 $`2^{32}`$ 环形有符号比较**裁决可见性：当前事务号前方 $`2^{31} = 2,147,483,648`$（约 `21 亿`）个事务属“过去（可见）”，后方约 `21 亿` 个属“未来（不可见）”。若某静态行在事务 `100` 写入后从未修改，当系统再推进 `2,147,483,648` 个写事务跨过半环来到 `2,147,483,749` 时，`t_xmin = 100` 会瞬间落入“未来半环”，**已提交历史数据不报任何错直接对新查询隐身** [[9]](https://www.postgresql.org/docs/17/routine-vacuuming.html)！
+PostgreSQL 元组头的 `t_xmin` 与 `t_xmax` 各占 `4 B`（`32 位`无符号整数，共 $`2^{32} = 4,294,967,296`$）[[9]](https://www.postgresql.org/docs/17/routine-vacuuming.html)。内核按模 $`2^{32}`$ 环形有符号比较裁决可见性：当前事务号前方 $`2^{31} = 2,147,483,648`$（约 `21 亿`）个事务属“过去（可见）”，后方约 `21 亿` 个属“未来（不可见）”。若某静态行在事务 `100` 写入后从未修改，当系统再推进 `2,147,483,648` 个写事务跨过半环来到 `2,147,483,749` 时，`t_xmin = 100` 会瞬间落入“未来半环”，已提交历史数据不报任何错直接对新查询隐身 [[9]](https://www.postgresql.org/docs/17/routine-vacuuming.html)。
 
 因此 `VACUUM` 必须在元组年龄触及 `21 亿` 前置上 `HEAP_XMIN_FROZEN` 标志，并更新可见性映射表（VM）的 `all_frozen` 位跳过重复扫描 [[11]](https://www.postgresql.org/docs/17/storage-hot.html)。一旦冻结受阻，PostgreSQL `17`（文档 `§24.1.5`）按五步升级直至停写：
 
 ![PostgreSQL 32 位事务号跨过 21 亿半环后，未冻结旧行会瞬间隐身](assets/03-compaction-gc-stall/fig-05.svg)
 
 1. **常规可见半环（`< 2 亿`）**：`age(relfrozenxid)` 低于 `autovacuum_freeze_max_age`（默认 `200,000,000`）时，仅按死行比例（默认 `20%`）常规清理。
-2. **强制反回卷唤醒（达 `2 亿`）**：年龄突破 `200,000,000` 立即拉起反回卷进程——**即便显式配了 `autovacuum=off` 也会无视开关强制启动** [[9]](https://www.postgresql.org/docs/17/routine-vacuuming.html)。同批创建的百 GiB 大表同日跨过 `2 亿` 线是日间突发扫盘风暴的常见诱因。
+2. **强制反回卷唤醒（达 `2 亿`）**：年龄突破 `200,000,000` 立即拉起反回卷进程——即便显式配了 `autovacuum=off` 也会无视开关强制启动 [[9]](https://www.postgresql.org/docs/17/routine-vacuuming.html)。同批创建的百 GiB 大表同日跨过 `2 亿` 线是日间突发扫盘风暴的常见诱因。
 3. **清理饥饿与阻塞（`1.18 MiB/s` 或 `MultiXact` 累积）**：受旧默认限速、长快照/孤儿槽卡住 `OldestXmin`，或高频 `FOR KEY SHARE` 共享行锁撑高 `MultiXact`（`autovacuum_multixact_freeze_max_age = 400,000,000`）拖累，冻结进度停滞 [[12]](https://blog.sentry.io/transaction-id-wraparound-in-postgres/)。
 4. **告警冲刺红区（剩 `4000 万`）**：距上限剩 `40,000,000`（`xidWarnLimit`）时，每次写事务刷出 `WARNING: database must be vacuumed` [[9]](https://www.postgresql.org/docs/17/routine-vacuuming.html)。
 5. **`xidStopLimit` 停写（剩 `300 万`）**：距上限剩 `3,000,000` 时内核拒绝分配新 XID 的一切写请求，仅留超级用户连入跑手动 `VACUUM FREEZE` 救火（PG `14+` 在年龄达 `16 亿` 时还会触发 `vacuum_failsafe_age` 自动跳过索引清理全速抢冻）[[9]](https://www.postgresql.org/docs/17/routine-vacuuming.html)。
 
 ### 3.2 NVMe 上的 Vacuum 代价限速算术：为什么默认配置必饥饿？
 
-为什么换上 `3 GB/s` 的 NVMe，几百 GiB 大表反回卷仍要跑几天？症结在机械盘时代的**代价延迟公式** [[10]](https://www.postgresql.org/docs/17/runtime-config-autovacuum.html)：扫每个 `8 KiB` 页，命中 `shared_buffers` 计 `hit = 1` 点，缺页读入计 `miss = 2` 点，清理或冻结标脏加计 `dirty = 20` 点；且全局 `autovacuum_vacuum_cost_limit`（默认继承 `200`）由所有并发 Worker（默认 `autovacuum_max_workers = 3`）**均分**——只把 `max_workers` 调大而忘提 `cost_limit`，单表反而更慢！
+为什么换上 `3 GB/s` 的 NVMe，几百 GiB 大表反回卷仍要跑几天？症结在机械盘时代的代价延迟公式 [[10]](https://www.postgresql.org/docs/17/runtime-config-autovacuum.html)：扫每个 `8 KiB` 页，命中 `shared_buffers` 计 `hit = 1` 点，缺页读入计 `miss = 2` 点，清理或冻结标脏加计 `dirty = 20` 点；且全局 `autovacuum_vacuum_cost_limit`（默认继承 `200`）由所有并发 Worker（默认 `autovacuum_max_workers = 3`）均分——只把 `max_workers` 调大而忘提 `cost_limit`，单表反而更慢。
 
 按大表缺页并标脏冻结每 `8 KiB` 页计 $`2 + 20 = 22`$ 点代价，休眠周期 $`d`$（`ms`）、总配额 $`L`$、`W = 3` 个 Worker 均分下的整机总上限 $`R_{\text{total}}`$ 与单 Worker 速率 $`R_{\text{worker}}`$ 为：
 
@@ -157,9 +157,9 @@ $$R_{\text{total}} = \frac{L}{22} \times \frac{1000}{d} \times 8\text{ KiB}, \qq
 
 ![默认 Vacuum 限速在 NVMe 上严重饥饿，调高配额后提速 10 倍](assets/03-compaction-gc-stall/fig-06.svg)
 
-- **PG ≤11 旧默认（`20 ms / 200`）**：整机上限 `3.55 MiB/s`，单 Worker 仅 **`1.18 MiB/s`**，扫完 `2 TiB` 大表需 **`20 天`**，高频写库必停服 [[13]](https://www.crunchydata.com/blog/managing-transaction-id-wraparound-in-postgresql)。
-- **PG 12+ 默认（`2 ms / 200`）**：整机 `35.51 MiB/s`、单 Worker **`11.84 MiB/s`**，扫 `2 TiB` 仍需近 `50 小时`。
-- **NVMe 调优（`2 ms / 2000`）**：设 `cost_limit=2000` 后，整机 `355.11 MiB/s`、单 Worker 跃升至 **`118.37 MiB/s`**，轻松越过 **`6 小时` 扫完 `2 TiB` 的单表底线（`97.09 MiB/s`）**！
+- **PG ≤11 旧默认（`20 ms / 200`）**：整机上限 `3.55 MiB/s`，单 Worker 仅 `1.18 MiB/s`，扫完 `2 TiB` 大表需 `20 天`，高频写库必停服 [[13]](https://www.crunchydata.com/blog/managing-transaction-id-wraparound-in-postgresql)。
+- **PG 12+ 默认（`2 ms / 200`）**：整机 `35.51 MiB/s`、单 Worker `11.84 MiB/s`，扫 `2 TiB` 仍需近 `50 小时`。
+- **NVMe 调优（`2 ms / 2000`）**：设 `cost_limit=2000` 后，整机 `355.11 MiB/s`、单 Worker 跃升至 `118.37 MiB/s`，轻松越过 `6 小时` 扫完 `2 TiB` 的单表底线（`97.09 MiB/s`）。
 
 此外，百 GiB 大表须将 `autovacuum_vacuum_scale_factor` 改为 `0.0` 并配固定行数阈值（如 `500000`）与 `fillfactor = 85` 激活页内 HOT 更新链 [[11]](https://www.postgresql.org/docs/17/storage-hot.html)；存量膨胀严禁敲锁死全表的 `VACUUM FULL`，统一用 [`pg_repack`](https://reorg.github.io/pg_repack/) 在线重整 [[14]](https://reorg.github.io/pg_repack/)。线上巡检回卷与阻塞源只需两条 SQL：
 
@@ -180,7 +180,7 @@ SELECT '2pc', gid, age(transaction), database FROM pg_prepared_xacts ORDER BY ag
 
 ## 第 4 章 · MySQL InnoDB Purge 滞后、长快照膨胀算术与三引擎横向对比
 
-MySQL InnoDB 原地更新聚簇索引页，将旧字段镜像写入独立 **Undo 表空间** 并用 `DB_TRX_ID` 与 `DB_ROLL_PTR` 串成历史链 [[15]](https://dev.mysql.com/doc/refman/8.0/en/innodb-multi-versioning.html) [[17]](https://blog.jcole.us/2014/04/16/the-basics-of-the-innodb-undo-logging-and-history-system/)。`48 位`事务号消除了回卷风险，但长读视图引发的 **History List 穿透雪崩**与**表空间删除空洞**同样致命。
+MySQL InnoDB 原地更新聚簇索引页，将旧字段镜像写入独立 Undo 表空间 并用 `DB_TRX_ID` 与 `DB_ROLL_PTR` 串成历史链 [[15]](https://dev.mysql.com/doc/refman/8.0/en/innodb-multi-versioning.html) [[17]](https://blog.jcole.us/2014/04/16/the-basics-of-the-innodb-undo-logging-and-history-system/)。`48 位`事务号消除了回卷风险，但长读视图引发的 History List 穿透雪崩与表空间删除空洞同样致命。
 
 ### 4.1 长快照锁死回收水线：`5000 TPS` 下 `51.50 GiB` 死版本膨胀复算
 
@@ -197,13 +197,13 @@ dead tuples 216,000,000, bloat 51.50 GiB, table size 2.03x live
 
 ![5000 TPS 下长快照拖住回收 12 小时，死元组膨胀至 51.50 GiB](assets/03-compaction-gc-stall/fig-07.svg)
 
-快照驻留 `30 min` 扣留 `900 万` 死行（`2.15 GiB`，`1.04x`）；过夜驻留 **`12 h`（`43,200 s`）** 则拦住 **`2.16 亿` 死行**、膨胀 **`51.50 GiB`**，把表体积撑至 **`2.03x`**，直接稀释一半 Buffer Pool 热行密度！
+快照驻留 `30 min` 扣留 `900 万` 死行（`2.15 GiB`，`1.04x`）；过夜驻留 `12 h`（`43,200 s`） 则拦住 `2.16 亿` 死行、膨胀 `51.50 GiB`，把表体积撑至 `2.03x`，直接稀释一半 Buffer Pool 热行密度。
 
 ### 4.2 InnoDB `History List Length` 破百万退化与表空间碎片无锁回收
 
-InnoDB 前台 `DELETE` 仅置 `deleted_flag = 1`；提交后 Undo 头页挂入回滚段历史链表，未清理事务节点数即 **`History List Length`（`HLL`）** [[17]](https://blog.jcole.us/2014/04/16/the-basics-of-the-innodb-undo-logging-and-history-system/)，由后台 `innodb_purge_threads`（默认 `4`）异步摘除死记录并收缩超 `1 GiB` 的独立 Undo 表空间（`innodb_undo_log_truncate = ON`）[[16]](https://dev.mysql.com/doc/refman/8.0/en/innodb-undo-tablespaces.html)。
+InnoDB 前台 `DELETE` 仅置 `deleted_flag = 1`；提交后 Undo 头页挂入回滚段历史链表，未清理事务节点数即 `History List Length`（`HLL`） [[17]](https://blog.jcole.us/2014/04/16/the-basics-of-the-innodb-undo-logging-and-history-system/)，由后台 `innodb_purge_threads`（默认 `4`）异步摘除死记录并收缩超 `1 GiB` 的独立 Undo 表空间（`innodb_undo_log_truncate = ON`）[[16]](https://dev.mysql.com/doc/refman/8.0/en/innodb-undo-tablespaces.html)。
 
-一旦 **`HLL > 100,000` 必须告警，突破 `1,000,000` 会触发全库查询退化** [[18]](https://www.percona.com/blog/innodb-history-list-length-how-high-is-too-high/)：因二级索引页只记 `PAGE_MAX_TRX_ID`，`HLL` 堆积百万时覆盖索引纷纷失效被迫回表，且聚簇索引需顺着 `DB_ROLL_PTR` 逐跳回溯成千上万节 Undo 链，单次点查逻辑读暴增百倍！同时，`DELETE` 千万行仅把页标为表内 `DATA_FREE` 空洞，**不向 OS 归还 `.ibd` 空间**。线上标准诊断 SQL 如下：
+一旦 `HLL > 100,000` 必须告警，突破 `1,000,000` 会触发全库查询退化 [[18]](https://www.percona.com/blog/innodb-history-list-length-how-high-is-too-high/)：因二级索引页只记 `PAGE_MAX_TRX_ID`，`HLL` 堆积百万时覆盖索引纷纷失效被迫回表，且聚簇索引需顺着 `DB_ROLL_PTR` 逐跳回溯成千上万节 Undo 链，单次点查逻辑读暴增百倍。同时，`DELETE` 千万行仅把页标为表内 `DATA_FREE` 空洞，不向 OS 归还 `.ibd` 空间。线上标准诊断 SQL 如下：
 
 ```sql
 -- 1. 查 HLL 水位与阻塞 Purge 的最老事务线程 ID (trx_mysql_thread_id)
@@ -225,42 +225,42 @@ FROM information_schema.tables WHERE engine = 'InnoDB' AND data_free > 107374182
 
 ![三引擎后台回收机制同源异构，核心水线与调优参数各异](assets/03-compaction-gc-stall/fig-08.svg)
 
-- **RocksDB Compaction**：回收重叠键与墓碑，红线为 **`L0>=36` / `256 GiB`**；护栏为自动调速 `rate_limiter` 与分片索引。
-- **PostgreSQL Vacuum**：清理死元组并冻结旧 XID，红线为**年龄逼近 `21 亿`（剩 `300 万` 停写）**；护栏为 NVMe 上设 `cost_limit=2000` 并清理孤儿复制槽。
-- **InnoDB Purge**：截断 Undo 链与删标行，红线为 **`HLL > 1,000,000`**；护栏为 `purge_threads=4`（高写配 `8`）与查杀长读视图。
+- **RocksDB Compaction**：回收重叠键与墓碑，红线为 `L0>=36` / `256 GiB`；护栏为自动调速 `rate_limiter` 与分片索引。
+- **PostgreSQL Vacuum**：清理死元组并冻结旧 XID，红线为年龄逼近 `21 亿`（剩 `300 万` 停写）；护栏为 NVMe 上设 `cost_limit=2000` 并清理孤儿复制槽。
+- **InnoDB Purge**：截断 Undo 链与删标行，红线为 `HLL > 1,000,000`；护栏为 `purge_threads=4`（高写配 `8`）与查杀长读视图。
 
 ## 第 5 章 · 公开生产事故复盘：从 XID 停写到后台合并拖垮尾延迟
 
 ### 5.1 事故一：Sentry（2015）与 Mandrill（2016）PostgreSQL XID 回卷停写事故
 
-**现象与根因**：2015 年 7 月 Sentry 核心 PostgreSQL 库报 `not accepting commands to avoid wraparound data loss` 停写数小时 [[12]](https://blog.sentry.io/transaction-id-wraparound-in-postgres/)；2016 年 2 月 Mandrill 亦遭遇同类回卷停服 [[13]](https://www.crunchydata.com/blog/managing-transaction-id-wraparound-in-postgresql)。根源在于高频计数行更新每秒烧掉数千 XID，叠加长查询与保守的默认 Autovacuum 限速，等刷出剩 `40,000,000` 告警时单线程清理已无法在剩 `3,000,000`（`xidStopLimit`）耗尽前扫完百 GiB 大表。**教训**：计数聚合迁至缓存异步落库；`age(datfrozenxid) > 5 亿` 即刻电话告警并调高 `cost_limit`。
+现象与根因：2015 年 7 月 Sentry 核心 PostgreSQL 库报 `not accepting commands to avoid wraparound data loss` 停写数小时 [[12]](https://blog.sentry.io/transaction-id-wraparound-in-postgres/)；2016 年 2 月 Mandrill 亦遭遇同类回卷停服 [[13]](https://www.crunchydata.com/blog/managing-transaction-id-wraparound-in-postgresql)。根源在于高频计数行更新每秒烧掉数千 XID，叠加长查询与保守的默认 Autovacuum 限速，等刷出剩 `40,000,000` 告警时单线程清理已无法在剩 `3,000,000`（`xidStopLimit`）耗尽前扫完百 GiB 大表。教训：计数聚合迁至缓存异步落库；`age(datfrozenxid) > 5 亿` 即刻电话告警并调高 `cost_limit`。
 
 ### 5.2 事故二：Discord 万亿级消息从 Cassandra 合并/GC 毛刺迁往 ScyllaDB
 
-**现象与根因**：Discord 早期 `177` 节点 Cassandra 集群在热点频道并发读写遇上后台 LSM Compaction 时，频发 `10–40 s` 延迟尖峰 [[20]](https://discord.com/blog/how-discord-stores-trillions-of-messages)。无节流的后台大块合并既抢空磁盘 IOPS，又在 JVM 堆内制造海量临时对象触发 Stop-The-World GC 停顿，陷入“合并压垮读 → 排队撑爆堆 → GC 卡停合并”的恶循环。**教训**：网关层引入请求合并，存储迁往 C++ 编写的 ScyllaDB，靠用户态闭环 I/O 调度器动态节流 Compaction 带宽，将读 `p99` 压稳至 `< 15 ms` [[20]](https://discord.com/blog/how-discord-stores-trillions-of-messages)。
+现象与根因：Discord 早期 `177` 节点 Cassandra 集群在热点频道并发读写遇上后台 LSM Compaction 时，频发 `10–40 s` 延迟尖峰 [[20]](https://discord.com/blog/how-discord-stores-trillions-of-messages)。无节流的后台大块合并既抢空磁盘 IOPS，又在 JVM 堆内制造海量临时对象触发 Stop-The-World GC 停顿，陷入“合并压垮读 → 排队撑爆堆 → GC 卡停合并”的恶循环。教训：网关层引入请求合并，存储迁往 C++ 编写的 ScyllaDB，靠用户态闭环 I/O 调度器动态节流 Compaction 带宽，将读 `p99` 压稳至 `< 15 ms` [[20]](https://discord.com/blog/how-discord-stores-trillions-of-messages)。
 
 ### 5.3 事故三：Uber 高频更新下的 PostgreSQL 多二级索引写放大风暴
 
-**现象与根因**：Uber 2016 年复盘指出，挂载十余个二级索引的核心表在高频更新单个状态列时出现严重磁盘写放大与复制延迟 [[19]](https://www.uber.com/blog/postgres-to-mysql-migration/)。因 `8 KiB` 页满无法走页内 HOT 更新，每次跨页插入新元组（新 `ctid`）都迫使全部十余个二级索引同步插入新索引项并翻倍加重 Vacuum 负担。**教训**：PG 高频更新表须严控索引数、设 `fillfactor = 80~85` 保障 HOT 更新率 `> 80%`，或将高频翻转状态列垂直拆表。
+现象与根因：Uber 2016 年复盘指出，挂载十余个二级索引的核心表在高频更新单个状态列时出现严重磁盘写放大与复制延迟 [[19]](https://www.uber.com/blog/postgres-to-mysql-migration/)。因 `8 KiB` 页满无法走页内 HOT 更新，每次跨页插入新元组（新 `ctid`）都迫使全部十余个二级索引同步插入新索引项并翻倍加重 Vacuum 负担。教训：PG 高频更新表须严控索引数、设 `fillfactor = 80~85` 保障 HOT 更新率 `> 80%`，或将高频翻转状态列垂直拆表。
 
 ## 第 6 章 · Runbook：后台回收积压、写停顿与空间膨胀应急排障清单
 
-收到写停顿、空间翻倍或事务年龄告警时，先按引擎栈在 **`5 分钟` 内止血定界**，严禁盲目重启或高峰敲锁表重建命令：
+收到写停顿、空间翻倍或事务年龄告警时，先按引擎栈在 `5 分钟` 内止血定界，严禁盲目重启或高峰敲锁表重建命令：
 
 ![线上写停顿与空间暴涨按 LSM、PG、InnoDB 三路五分钟定界](assets/03-compaction-gc-stall/fig-09.svg)
 
-- [ ] **1. 定位 RocksDB Write Stall 触发水线**：执行 `grep -E "Stalling|Stopping|Stalls\(count\)" /data/rocksdb/LOG | tail -n 10`。**阈值**：稳态 `L0 < 20`（`L0>=20` 限速）、待合并 `< 64 GiB`（`64GiB`）、`stall_micros` 增量为 `0`。**动作**：`memtable` 积压增 Flush 线程；`L0` 或待合并积压转第 2 步提速合并，禁盲目放大停写阈值。
-- [ ] **2. 校准 RocksDB Rate Limiter 与子合并并发**：核查 `rate_limiter`、`max_subcompactions` 与 `bytes_per_sync`。**阈值**：`Rate Limiter` 设为盘稳态写带宽 `60%–70%` 且 `auto_tuned=true`，`max_subcompactions >= 4`，`bytes_per_sync = 1 MiB`。**动作**：读 `p99` 周期跳变时用 `SetDBOptions` 动态下压限流上限；`L0→L1` 卡死则开启子合并并行。
-- [ ] **3. 治理 LSM 删除墓碑空扫与元数据内存**：核查 `rocksdb.num-deletes-active-mem-table` 与 `block-cache-pinned-usage`。**阈值**：扫描跳过墓碑 `< 1,000`；`10 亿` 键顶层常驻锁定内存 `< 128 MiB`。**动作**：批量删除改 `DeleteRange` 并配 `CompactOnDeletionCollector`；启用 `4 KiB` 分片索引锁驻顶层目录。
-- [ ] **4. 巡检 PostgreSQL XID 与 MultiXact 年龄**：运行 `SELECT datname, age(datfrozenxid), mxid_age(datminmxid) FROM pg_database`。**阈值**：`age(datfrozenxid) <= 5 亿`（`> 5 亿` 立即介入）、`mxid_age < 3 亿`。**动作**：超阈值时查杀阻塞源（第 5 步），对最老表会话级执行 `SET vacuum_cost_delay=0; VACUUM (FREEZE, INDEX_CLEANUP OFF) <tbl>;` 抢冻。
-- [ ] **5. 斩断钉死 PostgreSQL `OldestXmin` 的幽灵快照**：联查 `pg_stat_activity`、`pg_replication_slots` 与 `pg_prepared_xacts`。**阈值**：空闲事务 `< 60 s`，无失活 `> 30 min` 孤儿复制槽，无悬挂 2PC。**动作**：`pg_terminate_backend` 杀长事务，`pg_drop_replication_slot` 删废弃槽，固化 `idle_in_transaction_session_timeout = '60s'`。
-- [ ] **6. 解除 NVMe 上 Autovacuum 代价饥饿**：检查 `autovacuum_vacuum_cost_delay` 与 `autovacuum_vacuum_cost_limit`。**阈值**：NVMe 库 `cost_delay <= 2ms`、`cost_limit >= 2000`（单 Worker 达 `118.37 MiB/s`）。**动作**：`ALTER SYSTEM SET autovacuum_vacuum_cost_limit = 2000; SELECT pg_reload_conf();` 在线提速。
-- [ ] **7. 优化 PostgreSQL 大表触发阈值与 HOT 命中率**：查 `pg_stat_user_tables` 死行率与 `n_tup_hot_upd / n_tup_upd`。**阈值**：死行率 `< 10%`，高频更新表 HOT 率 `> 75%`。**动作**：大表设 `scale_factor = 0.0, threshold = 200000, fillfactor = 85`；存量膨胀低谷跑 `pg_repack`。
-- [ ] **8. 处置 InnoDB `History List Length` 飙升**：查 `innodb_metrics` 的 `trx_rseg_history_len`。**阈值**：稳态 `< 10,000`，**`HLL > 100,000` 高优告警**，`> 1,000,000` 雪崩红线。**动作**：关联 `innodb_trx` 定位最老 `trx_mysql_thread_id`，评估后 `KILL` 放行 Purge。
-- [ ] **9. 保障 InnoDB Purge 线程与 Undo 在线截断**：查 `innodb_purge_threads` 与 `innodb_undo_log_truncate`。**阈值**：`purge_threads >= 4`（高写设 `8`），`undo_log_truncate = ON`，单 Undo 文件 `< 4 GiB`。**动作**：确认保留至少 `2` 个独立 Undo 表空间并适度上调 `innodb_purge_batch_size = 1000`。
-- [ ] **10. 无锁回收 InnoDB 表空间碎片（`data_free`）**：运行第 4.2 节 `information_schema.tables` 空洞盘点 SQL。**阈值**：大表碎片率 `<= 40%`。**动作**：碎片 **`> 40%`** 时禁在高峰敲 `OPTIMIZE TABLE`，低谷用 `gh-ost --alter="ENGINE=InnoDB" --max-lag-millis=1500 --execute` 平滑回收。
-- [ ] **11. 收紧代理与连接池未提交会话超时**：核查主从读写分离与事务超时策略。**阈值**：OLTP 主库禁跑 `> 60 s` 交互事务，PG 从库慎开无界 `hot_standby_feedback`。**动作**：在连接池与中间件强制下发慢查询与空闲事务自动熔断。
-- [ ] **12. 严守磁盘容量安全余量（防回收满盘死锁）**：巡检 `df -h` 数据盘使用率。**阈值**：常规引擎 `< 80%`；Universal Compaction 或需跑 `pg_repack` / `gh-ost` 节点 `< 50%`。**动作**：超 `85%` 先挪走旧 WAL/Binlog 腾空间，严禁满盘边缘启动双倍体积的全表重整。
+- [ ] **1. 定位 RocksDB Write Stall 触发水线**：执行 `grep -E "Stalling|Stopping|Stalls\(count\)" /data/rocksdb/LOG | tail -n 10`。阈值：稳态 `L0 < 20`（`L0>=20` 限速）、待合并 `< 64 GiB`（`64GiB`）、`stall_micros` 增量为 `0`。动作：`memtable` 积压增 Flush 线程；`L0` 或待合并积压转第 2 步提速合并，禁盲目放大停写阈值。
+- [ ] **2. 校准 RocksDB Rate Limiter 与子合并并发**：核查 `rate_limiter`、`max_subcompactions` 与 `bytes_per_sync`。阈值：`Rate Limiter` 设为盘稳态写带宽 `60%–70%` 且 `auto_tuned=true`，`max_subcompactions >= 4`，`bytes_per_sync = 1 MiB`。动作：读 `p99` 周期跳变时用 `SetDBOptions` 动态下压限流上限；`L0→L1` 卡死则开启子合并并行。
+- [ ] **3. 治理 LSM 删除墓碑空扫与元数据内存**：核查 `rocksdb.num-deletes-active-mem-table` 与 `block-cache-pinned-usage`。阈值：扫描跳过墓碑 `< 1,000`；`10 亿` 键顶层常驻锁定内存 `< 128 MiB`。动作：批量删除改 `DeleteRange` 并配 `CompactOnDeletionCollector`；启用 `4 KiB` 分片索引锁驻顶层目录。
+- [ ] **4. 巡检 PostgreSQL XID 与 MultiXact 年龄**：运行 `SELECT datname, age(datfrozenxid), mxid_age(datminmxid) FROM pg_database`。阈值：`age(datfrozenxid) <= 5 亿`（`> 5 亿` 立即介入）、`mxid_age < 3 亿`。动作：超阈值时查杀阻塞源（第 5 步），对最老表会话级执行 `SET vacuum_cost_delay=0; VACUUM (FREEZE, INDEX_CLEANUP OFF) <tbl>;` 抢冻。
+- [ ] **5. 斩断钉死 PostgreSQL `OldestXmin` 的幽灵快照**：联查 `pg_stat_activity`、`pg_replication_slots` 与 `pg_prepared_xacts`。阈值：空闲事务 `< 60 s`，无失活 `> 30 min` 孤儿复制槽，无悬挂 2PC。动作：`pg_terminate_backend` 杀长事务，`pg_drop_replication_slot` 删废弃槽，固化 `idle_in_transaction_session_timeout = '60s'`。
+- [ ] **6. 解除 NVMe 上 Autovacuum 代价饥饿**：检查 `autovacuum_vacuum_cost_delay` 与 `autovacuum_vacuum_cost_limit`。阈值：NVMe 库 `cost_delay <= 2ms`、`cost_limit >= 2000`（单 Worker 达 `118.37 MiB/s`）。动作：`ALTER SYSTEM SET autovacuum_vacuum_cost_limit = 2000; SELECT pg_reload_conf();` 在线提速。
+- [ ] **7. 优化 PostgreSQL 大表触发阈值与 HOT 命中率**：查 `pg_stat_user_tables` 死行率与 `n_tup_hot_upd / n_tup_upd`。阈值：死行率 `< 10%`，高频更新表 HOT 率 `> 75%`。动作：大表设 `scale_factor = 0.0, threshold = 200000, fillfactor = 85`；存量膨胀低谷跑 `pg_repack`。
+- [ ] **8. 处置 InnoDB `History List Length` 飙升**：查 `innodb_metrics` 的 `trx_rseg_history_len`。阈值：稳态 `< 10,000`，`HLL > 100,000` 高优告警，`> 1,000,000` 雪崩红线。动作：关联 `innodb_trx` 定位最老 `trx_mysql_thread_id`，评估后 `KILL` 放行 Purge。
+- [ ] **9. 保障 InnoDB Purge 线程与 Undo 在线截断**：查 `innodb_purge_threads` 与 `innodb_undo_log_truncate`。阈值：`purge_threads >= 4`（高写设 `8`），`undo_log_truncate = ON`，单 Undo 文件 `< 4 GiB`。动作：确认保留至少 `2` 个独立 Undo 表空间并适度上调 `innodb_purge_batch_size = 1000`。
+- [ ] **10. 无锁回收 InnoDB 表空间碎片（`data_free`）**：运行第 4.2 节 `information_schema.tables` 空洞盘点 SQL。阈值：大表碎片率 `<= 40%`。动作：碎片 `> 40%` 时禁在高峰敲 `OPTIMIZE TABLE`，低谷用 `gh-ost --alter="ENGINE=InnoDB" --max-lag-millis=1500 --execute` 平滑回收。
+- [ ] **11. 收紧代理与连接池未提交会话超时**：核查主从读写分离与事务超时策略。阈值：OLTP 主库禁跑 `> 60 s` 交互事务，PG 从库慎开无界 `hot_standby_feedback`。动作：在连接池与中间件强制下发慢查询与空闲事务自动熔断。
+- [ ] **12. 严守磁盘容量安全余量（防回收满盘死锁）**：巡检 `df -h` 数据盘使用率。阈值：常规引擎 `< 80%`；Universal Compaction 或需跑 `pg_repack` / `gh-ost` 节点 `< 50%`。动作：超 `85%` 先挪走旧 WAL/Binlog 腾空间，严禁满盘边缘启动双倍体积的全表重整。
 
 ## 延伸阅读
 

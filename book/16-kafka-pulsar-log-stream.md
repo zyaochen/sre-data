@@ -10,11 +10,11 @@
 
 - **`RF=3` 集群必须配齐 `acks=all`、`min.insync.replicas=2` 与 `unclean.leader.election.enable=false` 才兑现 `RPO = 0`**。保留默认 `min.insync.replicas=1` 时，两从掉出 ISR 后退化为单副本孤岛直返 [[4]](https://kafka.apache.org/documentation/#brokerconfigs)；放开脏选主则允许落后非 ISR 副本升主抹除已提交位点 [[18]](https://aphyr.com/posts/293-jepsen-kafka)。
 - **纯高水位（HW）截断存在一轮 Fetch 滞后漏洞，须靠 KIP-101 `Leader Epoch` 与幂等序列（`PID + Seq`）防丢防重**。`OffsetsForLeaderEpoch` 让重启或切主副本按任期权威末端对齐 [[6]](https://cwiki.apache.org/confluence/display/KAFKA/KIP-101+-+Alter+Replication+Protocol+to+use+Leader+Epoch+rather+than+High+Watermark+for+Truncation)，幂等生产者拦截 `max.in.flight <= 5` 管道化重试乱序与双写 [[7]](https://cwiki.apache.org/confluence/display/KAFKA/KIP-98+-+Exactly+Once+Delivery+and+Transactional+Messaging)。
-- **高吞吐命脉是“热尾全命中页缓存 + `sendfile` 零拷贝 `0` 磁盘读”，积压跌穿水线即拖垮写尾延迟**。写入 `200 MiB/s`、`64 GiB` 页缓存仅驻留最近 **`328 s`**；从 **`120 GiB`** 位点以 `500 MiB/s` 追赶（**`410 s`**）会换出热页，令 Produce p99 从 **`3 ms`** 飙至 **`400 ms`** [[3]](https://kafka.apache.org/documentation/#design) [[24]](https://www.confluent.io/blog/how-kafka-achieves-high-throughput-and-low-latency/)。
+- **高吞吐命脉是“热尾全命中页缓存 + `sendfile` 零拷贝 `0` 磁盘读”，积压跌穿水线即拖垮写尾延迟**。写入 `200 MiB/s`、`64 GiB` 页缓存仅驻留最近 `328 s`；从 `120 GiB` 位点以 `500 MiB/s` 追赶（`410 s`）会换出热页，令 Produce p99 从 `3 ms` 飙至 `400 ms` [[3]](https://kafka.apache.org/documentation/#design) [[24]](https://www.confluent.io/blog/how-kafka-achieves-high-throughput-and-low-latency/)。
 - **消除冷读污染与 `TB` 级搬迁靠两条路线：Kafka KIP-405 S3 分层 + 流量配额，或 Pulsar + BookKeeper 双盘分离**。KRaft 支撑百万级分区 [[10]](https://cwiki.apache.org/confluence/display/KAFKA/KIP-500%3A+Replace+ZooKeeper+with+a+Self-Managed+Metadata+Quorum)，KIP-405 将冷段卸载至 S3 [[9]](https://cwiki.apache.org/confluence/display/KAFKA/KIP-405%3A+Kafka+Tiered+Storage)；BookKeeper 物理分离 Journal WAL 盘与 `Ledger` 盘实现扩容 `0` 搬迁 [[15]](https://dl.acm.org/doi/10.1145/2433140.2433144)。
-- **消费端雪崩主因是 Eager 全量吊销与 `poll()` 越界活锁**。切换 `CooperativeStickyAssignor` 或 KIP-848 可将 `12` 分区扩容时的 `45 s` 全局冻结压至未迁分区 **`0 ms`** 停顿 [[12]](https://cwiki.apache.org/confluence/display/KAFKA/KIP-429%3A+Kafka+Consumer+Incremental+Rebalance+Protocol)；把 `max.poll.records` 压至 **`50`** 加 `3` 次转 `DLQ` 可根除超 **`300 s`** 踢出死循环 [[11]](https://cwiki.apache.org/confluence/display/KAFKA/KIP-62%3A+Allow+consumer+to+send+heartbeats+from+a+background+thread)。
+- **消费端雪崩主因是 Eager 全量吊销与 `poll()` 越界活锁**。切换 `CooperativeStickyAssignor` 或 KIP-848 可将 `12` 分区扩容时的 `45 s` 全局冻结压至未迁分区 `0 ms` 停顿 [[12]](https://cwiki.apache.org/confluence/display/KAFKA/KIP-429%3A+Kafka+Consumer+Incremental+Rebalance+Protocol)；把 `max.poll.records` 压至 `50` 加 `3` 次转 `DLQ` 可根除超 `300 s` 踢出死循环 [[11]](https://cwiki.apache.org/confluence/display/KAFKA/KIP-62%3A+Allow+consumer+to+send+heartbeats+from+a+background+thread)。
 
-本文对应四个数据维度中的**复制与共识**（ISR、`HW`、`Leader Epoch`、KRaft）与**吞吐与放大**（稀疏段索引、页缓存热窗口、冷读污染），并联动**持久与事务**（多副本内存持久性、`PID + Seq`、Outbox，见 [DATA-01](./01-btree-lsm-wal.md)、[DATA-09](./09-2pc-saga-outbox.md)）和**分片与恢复**（热键打散、增量重平衡、分层扩容，见 [DATA-06](./06-raft-paxos-quorum.md)、[DATA-08](./08-etcd-zk-controlplane.md)），上承 [DATA-15](./15-cache-db-consistency.md) CDC 失效总线，下接 [DATA-17](./17-olap-search-engines.md) 分析引擎写入。
+本文对应四个数据维度中的复制与共识（ISR、`HW`、`Leader Epoch`、KRaft）与吞吐与放大（稀疏段索引、页缓存热窗口、冷读污染），并联动持久与事务（多副本内存持久性、`PID + Seq`、Outbox，见 [DATA-01](./01-btree-lsm-wal.md)、[DATA-09](./09-2pc-saga-outbox.md)）和分片与恢复（热键打散、增量重平衡、分层扩容，见 [DATA-06](./06-raft-paxos-quorum.md)、[DATA-08](./08-etcd-zk-controlplane.md)），上承 [DATA-15](./15-cache-db-consistency.md) CDC 失效总线，下接 [DATA-17](./17-olap-search-engines.md) 分析引擎写入。
 
 ![流存储高可靠高吞吐受法定人数、页缓存与消费组四层约束](assets/16-kafka-pulsar-log-stream/fig-01.svg)
 
@@ -38,7 +38,7 @@
 3. **页缓存零拷贝（内存快路径）**：`Page Cache` 热尾（`64 GiB` 驻留最近 `328 s`）、`sendfile` 零拷贝（DMA 直推网卡 `0` 磁盘读）、冷读隔离限流（防历史回溯驱逐热写页）。
 4. **物理段与分层（持久化底座）**：`1 GiB` 顺序日志段（稀疏索引 $`O(\log N)`$ 定位）、`KRaft` 元数据日志（突破百万分区控制器瓶颈）、`S3 / BookKeeper`（冷段卸载或读写盘分离）。
 
-固定多数派 Raft 容忍 `2` 故障需 `5` 副本（见 [DATA-06](./06-raft-paxos-quorum.md)）。Kafka 借鉴微软 PacificA 模型 [[2]](https://www.vldb.org/pvldb/vol8/p1654-wang.pdf) [[23]](https://docs.confluent.io/platform/current/kafka/design.html)，采用控制器维护的**动态同步副本集（ISR）**：Follower 只要在 `replica.lag.time.max.ms`（默认 **`30000 ms`**，旧版条数阈值 `replica.lag.max.messages` 已因突发流量误踢从库而废弃 [[4]](https://kafka.apache.org/documentation/#brokerconfigs)）内跟上拉取即留在 ISR。慢节点超时 `30 s` 会被踢出 ISR 以免拖慢尾延迟；但若不设底线，全员超时后 ISR 会合法退化为仅含 `{Leader}` 的单副本孤岛！
+固定多数派 Raft 容忍 `2` 故障需 `5` 副本（见 [DATA-06](./06-raft-paxos-quorum.md)）。Kafka 借鉴微软 PacificA 模型 [[2]](https://www.vldb.org/pvldb/vol8/p1654-wang.pdf) [[23]](https://docs.confluent.io/platform/current/kafka/design.html)，采用控制器维护的动态同步副本集（ISR）：Follower 只要在 `replica.lag.time.max.ms`（默认 `30000 ms`，旧版条数阈值 `replica.lag.max.messages` 已因突发流量误踢从库而废弃 [[4]](https://kafka.apache.org/documentation/#brokerconfigs)）内跟上拉取即留在 ISR。慢节点超时 `30 s` 会被踢出 ISR 以免拖慢尾延迟；但若不设底线，全员超时后 ISR 会合法退化为仅含 `{Leader}` 的单副本孤岛。
 
 ### 1.2 `RF=3` 持久性契约真值表：配齐三把铁锁才兑现 `RPO = 0`
 
@@ -51,9 +51,9 @@
 - **`acks=1`**：仅 Leader 写入本地页缓存即返，容忍 `2` 节点有损切主；Leader 在 Follower 拉取前掉电即丢数秒尾部已确认消息。
 - **`acks=all + min.isr=1`**（高频伪高可靠陷阱：Broker 默认 `min.insync.replicas=1`）：两从慢盘或抖动掉出 ISR 后，`ISR` 退化至仅剩 `1` 副本仍可接写（容忍 `2` 节点但退化同 `acks=1`），孤岛单副本挂机即丢数。
 - **`acks=all + min.isr=2 + unclean=true`**：正常写满 `2` 个 ISR 副本（`1` 节点故障无损）；但若 `2` 个 ISR 副本同挂、落后非 ISR 冷副本率先恢复升主（脏选主），双挂脏恢复会截断抹除已提交位点。
-- **`acks=all + min.isr=2 + unclean=false`**（核心流唯一合规线）：至少 `2` 个异机架 ISR 副本追加成功才确认，`1` 节点故障 **`RPO = 0`（宁停不脏）**；同时挂 `2` 节点使 `|ISR| < 2` 时拒写抛 `NotEnoughReplicas`（`NotEnoughReplicasException`）。
+- **`acks=all + min.isr=2 + unclean=false`**（核心流唯一合规线）：至少 `2` 个异机架 ISR 副本追加成功才确认，`1` 节点故障 `RPO = 0`（宁停不脏）；同时挂 `2` 节点使 `|ISR| < 2` 时拒写抛 `NotEnoughReplicas`（`NotEnoughReplicasException`）。
 
-注意物理刷盘边界：Kafka 默认不对每批消息调 `fsync()`（`log.flush.interval.messages = Long.MAX_VALUE` [[3]](https://kafka.apache.org/documentation/#design)），强开逐条刷盘会锯断十倍吞吐（见 [DATA-01](./01-btree-lsm-wal.md)）。依赖多机页缓存不丢数的前提是 **`broker.rack` 将 `min.isr=2` 副本跨独立供电回路或可用区打散**；若需防范整机房掉电，须跨可用区部署或改用 BookKeeper 独立 Journal 盘组提交 `fsync` [[15]](https://dl.acm.org/doi/10.1145/2433140.2433144) [[19]](https://jack-vanlightly.com/blog/2018/10/2/understanding-how-apache-pulsar-works)。巡检与加固命令：
+注意物理刷盘边界：Kafka 默认不对每批消息调 `fsync()`（`log.flush.interval.messages = Long.MAX_VALUE` [[3]](https://kafka.apache.org/documentation/#design)），强开逐条刷盘会锯断十倍吞吐（见 [DATA-01](./01-btree-lsm-wal.md)）。依赖多机页缓存不丢数的前提是 `broker.rack` 将 `min.isr=2` 副本跨独立供电回路或可用区打散；若需防范整机房掉电，须跨可用区部署或改用 BookKeeper 独立 Journal 盘组提交 `fsync` [[15]](https://dl.acm.org/doi/10.1145/2433140.2433144) [[19]](https://jack-vanlightly.com/blog/2018/10/2/understanding-how-apache-pulsar-works)。巡检与加固命令：
 
 ```bash
 # 1. 排查 ISR 缩水（Under-Replicated）分区：下例 Broker 3、1 已掉出 ISR，Partition 7 正拒写保护
@@ -67,21 +67,21 @@ $ kafka-configs.sh --bootstrap-server kafka-1:9092 --entity-type topics --entity
 
 ### 1.3 高水位（HW）滞后漏洞、KIP-101 `Leader Epoch` 精准截断与幂等序列号
 
-定义 **LEO（Log End Offset）** 为副本下一条待写位点，**HW（High Watermark）** 为 $`\text{HW} = \min_{r \in \text{ISR}} \text{LEO}_r`$，消费者仅可见 `<= HW` 边界内的已提交消息。早期纯 HW 截断协议存在 **Follower 本地 `HW` 滞后一轮 Fetch** 的致命漏洞 [[6]](https://cwiki.apache.org/confluence/display/KAFKA/KIP-101+-+Alter+Replication+Protocol+to+use+Leader+Epoch+rather+than+High+Watermark+for+Truncation) [[8]](https://cwiki.apache.org/confluence/display/KAFKA/KIP-279%3A+Fix+log+divergence+between+leader+and+follower+after+fast+leader+fail+over)：
+定义 LEO（Log End Offset） 为副本下一条待写位点，HW（High Watermark） 为 $`\text{HW} = \min_{r \in \text{ISR}} \text{LEO}_r`$，消费者仅可见 `<= HW` 边界内的已提交消息。早期纯 HW 截断协议存在 Follower 本地 `HW` 滞后一轮 Fetch 的致命漏洞 [[6]](https://cwiki.apache.org/confluence/display/KAFKA/KIP-101+-+Alter+Replication+Protocol+to+use+Leader+Epoch+rather+than+High+Watermark+for+Truncation) [[8]](https://cwiki.apache.org/confluence/display/KAFKA/KIP-279%3A+Fix+log+divergence+between+leader+and+follower+after+fast+leader+fail+over)：
 
 ![Leader Epoch 取代纯 HW 截断，阻断重启与切主时的日志分叉](assets/16-kafka-pulsar-log-stream/fig-03.svg)
 
-如图 3 所示：（1）原主 `Broker A`（`Epoch=1`）与从库 `Broker B` 均写完 `m1`（`offset=10`），双端 `LEO=11`，A 推进 `HW=11`；（2）`m1` 已跨过 `HW=11` 对消费者 C 可见，但 B 本地仍记旧 `HW=10`；（3）B 此刻重启，旧协议按本地 `HW=10` 截断会误删 `m1`，若紧接着 A 宕机、B 升主，`m1` 即永久丢失！（4–6）**KIP-101** 引入单调递增任期纪元并在 `leader-epoch-checkpoint` 记录 `(Epoch, StartOffset)`：B 重启后向 A 发 `OffsetsForLeaderEpoch(Epoch=1)`，拿到权威末端 `LEO=11` 从而完整保留 `m1`；若 A 宕机 B 升主（`Epoch=2`），A 恢复后也按 `Epoch=1` 权威末端截断未同步孤儿尾部，配合 KIP-279 [[8]](https://cwiki.apache.org/confluence/display/KAFKA/KIP-279%3A+Fix+log+divergence+between+leader+and+follower+after+fast+leader+fail+over) 彻底阻断丢数与日志分叉。
+如图 3 所示：（1）原主 `Broker A`（`Epoch=1`）与从库 `Broker B` 均写完 `m1`（`offset=10`），双端 `LEO=11`，A 推进 `HW=11`；（2）`m1` 已跨过 `HW=11` 对消费者 C 可见，但 B 本地仍记旧 `HW=10`；（3）B 此刻重启，旧协议按本地 `HW=10` 截断会误删 `m1`，若紧接着 A 宕机、B 升主，`m1` 即永久丢失。（4–6）KIP-101 引入单调递增任期纪元并在 `leader-epoch-checkpoint` 记录 `(Epoch, StartOffset)`：B 重启后向 A 发 `OffsetsForLeaderEpoch(Epoch=1)`，拿到权威末端 `LEO=11` 从而完整保留 `m1`；若 A 宕机 B 升主（`Epoch=2`），A 恢复后也按 `Epoch=1` 权威末端截断未同步孤儿尾部，配合 KIP-279 [[8]](https://cwiki.apache.org/confluence/display/KAFKA/KIP-279%3A+Fix+log+divergence+between+leader+and+follower+after+fast+leader+fail+over) 彻底阻断丢数与日志分叉。
 
-在生产者到 Leader 一跳，KIP-98 [[7]](https://cwiki.apache.org/confluence/display/KAFKA/KIP-98+-+Exactly+Once+Delivery+and+Transactional+Messaging) 默认开启 `enable.idempotence=true` [[5]](https://kafka.apache.org/documentation/#producerconfigs)，为每个批次打上 `64 bit` **`PID`** 与单调 `32 bit` **`Seq`**。Broker 缓存每 `PID` 最近 **`5` 个批次**状态：命中旧 `Seq` 静默去重返回原位点，`Seq` 跳号则拒写报 `OutOfOrderSequenceException`，从而在 **`max.in.flight.requests.per.connection <= 5`** 并发流水线下保障单分区严格保序不重。跨分区原子流处理则借 `__transaction_state` 与 `COMMIT`/`ABORT` 控制标记，令 `read_committed` 消费者按 **LSO（Last Stable Offset）** 过滤未决事务（首跳库表投递配合 [DATA-09](./09-2pc-saga-outbox.md) Outbox）。
+在生产者到 Leader 一跳，KIP-98 [[7]](https://cwiki.apache.org/confluence/display/KAFKA/KIP-98+-+Exactly+Once+Delivery+and+Transactional+Messaging) 默认开启 `enable.idempotence=true` [[5]](https://kafka.apache.org/documentation/#producerconfigs)，为每个批次打上 `64 bit` `PID` 与单调 `32 bit` `Seq`。Broker 缓存每 `PID` 最近 `5` 个批次状态：命中旧 `Seq` 静默去重返回原位点，`Seq` 跳号则拒写报 `OutOfOrderSequenceException`，从而在 `max.in.flight.requests.per.connection <= 5` 并发流水线下保障单分区严格保序不重。跨分区原子流处理则借 `__transaction_state` 与 `COMMIT`/`ABORT` 控制标记，令 `read_committed` 消费者按 LSO（Last Stable Offset） 过滤未决事务（首跳库表投递配合 [DATA-09](./09-2pc-saga-outbox.md) Outbox）。
 
 ## 第 2 章 · 顺序段文件、OS 页缓存零拷贝与冷积压读污染算术
 
-单台 Kafka Broker 能以 **`0.00 MB/s`** 物理磁盘读同时支撑 `200 MiB/s` 写入与 `600 MiB/s` 多组实时扇出；可一旦离线任务回溯半天前数据，磁盘 `%util` 瞬间打满 `100%`，连带把实时写入 p99 从 **`3 ms`** 拖到 **`400 ms`** [[24]](https://www.confluent.io/blog/how-kafka-achieves-high-throughput-and-low-latency/)——分水岭全在页缓存热窗口。
+单台 Kafka Broker 能以 `0.00 MB/s` 物理磁盘读同时支撑 `200 MiB/s` 写入与 `600 MiB/s` 多组实时扇出；可一旦离线任务回溯半天前数据，磁盘 `%util` 瞬间打满 `100%`，连带把实时写入 p99 从 `3 ms` 拖到 `400 ms` [[24]](https://www.confluent.io/blog/how-kafka-achieves-high-throughput-and-low-latency/)——分水岭全在页缓存热窗口。
 
 ### 2.1 `1 GiB` 顺序日志段、稀疏索引二分定位与 `sendfile` 内核零拷贝
 
-每个分区目录按 `log.segment.bytes`（默认 **`1 GiB`** [[4]](https://kafka.apache.org/documentation/#brokerconfigs)）滚动切分不可变段文件，文件名取 `20` 位基准位移（Base Offset）：
+每个分区目录按 `log.segment.bytes`（默认 `1 GiB` [[4]](https://kafka.apache.org/documentation/#brokerconfigs)）滚动切分不可变段文件，文件名取 `20` 位基准位移（Base Offset）：
 
 ```text
 /data/kafka-logs/trade-orders-7/
@@ -93,11 +93,11 @@ $ kafka-configs.sh --bootstrap-server kafka-1:9092 --entity-type topics --entity
 ```
 
 1. **`8 B` 稀疏索引 $`O(\log N)`$ 定位**：每累积写入 `4096 B`（`4 KiB`）才向 `.index` 写一条 `(4 B relOffset, 4 B position)`。查询位点时先跳表选段，再对 `mmap` 的 `.index` 二分查找 $`O(\log N)`$ 定位最近物理偏移，最后顺序扫最多 `4 KiB` 命中目标批次 [[1]](https://notes.stephenholiday.com/Kafka.pdf)；过期回收直接 `unlink()` 最老封存段，零墓碑零写放大（对比 [DATA-03](./03-compaction-gc-stall.md)）。
-2. **`sendfile` 零拷贝与堆外驻留**：Broker 将 JVM Heap 压在 **`6–8 GiB`** 防 GC 停顿，把剩余内存全让给 OS `Page Cache` [[3]](https://kafka.apache.org/documentation/#design)。明文消费调 `FileChannel.transferTo()`（Linux `sendfile()`），将传统 `4` 次上下文切换 + `4` 次拷贝压缩为由网卡 **SG-DMA 直接从页缓存把密文压缩块（`zstd`/`lz4`）推向网卡**——全程 **`0` 磁盘读、`0` CPU 拷贝**（TLS 需启用内核 `kTLS` 方保零拷贝，块层原理见 [`SRE-System`](https://zyaochen.github.io/sre-system/)）。
+2. **`sendfile` 零拷贝与堆外驻留**：Broker 将 JVM Heap 压在 `6–8 GiB` 防 GC 停顿，把剩余内存全让给 OS `Page Cache` [[3]](https://kafka.apache.org/documentation/#design)。明文消费调 `FileChannel.transferTo()`（Linux `sendfile()`），将传统 `4` 次上下文切换 + `4` 次拷贝压缩为由网卡 SG-DMA 直接从页缓存把密文压缩块（`zstd`/`lz4`）推向网卡——全程 `0` 磁盘读、`0` CPU 拷贝（TLS 需启用内核 `kTLS` 方保零拷贝，块层原理见 [`SRE-System`](https://zyaochen.github.io/sre-system/)）。
 
 ### 2.2 页缓存热尾窗口与冷积压读污染算术：`arith.py kafka_lag` 定量推导
 
-设 Broker 可用页缓存为 $`M_{\text{pc}}`$（`GiB`），总写入吞吐为 $`R_{\text{prod}}`$（`MiB/s`），滞后积压量为 $`B_{\text{lag}}`$（`GiB`），追赶拉取速率为 $`R_{\text{cons}} > R_{\text{prod}}`$（`MiB/s`），则**页缓存热尾驻留窗口** $`T_{\text{cache}}`$ 与**积压追平耗时** $`T_{\text{catchup}}`$ 满足：
+设 Broker 可用页缓存为 $`M_{\text{pc}}`$（`GiB`），总写入吞吐为 $`R_{\text{prod}}`$（`MiB/s`），滞后积压量为 $`B_{\text{lag}}`$（`GiB`），追赶拉取速率为 $`R_{\text{cons}} > R_{\text{prod}}`$（`MiB/s`），则页缓存热尾驻留窗口 $`T_{\text{cache}}`$ 与积压追平耗时 $`T_{\text{catchup}}`$ 满足：
 
 $$T_{\text{cache}} = \frac{M_{\text{pc}} \times 1024}{R_{\text{prod}}}, \qquad T_{\text{catchup}} = \frac{B_{\text{lag}} \times 1024}{R_{\text{cons}} - R_{\text{prod}}}$$
 
@@ -114,7 +114,7 @@ pagecache window 328 s, catch-up 1536 s (COLD DISK READ)
 
 ![热尾消费全命中页缓存零拷贝，冷积压读盘驱逐热页拖垮写延迟](assets/16-kafka-pulsar-log-stream/fig-04.svg)
 
-对照图 4 拆解工况 1 的雪崩链条：`64 GiB` 页缓存在 `200 MiB/s` 写入下仅驻留最近 **`328 s`** 热数据，实时热尾消费组（**`Lag < 5 GiB`**）全走 `sendfile` 零拷贝 `0` 磁盘读，在线写 p99 仅 **`3 ms`**；而滞后组从 **`120 GiB`** 冷段以 **`500 MiB/s`** 拉取时，在 **`410 s`** 追赶期内持续触发物理盘冷读与内核预读，换入的一次性冷页大举驱逐刚写入的热页与 `.index` 页，迫使实时消费与 ISR 复制连环掉入冷读，写线程撞上内核脏页回写墙同步等盘，令 **Produce p99 飙升至 `400 ms`** [[24]](https://www.confluent.io/blog/how-kafka-achieves-high-throughput-and-low-latency/)！
+对照图 4 拆解工况 1 的雪崩链条：`64 GiB` 页缓存在 `200 MiB/s` 写入下仅驻留最近 `328 s` 热数据，实时热尾消费组（`Lag < 5 GiB`）全走 `sendfile` 零拷贝 `0` 磁盘读，在线写 p99 仅 `3 ms`；而滞后组从 `120 GiB` 冷段以 `500 MiB/s` 拉取时，在 `410 s` 追赶期内持续触发物理盘冷读与内核预读，换入的一次性冷页大举驱逐刚写入的热页与 `.index` 页，迫使实时消费与 ISR 复制连环掉入冷读，写线程撞上内核脏页回写墙同步等盘，令 Produce p99 飙升至 `400 ms` [[24]](https://www.confluent.io/blog/how-kafka-achieves-high-throughput-and-low-latency/)。
 
 ### 2.3 线上冷读污染与脏页回写墙的 `5` 分钟取证命令
 
@@ -129,11 +129,11 @@ $ kafka-consumer-groups.sh --bootstrap-server kafka-1:9092 --describe --group et
 $ sysctl vm.dirty_background_bytes vm.dirty_bytes
 ```
 
-大内存机器若保留默认 `vm.dirty_ratio = 20%`，会攒满十余 `GiB` 脏页才前台卡死刷盘；生产 Broker 须统一锁死 **`vm.dirty_background_bytes = 268435456`（`256 MiB`）** 与 **`vm.dirty_bytes = 1073741824`（`1 GiB`）** 平滑回写。
+大内存机器若保留默认 `vm.dirty_ratio = 20%`，会攒满十余 `GiB` 脏页才前台卡死刷盘；生产 Broker 须统一锁死 `vm.dirty_background_bytes = 268435456`（`256 MiB`） 与 `vm.dirty_bytes = 1073741824`（`1 GiB`） 平滑回写。
 
 ## 第 3 章 · 积压追赶隔离、KRaft 元数据日志与分层存算分离架构
 
-百 `GiB` 历史回溯击穿页缓存受物理内存容量制约，必须靠**客户端配额限速**与**存储冷热解耦（S3 分层或双盘分离）**根治冷读污染与 `TB` 级扩缩容搬迁。
+百 `GiB` 历史回溯击穿页缓存受物理内存容量制约，必须靠客户端配额限速与存储冷热解耦（S3 分层或双盘分离）根治冷读污染与 `TB` 级扩缩容搬迁。
 
 ### 3.1 跨过 `64 GiB` 水线的尾延迟百倍跃迁与字节级动态配额限速
 
@@ -141,7 +141,7 @@ $ sysctl vm.dirty_background_bytes vm.dirty_bytes
 
 ![消费积压跨过 64 GiB 页缓存水线后，Broker 写 p99 跃升百倍](assets/16-kafka-pulsar-log-stream/fig-05.svg)
 
-如图 5 所示：起始积压在 **`8 GiB`、`16 GiB`、`32 GiB`** 时全命中页缓存，两条曲线 Produce p99 均为 **`3 ms`、`3 ms`、`4 ms`**；触及 **`64 GiB`**（`328 s`）水线时，本地混跑跳至 **`18 ms`**，跨入 **`96 GiB`、`120 GiB`、`180 GiB`** 后飙升至 **`185 ms`、`400 ms`、`420 ms`**（纵轴上限 `450 ms`）；而开启 **S3 分层存储卸载 + 追赶流量限速**后，同区间写 p99 稳在 **`6 ms`、`9 ms`、`12 ms`、`14 ms`** [[9]](https://cwiki.apache.org/confluence/display/KAFKA/KIP-405%3A+Kafka+Tiered+Storage)。存量本地盘集群须配置**客户端字节速率配额**与**补副本复制限流** [[4]](https://kafka.apache.org/documentation/#brokerconfigs)：
+如图 5 所示：起始积压在 `8 GiB`、`16 GiB`、`32 GiB` 时全命中页缓存，两条曲线 Produce p99 均为 `3 ms`、`3 ms`、`4 ms`；触及 `64 GiB`（`328 s`）水线时，本地混跑跳至 `18 ms`，跨入 `96 GiB`、`120 GiB`、`180 GiB` 后飙升至 `185 ms`、`400 ms`、`420 ms`（纵轴上限 `450 ms`）；而开启 S3 分层存储卸载 + 追赶流量限速后，同区间写 p99 稳在 `6 ms`、`9 ms`、`12 ms`、`14 ms` [[9]](https://cwiki.apache.org/confluence/display/KAFKA/KIP-405%3A+Kafka+Tiered+Storage)。存量本地盘集群须配置客户端字节速率配额与补副本复制限流 [[4]](https://kafka.apache.org/documentation/#brokerconfigs)：
 
 ```bash
 # 1. 对回溯客户端 client.id=etl-backfill 动态限速 80 MiB/s（超速返回 ThrottleTimeMs 延迟回包）
@@ -156,13 +156,13 @@ $ kafka-configs.sh --bootstrap-server kafka-1:9092 --alter \
 
 ### 3.2 KRaft 元数据自举、KIP-405 对象存储分层与 BookKeeper 双盘存算分离
 
-早期 Kafka 依赖外部 ZooKeeper 存元数据（见 [DATA-08](./08-etcd-zk-controlplane.md)），分区达 `20 万` 时切主需分钟级全量加载。**KIP-500 KRaft**（Kafka 4.0 已彻底移除 ZK）[[10]](https://cwiki.apache.org/confluence/display/KAFKA/KIP-500%3A+Replace+ZooKeeper+with+a+Self-Managed+Metadata+Quorum) 改用内置 `__cluster_metadata` Raft 日志，备用 Controller 内存实时热备状态图，切主缩至毫秒级并支撑**百万级分区**。数据面解耦则分化出两条路线（图 6）：
+早期 Kafka 依赖外部 ZooKeeper 存元数据（见 [DATA-08](./08-etcd-zk-controlplane.md)），分区达 `20 万` 时切主需分钟级全量加载。KIP-500 KRaft（Kafka 4.0 已彻底移除 ZK）[[10]](https://cwiki.apache.org/confluence/display/KAFKA/KIP-500%3A+Replace+ZooKeeper+with+a+Self-Managed+Metadata+Quorum) 改用内置 `__cluster_metadata` Raft 日志，备用 Controller 内存实时热备状态图，切主缩至毫秒级并支撑百万级分区。数据面解耦则分化出两条路线（图 6）：
 
 ![S3 分层与 BookKeeper 双盘隔离均可消除冷读污染与搬迁瓶颈](assets/16-kafka-pulsar-log-stream/fig-06.svg)
 
-1. **① 经典本地盘 Kafka**：`KRaft` 百万级分区，少 `1` 跳使热延迟 **`p99 < 5 ms`**；但冷热读共享缓存易被污染，扩缩容需跨网搬迁 **`TB` 级历史段**。
-2. **② Kafka + S3 分层（KIP-405，存量升级首选）** [[9]](https://cwiki.apache.org/confluence/display/KAFKA/KIP-405%3A+Kafka+Tiered+Storage)：活跃热段留本地保热读 **`< 5 ms`**，封存 `1 GiB` 段异步卸载至 S3（见 [DATA-18](./18-object-storage-ec-cache.md)），冷读直走 S3 独立堆外缓冲不碰本地盘，扩缩容仅迁数小时热数据。
-3. **③ Pulsar + BookKeeper（无状态存算分离）** [[15]](https://dl.acm.org/doi/10.1145/2433140.2433144) [[16]](https://pulsar.apache.org/docs/next/concepts-architecture-overview/) [[17]](https://bookkeeper.apache.org/docs/overview/overview)：无状态 Broker 之下按有界 **`Ledger`** 分段切分，扩容新节点直接接管新 `Ledger` 实现 **`0` 搬迁即刻接新写**；Bookie 内部将同步组提交 `fsync` 的 **WAL（Journal）盘**与异步落盘的 **`Ledger` 数据盘**物理分盘，冷读绝不干扰写队列，代价是多 `1` 跳热延迟约 **`5–10 ms`**。
+1. **① 经典本地盘 Kafka**：`KRaft` 百万级分区，少 `1` 跳使热延迟 `p99 < 5 ms`；但冷热读共享缓存易被污染，扩缩容需跨网搬迁 `TB` 级历史段。
+2. **② Kafka + S3 分层（KIP-405，存量升级首选）** [[9]](https://cwiki.apache.org/confluence/display/KAFKA/KIP-405%3A+Kafka+Tiered+Storage)：活跃热段留本地保热读 `< 5 ms`，封存 `1 GiB` 段异步卸载至 S3（见 [DATA-18](./18-object-storage-ec-cache.md)），冷读直走 S3 独立堆外缓冲不碰本地盘，扩缩容仅迁数小时热数据。
+3. **③ Pulsar + BookKeeper（无状态存算分离）** [[15]](https://dl.acm.org/doi/10.1145/2433140.2433144) [[16]](https://pulsar.apache.org/docs/next/concepts-architecture-overview/) [[17]](https://bookkeeper.apache.org/docs/overview/overview)：无状态 Broker 之下按有界 `Ledger` 分段切分，扩容新节点直接接管新 `Ledger` 实现 `0` 搬迁即刻接新写；Bookie 内部将同步组提交 `fsync` 的 WAL（Journal）盘与异步落盘的 `Ledger` 数据盘物理分盘，冷读绝不干扰写队列，代价是多 `1` 跳热延迟约 `5–10 ms`。
 
 ## 第 4 章 · 消费组重平衡风暴、慢调用活锁、毒丸死信与热键倾斜治理
 
@@ -170,19 +170,19 @@ Broker 平稳时，消费端最高发的故障是滚动发版引发全组数十�
 
 ### 4.1 从 Eager 全量吊销 `45 s` 冻结到增量协同（KIP-429）与 KIP-848
 
-传统 **Eager 协议**在任一实例进出组时强制全体成员在 `JoinGroup` 前吊销全部分区：
+传统 Eager 协议在任一实例进出组时强制全体成员在 `JoinGroup` 前吊销全部分区：
 
 ![Eager 重平衡停顿全组 45 s，增量协同将未迁分区停顿压至 0 ms](assets/16-kafka-pulsar-log-stream/fig-07.svg)
 
-如图 7 所示，`12` 分区消费组（`0..11`）在 **`t=10 s`**（观测轴 `0–60 s`）扩容 `1` 台新实例：Eager 全量吊销导致全组在 `10 s–55 s` 全局冻结 **`45 s`**，至 **`55 s`** 才恢复；切换 **KIP-429 `CooperativeStickyAssignor`** [[12]](https://cwiki.apache.org/confluence/display/KAFKA/KIP-429%3A+Kafka+Consumer+Incremental+Rebalance+Protocol) 后，未迁移的 **`10` 个分区（`0..9`）持续消费 `0 ms` 停顿**，仅迁出的 **`2` 个分区（`10..11`）** 在 `10 s–13 s`（`13 s` 恢复）短暂停 **`3 s`**。配合 KIP-345 静态成员 `group.instance.id` [[13]](https://cwiki.apache.org/confluence/display/KAFKA/KIP-345%3A+Introduce+static+membership+protocol+to+reduce+consumer+rebalances) 可免疫容器秒级重启，Kafka 4.0 **KIP-848**（`group.protocol=consumer`）[[14]](https://cwiki.apache.org/confluence/display/KAFKA/KIP-848%3A+The+Next+Generation+of+the+Consumer+Rebalance+Protocol) 更将分配异步下沉至协调器，彻底消除全局同步屏障。
+如图 7 所示，`12` 分区消费组（`0..11`）在 `t=10 s`（观测轴 `0–60 s`）扩容 `1` 台新实例：Eager 全量吊销导致全组在 `10 s–55 s` 全局冻结 `45 s`，至 `55 s` 才恢复；切换 KIP-429 `CooperativeStickyAssignor` [[12]](https://cwiki.apache.org/confluence/display/KAFKA/KIP-429%3A+Kafka+Consumer+Incremental+Rebalance+Protocol) 后，未迁移的 `10` 个分区（`0..9`）持续消费 `0 ms` 停顿，仅迁出的 `2` 个分区（`10..11`） 在 `10 s–13 s`（`13 s` 恢复）短暂停 `3 s`。配合 KIP-345 静态成员 `group.instance.id` [[13]](https://cwiki.apache.org/confluence/display/KAFKA/KIP-345%3A+Introduce+static+membership+protocol+to+reduce+consumer+rebalances) 可免疫容器秒级重启，Kafka 4.0 KIP-848（`group.protocol=consumer`）[[14]](https://cwiki.apache.org/confluence/display/KAFKA/KIP-848%3A+The+Next+Generation+of+the+Consumer+Rebalance+Protocol) 更将分配异步下沉至协调器，彻底消除全局同步屏障。
 
 ### 4.2 KIP-62 后台心跳假象、超 `300 s` 活锁循环、毒丸 DLQ 与热键加盐打散
 
-KIP-62 [[11]](https://cwiki.apache.org/confluence/display/KAFKA/KIP-62%3A+Allow+consumer+to+send+heartbeats+from+a+background+thread) 将心跳拆至后台线程，主线程改由 `max.poll.interval.ms`（默认 **`300 s`**）兜底活锁。下游变慢时即触发图 8 死循环：
+KIP-62 [[11]](https://cwiki.apache.org/confluence/display/KAFKA/KIP-62%3A+Allow+consumer+to+send+heartbeats+from+a+background+thread) 将心跳拆至后台线程，主线程改由 `max.poll.interval.ms`（默认 `300 s`）兜底活锁。下游变慢时即触发图 8 死循环：
 
 ![拉取 500 条遇慢 RPC 超 300 s 会触发无限重平衡与重复消费](assets/16-kafka-pulsar-log-stream/fig-08.svg)
 
-1. `t = 0 s` 默认 **`max.poll.records=500`** 拉回 `500` 条消息；2. 下游外部 RPC 退化至 **`800 ms/条`**，串行耗时 **`400 s`**；3. 越过 **`max.poll.interval=300 s`** 被协调器踢出触发重平衡；4. 旧实例调 `commitSync` 抛 **`CommitFailed`（`CommitFailedException`）**，接管者从旧位点重拉同批 `500` 条无限循环！5. **止血方案**：将批次压至 **`50` 条**，毒丸或异常重试满 **`3` 次**自动转入 **`DLQ`** [[22]](https://www.uber.com/blog/reliable-reprocessing/)，确保单轮耗时 **`< 60 s`**。
+1. `t = 0 s` 默认 `max.poll.records=500` 拉回 `500` 条消息；2. 下游外部 RPC 退化至 `800 ms/条`，串行耗时 `400 s`；3. 越过 `max.poll.interval=300 s` 被协调器踢出触发重平衡；4. 旧实例调 `commitSync` 抛 `CommitFailed`（`CommitFailedException`），接管者从旧位点重拉同批 `500` 条无限循环。5. 止血方案：将批次压至 `50` 条，毒丸或异常重试满 `3` 次自动转入 `DLQ` [[22]](https://www.uber.com/blog/reliable-reprocessing/)，确保单轮耗时 `< 60 s`。
 
 针对头部商户幂律热键（`zipf_s = 1.2`）打爆单分区单消费线程的问题，用 `arith.py shard_hotspot` 复算 `12` 分区、`60,000 QPS`：
 
@@ -203,22 +203,22 @@ mean 5000.0 QPS/shard, hottest 5157.6 QPS/shard (1.03x skew)
 
 ## 第 6 章 · Runbook：分布式消息与流存储异常排障 12 步应急清单
 
-接警后 **5 分钟**内按三路决策树定界，严禁盲目打开脏选主或无差别重启 Broker：
+接警后 5 分钟内按三路决策树定界，严禁盲目打开脏选主或无差别重启 Broker：
 
 ![流存储告警按 ISR 缩水、页缓存冷读与消费重平衡三路定界](assets/16-kafka-pulsar-log-stream/fig-09.svg)
 
-- [ ] **1. 核查离线分区与禁脏选主红线**：跑 `kafka-topics.sh ... --unavailable-partitions`。**阈值**：`= 0`，且 **`unclean=false`**（`unclean.leader.election.enable=false`）。**动作**：宁停写报 `NotEnoughReplicas` 绝不造脏，优先恢复最后存活的原 ISR 节点。
-- [ ] **2. 摘除慢盘恢复 `UnderReplicated` 分区**：跑 `--under-replicated-partitions` 与 `iostat -xz 1 3`。**阈值**：`UnderReplicated = 0`，盘 **`await <= 20 ms`**。**动作**：盘 `await > 20 ms` 立即摘盘或下线慢节点并限流补副本。
-- [ ] **3. 锁死 `RF=3` 零丢数三件套与跨机架打散**：查 `kafka-configs.sh --describe`。**阈值**：`RF=3`、`min.insync.replicas=2`、`acks=all` 且 `broker.rack` 跨三故障域。**动作**：在线将漏配的 `min.isr=1` 升至 `2`。
-- [ ] **4. 限速击穿页缓存的历史冷读消费组**：Produce p99 从 **`3 ms` 飙至 `400 ms`** 时查 `iostat` `rMB/s` 与消费积压。**阈值**：热流 `rMB/s < 10 MB/s`，积压 **`<= 64 GiB`**。**动作**：对 **`Lag > 64 GiB`** 回溯组动态施加 `consumer_byte_rate` 限速或切 S3 分层读。
-- [ ] **5. 锁定内核脏页字节水线防同步回写墙**：查 `sysctl vm.dirty_bytes`。**阈值**：`vm.dirty_background_bytes=268435456`（`256 MiB`），**`dirty_bytes=1 GiB`**（`1073741824`）。**动作**：替换默认 `20%` 比例阈值并核查跨机架网卡带宽。
-- [ ] **6. 扩缩容与坏机恢复强制复制限流**：跑 `kafka-reassign-partitions.sh --throttle`。**阈值**：复制限流 `<= 盘写带宽 20%`（如 `100 MiB/s`）。**动作**：迁完跑 `--verify` 清除临时限速。
-- [ ] **7. 切换增量协同重平衡消除全局停顿**：查消费者 `partition.assignment.strategy`。**阈值**：未迁分区停顿 `= 0 ms`。**动作**：切为 `CooperativeStickyAssignor` 或 KIP-848 `group.protocol=consumer`，配静态 `group.instance.id`。
-- [ ] **8. 压小拉取批次斩断 `300 s` 活锁循环**：查 `CommitFailedException` 日志。**阈值**：单轮 `poll()` 耗时 **`< 60 s`**。**动作**：将 **`poll.records` 压至 `50`**，外部 RPC 设 `2 s` 超时。
-- [ ] **9. 剥离毒丸消息投递死信队列（DLQ）**：查单分区位点停滞与反序列化报错。**阈值**：单条重试 **`<= 3` 次**。**动作**：**`3` 次失败转 `DLQ`** 并推进主位点，禁原地死等。
-- [ ] **10. 加盐或细化分区键治理单分片倾斜**：对比同 Topic 各分区写入与 `LAG`。**阈值**：最热分区 `<= 均值 1.5x`。**动作**：无序流热键加随机盐打散，保序流由商户键细化为订单键。
-- [ ] **11. 清理悬挂僵尸事务释放 `LSO` 水位**：查 `LastStableOffsetLag`。**阈值**：无超 `15 min` 未决事务。**动作**：跑 `kafka-transactions.sh ... find-hanging` 并 `abort` 悬挂事务。
-- [ ] **12. 巡检 KRaft 控制器与段文件句柄**：查 `ActiveControllerCount = 1`、磁盘 `< 80%` 与 `ulimit -n`。**阈值**：句柄上限 `>= 1,000,000`。**动作**：淘汰废弃 Topic 或开启 KIP-405 卸载冷段。
+- [ ] **1. 核查离线分区与禁脏选主红线**：跑 `kafka-topics.sh ... --unavailable-partitions`。阈值：`= 0`，且 `unclean=false`（`unclean.leader.election.enable=false`）。动作：宁停写报 `NotEnoughReplicas` 绝不造脏，优先恢复最后存活的原 ISR 节点。
+- [ ] **2. 摘除慢盘恢复 `UnderReplicated` 分区**：跑 `--under-replicated-partitions` 与 `iostat -xz 1 3`。阈值：`UnderReplicated = 0`，盘 `await <= 20 ms`。动作：盘 `await > 20 ms` 立即摘盘或下线慢节点并限流补副本。
+- [ ] **3. 锁死 `RF=3` 零丢数三件套与跨机架打散**：查 `kafka-configs.sh --describe`。阈值：`RF=3`、`min.insync.replicas=2`、`acks=all` 且 `broker.rack` 跨三故障域。动作：在线将漏配的 `min.isr=1` 升至 `2`。
+- [ ] **4. 限速击穿页缓存的历史冷读消费组**：Produce p99 从 `3 ms` 飙至 `400 ms` 时查 `iostat` `rMB/s` 与消费积压。阈值：热流 `rMB/s < 10 MB/s`，积压 `<= 64 GiB`。动作：对 `Lag > 64 GiB` 回溯组动态施加 `consumer_byte_rate` 限速或切 S3 分层读。
+- [ ] **5. 锁定内核脏页字节水线防同步回写墙**：查 `sysctl vm.dirty_bytes`。阈值：`vm.dirty_background_bytes=268435456`（`256 MiB`），`dirty_bytes=1 GiB`（`1073741824`）。动作：替换默认 `20%` 比例阈值并核查跨机架网卡带宽。
+- [ ] **6. 扩缩容与坏机恢复强制复制限流**：跑 `kafka-reassign-partitions.sh --throttle`。阈值：复制限流 `<= 盘写带宽 20%`（如 `100 MiB/s`）。动作：迁完跑 `--verify` 清除临时限速。
+- [ ] **7. 切换增量协同重平衡消除全局停顿**：查消费者 `partition.assignment.strategy`。阈值：未迁分区停顿 `= 0 ms`。动作：切为 `CooperativeStickyAssignor` 或 KIP-848 `group.protocol=consumer`，配静态 `group.instance.id`。
+- [ ] **8. 压小拉取批次斩断 `300 s` 活锁循环**：查 `CommitFailedException` 日志。阈值：单轮 `poll()` 耗时 `< 60 s`。动作：将 `poll.records` 压至 `50`，外部 RPC 设 `2 s` 超时。
+- [ ] **9. 剥离毒丸消息投递死信队列（DLQ）**：查单分区位点停滞与反序列化报错。阈值：单条重试 `<= 3` 次。动作：`3` 次失败转 `DLQ` 并推进主位点，禁原地死等。
+- [ ] **10. 加盐或细化分区键治理单分片倾斜**：对比同 Topic 各分区写入与 `LAG`。阈值：最热分区 `<= 均值 1.5x`。动作：无序流热键加随机盐打散，保序流由商户键细化为订单键。
+- [ ] **11. 清理悬挂僵尸事务释放 `LSO` 水位**：查 `LastStableOffsetLag`。阈值：无超 `15 min` 未决事务。动作：跑 `kafka-transactions.sh ... find-hanging` 并 `abort` 悬挂事务。
+- [ ] **12. 巡检 KRaft 控制器与段文件句柄**：查 `ActiveControllerCount = 1`、磁盘 `< 80%` 与 `ulimit -n`。阈值：句柄上限 `>= 1,000,000`。动作：淘汰废弃 Topic 或开启 KIP-405 卸载冷段。
 
 ## 延伸阅读
 

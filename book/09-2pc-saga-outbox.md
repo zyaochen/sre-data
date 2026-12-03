@@ -14,7 +14,7 @@
 - **4 跳以上交易选持久化编排式 Saga，补齐 `PENDING` 语义锁与 TCC 空回滚墓碑**。事件编舞超 `3` 跳易成事件环路；状态机编排 [[13]](https://microservices.io/patterns/data/saga.html) 显式隔离中间态，TCC 则靠 `CANCELLED` 墓碑行拦截 `500 ms` 超时后 `680 ms` 晚到的乱序 `Try` 悬挂包 [[15]](https://seata.apache.org/docs/dev/mode/tcc-mode/)。
 - **写接口 `24 h` 幂等键与 `T+0`（`120 s` 窗口）+ `T+1`（`100%` 覆盖）对账是最后兜底**。按 `(tenant_id, idempotency_key)` 与 `SHA-256` 指纹分流并发（`409`）、篡改（`422`）与快照重放（`200`）[[17]](https://stripe.com/blog/idempotency)，叠加流批对账与差错自动冻结（容忍度 `0` 单）[[21]](https://shopify.engineering/building-resilient-payment-systems)，彻底闭合异常缺口。
 
-本文对应全书四个数据维度中的**持久与事务**（跨服务原子性拆解、WAL 同库发件、语义锁隔离与幂等状态机，衔接 [DATA-01](./01-btree-lsm-wal.md)、[DATA-02](./02-mvcc-locks-isolation.md)）与**复制与共识**（2PC 阻塞边界与多数派状态机协调对比，衔接 [DATA-06](./06-raft-paxos-quorum.md)、[DATA-07](./07-clock-lease-fencing.md)），同时受**吞吐与放大**（连接池排队雪崩与 CDC 槽位积压放大，见 [DATA-04](./04-pool-slowquery-overload.md)、[DATA-16](./16-kafka-pulsar-log-stream.md)）约束，并为**分片与恢复**层的分布式 SQL 两阶段提交优化与异地多活跨区对账打底（见 [DATA-12](./12-newsql-distributed-sql.md)、[DATA-13](./13-multi-region-data-reconcile.md)）。
+本文对应全书四个数据维度中的持久与事务（跨服务原子性拆解、WAL 同库发件、语义锁隔离与幂等状态机，衔接 [DATA-01](./01-btree-lsm-wal.md)、[DATA-02](./02-mvcc-locks-isolation.md)）与复制与共识（2PC 阻塞边界与多数派状态机协调对比，衔接 [DATA-06](./06-raft-paxos-quorum.md)、[DATA-07](./07-clock-lease-fencing.md)），同时受吞吐与放大（连接池排队雪崩与 CDC 槽位积压放大，见 [DATA-04](./04-pool-slowquery-overload.md)、[DATA-16](./16-kafka-pulsar-log-stream.md)）约束，并为分片与恢复层的分布式 SQL 两阶段提交优化与异地多活跨区对账打底（见 [DATA-12](./12-newsql-distributed-sql.md)、[DATA-13](./13-multi-region-data-reconcile.md)）。
 
 ![跨服务一致性靠五层防线收敛，单靠协议无法兜底](assets/09-2pc-saga-outbox/fig-01.svg)
 
@@ -28,18 +28,18 @@
 
 ## 第 1 章 · 两阶段提交的物理代价：XA 阻塞窗口、孤立悬挂锁与连接池排队算术
 
-微服务拆分后沿用 `XA START ... XA PREPARE ... XA COMMIT` 维持跨库原子性，一上高峰或遇协调者重启便引发全站锁等待雪崩。两阶段提交（2PC）本质是**同步阻塞原子提交协议** [[1]](https://doi.org/10.1007/3-540-08755-9_9) [[5]](https://dataintensive.net/)：它用跨网协调往返与两次强制 `fsync` 换取一致裁决，将本地毫秒级持锁放大一个数量级以上。
+微服务拆分后沿用 `XA START ... XA PREPARE ... XA COMMIT` 维持跨库原子性，一上高峰或遇协调者重启便引发全站锁等待雪崩。两阶段提交（2PC）本质是同步阻塞原子提交协议 [[1]](https://doi.org/10.1007/3-540-08755-9_9) [[5]](https://dataintensive.net/)：它用跨网协调往返与两次强制 `fsync` 换取一致裁决，将本地毫秒级持锁放大一个数量级以上。
 
 ### 1.1 XA 两阶段提交的刷盘边界与孤立悬挂（`In-Doubt`）黑洞
 
 在 X/Open XA 规范中 [[2]](https://pubs.opengroup.org/onlinepubs/009680699/toc.pdf)，横跨订单库（`RM1`）与库存库（`RM2`）的全局事务 `xid_01` 由协调者 `TM` 驱动，经历两轮 RPC 与三次关键刷盘：
 
-1. **阶段一（`XA PREPARE`）**：`TM` 向 `RM1`、`RM2` 并行发 `XA PREPARE xid_01`。参与者持有目标行排他锁，将 Undo、Redo/WAL 及 `PREPARE` 状态标记强制 `fsync` 落盘 [[6]](https://www.postgresql.org/docs/17/sql-prepare-transaction.html) [[7]](https://dev.mysql.com/doc/refman/8.0/en/xa.html)，再回 `VOTE_COMMIT`。一旦发出 `VOTE_COMMIT`，**未收到 `TM` 裁决前参与者绝无权单方面提交或回滚** [[5]](https://dataintensive.net/)。
+1. **阶段一（`XA PREPARE`）**：`TM` 向 `RM1`、`RM2` 并行发 `XA PREPARE xid_01`。参与者持有目标行排他锁，将 Undo、Redo/WAL 及 `PREPARE` 状态标记强制 `fsync` 落盘 [[6]](https://www.postgresql.org/docs/17/sql-prepare-transaction.html) [[7]](https://dev.mysql.com/doc/refman/8.0/en/xa.html)，再回 `VOTE_COMMIT`。一旦发出 `VOTE_COMMIT`，未收到 `TM` 裁决前参与者绝无权单方面提交或回滚 [[5]](https://dataintensive.net/)。
 2. **阶段二（`XA COMMIT`）**：`TM` 收齐 `VOTE_COMMIT` 后先将裁决 `fsync` 写入本地日志，再广播 `XA COMMIT xid_01`；参与者刷写 Commit WAL 后释放行锁。
 
 ![2PC 协调者崩溃把参与者锁进孤立悬挂窗口](assets/09-2pc-saga-outbox/fig-02.svg)
 
-若 `TM` 在收齐 `VOTE_COMMIT` 后、广播裁决前崩溃失联，所有 Prepared 参与者全部掉入**孤立悬挂（`In-Doubt`）窗口** [[5]](https://dataintensive.net/) [[6]](https://www.postgresql.org/docs/17/sql-prepare-transaction.html)。Prepared 事务已与会话解耦，TCP 断开后**行锁与快照水位原封不动继续持有**，引爆三重灾害：
+若 `TM` 在收齐 `VOTE_COMMIT` 后、广播裁决前崩溃失联，所有 Prepared 参与者全部掉入孤立悬挂（`In-Doubt`）窗口 [[5]](https://dataintensive.net/) [[6]](https://www.postgresql.org/docs/17/sql-prepare-transaction.html)。Prepared 事务已与会话解耦，TCP 断开后行锁与快照水位原封不动继续持有，引爆三重灾害：
 
 - **热行吞吐归零（`0 TPS`）**：库存或主账户行排他锁被 `xid_01` 攥死，后续同键更新全部卡死在锁队列。
 - **钉死 `xmin` 引发全库膨胀**：PostgreSQL 未决 Prepared 事务卡死全局 `OldestXmin` [[6]](https://www.postgresql.org/docs/17/sql-prepare-transaction.html)，整实例所有表的死元组均无法被 `autovacuum` 回收（见 [DATA-02](./02-mvcc-locks-isolation.md)、[DATA-03](./03-compaction-gc-stall.md)）。
@@ -49,7 +49,7 @@
 
 用 `tools/arith.py` 对核心订单库做三组定量复算：
 
-**第一组：单热行串行上限（`500.0 TPS` vs `25.0 TPS`）**。本地短事务总耗时 `4.00 ms`（最末语句更新热行、NVMe WAL 刷盘持锁 `2.0 ms`）；跨可用区 2PC 热行排他锁跨网持有 `40.0 ms`（单事务连接总占用 `45.0 ms`）：
+第一组：单热行串行上限（`500.0 TPS` vs `25.0 TPS`）。本地短事务总耗时 `4.00 ms`（最末语句更新热行、NVMe WAL 刷盘持锁 `2.0 ms`）；跨可用区 2PC 热行排他锁跨网持有 `40.0 ms`（单事务连接总占用 `45.0 ms`）：
 
 ```bash
 $ python3 tools/arith.py wal_sync 2.0 1 512
@@ -59,18 +59,18 @@ $ python3 tools/arith.py wal_sync 40.0 1 512
 serial 25.0 TPS, group(x1) 25.0 TPS, WAL 0.01 MiB/s
 ```
 
-排他行锁拉长至 `40.0 ms` 后，单热行上限从 **`500.0 TPS` 暴跌 `20` 倍至 `25.0 TPS`**（若 `45.0 ms` 全程持锁则仅 `22.2 TPS`）。分布式 NewSQL 必须把协调者状态放进 Raft/Paxos 共识组并做并行提交才能规避单点阻塞（见 [DATA-12](./12-newsql-distributed-sql.md)）。
+排他行锁拉长至 `40.0 ms` 后，单热行上限从 `500.0 TPS` 暴跌 `20` 倍至 `25.0 TPS`（若 `45.0 ms` 全程持锁则仅 `22.2 TPS`）。分布式 NewSQL 必须把协调者状态放进 Raft/Paxos 共识组并做并行提交才能规避单点阻塞（见 [DATA-12](./12-newsql-distributed-sql.md)）。
 
-**第二组：协调者失联 `1800 s` 的死元组膨胀**。设协调者失联 `1800 s`，无关表维持 `5000 TPS` 更新（元组 `256 B`，基线 `50 GiB`）：
+第二组：协调者失联 `1800 s` 的死元组膨胀。设协调者失联 `1800 s`，无关表维持 `5000 TPS` 更新（元组 `256 B`，基线 `50 GiB`）：
 
 ```bash
 $ python3 tools/arith.py mvcc_bloat 5000 1800 256 50
 dead tuples 9,000,000, bloat 2.15 GiB, table size 1.04x live
 ```
 
-`1800 s` 悬挂即堆积 **`9,000,000` 条死元组、净增 `2.15 GiB` 膨胀**（`1.04x`），把单笔悬挂扩散为全库读放大。
+`1800 s` 悬挂即堆积 `9,000,000` 条死元组、净增 `2.15 GiB` 膨胀（`1.04x`），把单笔悬挂扩散为全库读放大。
 
-**第三组：`2000 QPS`、`100` 连接池下的 Erlang-C 排队悬崖**。设连接池 $`c = 100`$、到达率 $`\lambda = 2000\text{ QPS}`$。按 Little 定律 $`a = \lambda W_s`$ [[8]](https://doi.org/10.1287/opre.9.3.383)，Outbox 短事务 `4.00 ms` 仅占 `8.0%` 池容量；2PC 稳态 `45.0 ms` 占 `90.0%`，稍抖动至 `48 ms`、`49.5 ms` 即冲入非线性排队死区：
+第三组：`2000 QPS`、`100` 连接池下的 Erlang-C 排队悬崖。设连接池 $`c = 100`$、到达率 $`\lambda = 2000\text{ QPS}`$。按 Little 定律 $`a = \lambda W_s`$ [[8]](https://doi.org/10.1287/opre.9.3.383)，Outbox 短事务 `4.00 ms` 仅占 `8.0%` 池容量；2PC 稳态 `45.0 ms` 占 `90.0%`，稍抖动至 `48 ms`、`49.5 ms` 即冲入非线性排队死区：
 
 ```bash
 $ for ms in 4 15 30 40 45 48 49.5; do
@@ -88,7 +88,7 @@ service=49.5 ms -> active 99.0, util 99.0%, Erlang-C 88.3%, queue wait 43.70 ms,
 
 ![2000 QPS 下跨网持锁逼近 49.5 ms 时排队陡升](assets/09-2pc-saga-outbox/fig-03.svg)
 
-如上图，`service_ms` 在 `4 ms`、`15 ms`、`30 ms`（利用率 `8.0%`、`30.0%`、`60.0%`）时排队均为 `0.00 ms`（总时长 `4.0 ms`、`15.0 ms`、`30.0 ms`）；`40 ms`（`80.0%`）排队 `0.04 ms`（总时长 `40.04 ms`）；`45 ms`（`90.0%`）排队 `0.98 ms`（总时长 `45.98 ms`）；抖动至 `48 ms`（`96.0%`）与 `49.5 ms`（`99.0%`）时，排队飙升至 `7.05 ms` 与 **`43.70 ms`**（`43.7 ms`），总响应达 `55.05 ms` 与 **`93.20 ms`**（`93.2 ms`）；触及 **`50 ms`** 即 `100%` 满池雪崩（见 [DATA-04](./04-pool-slowquery-overload.md)）。
+如上图，`service_ms` 在 `4 ms`、`15 ms`、`30 ms`（利用率 `8.0%`、`30.0%`、`60.0%`）时排队均为 `0.00 ms`（总时长 `4.0 ms`、`15.0 ms`、`30.0 ms`）；`40 ms`（`80.0%`）排队 `0.04 ms`（总时长 `40.04 ms`）；`45 ms`（`90.0%`）排队 `0.98 ms`（总时长 `45.98 ms`）；抖动至 `48 ms`（`96.0%`）与 `49.5 ms`（`99.0%`）时，排队飙升至 `7.05 ms` 与 `43.70 ms`（`43.7 ms`），总响应达 `55.05 ms` 与 `93.20 ms`（`93.2 ms`）；触及 `50 ms` 即 `100%` 满池雪崩（见 [DATA-04](./04-pool-slowquery-overload.md)）。
 
 ### 1.3 线上定位与清理孤立 Prepared 事务的铁律
 
@@ -104,25 +104,25 @@ WHERE now() - px.prepared > interval '60 seconds'
 GROUP BY 1, 2, 3, 4 ORDER BY age_sec DESC;
 ```
 
-**手工解挂红线**：**严禁未经核对直接在单库敲 `ROLLBACK PREPARED 'xid_01'`**！协调者可能已裁决 `COMMIT` 并让 `RM1` 提交，仅发往 `RM2` 的消息丢失；盲目回滚会制造人工脑裂。必须先查协调者裁决表或兄弟参与者库，任一已提交则执行 `COMMIT PREPARED 'xid_01';`，确认全未提交才执行 `ROLLBACK PREPARED 'xid_01';`。
+手工解挂红线：严禁未经核对直接在单库敲 `ROLLBACK PREPARED 'xid_01'`。协调者可能已裁决 `COMMIT` 并让 `RM1` 提交，仅发往 `RM2` 的消息丢失；盲目回滚会制造人工脑裂。必须先查协调者裁决表或兄弟参与者库，任一已提交则执行 `COMMIT PREPARED 'xid_01';`，确认全未提交才执行 `ROLLBACK PREPARED 'xid_01';`。
 
 ## 第 2 章 · 应用层双写死局与本地发件表契约：为什么先写库和先发消息都会丢单
 
-放弃 2PC 后最常见的反模式是**应用层裸双写**：在同一接口里既改数据库 `orders` 表，又调 Kafka `send()` 发 `OrderPaid` 事件。关系型数据库与 Kafka 分属独立持久域，无论怎么调换顺序都有确定性丢单盲区 [[4]](https://dl.acm.org/doi/10.1145/3012426.3025012) [[9]](https://microservices.io/patterns/data/transactional-outbox.html)。
+放弃 2PC 后最常见的反模式是应用层裸双写：在同一接口里既改数据库 `orders` 表，又调 Kafka `send()` 发 `OrderPaid` 事件。关系型数据库与 Kafka 分属独立持久域，无论怎么调换顺序都有确定性丢单盲区 [[4]](https://dl.acm.org/doi/10.1145/3012426.3025012) [[9]](https://microservices.io/patterns/data/transactional-outbox.html)。
 
 ### 2.1 拆穿三种“看似聪明”的双写反模式
 
 ![应用层双写无论先提交库还是先发消息都有丢单盲区](assets/09-2pc-saga-outbox/fig-04.svg)
 
 1. **路径 A（先提交 DB，再发 Kafka）→ 静默漏单**：`COMMIT` 落盘后、调 `send()` 前进程 OOM 或网络闪断，订单已扣款生效但事件永不发出，仓库永不发货。
-2. **路径 B（先发 Kafka，再提交 DB）→ 幽灵消息**：Kafka Broker 已确认接收，紧接着本地 `COMMIT` 因唯一键冲突、死锁或主从切换回滚；已发出的**幽灵消息**无法撤回，触发未成单误发货。
+2. **路径 B（先发 Kafka，再提交 DB）→ 幽灵消息**：Kafka Broker 已确认接收，紧接着本地 `COMMIT` 因唯一键冲突、死锁或主从切换回滚；已发出的幽灵消息无法撤回，触发未成单误发货。
 3. **变体 C（DB 事务内嵌同步发 MQ）→ 双重灾难**：`send()` 成功后最后一步 `COMMIT` 仍可能因磁盘满或断连回滚产生幽灵消息；同时把远程网络 I/O 塞进活跃事务块，Kafka 尾延迟毛刺会按第 1.2 节公式瞬间憋死 `100` 连接池。
 
-Pat Helland 指出 [[4]](https://dl.acm.org/doi/10.1145/3012426.3025012)：跨独立实体的状态传递，必须把“本地状态变更”与“发件意图”锚定在**同一个单机存储引擎的 ACID 事务内**。
+Pat Helland 指出 [[4]](https://dl.acm.org/doi/10.1145/3012426.3025012)：跨独立实体的状态传递，必须把“本地状态变更”与“发件意图”锚定在同一个单机存储引擎的 ACID 事务内。
 
 ### 2.2 Transactional Outbox：借同库 WAL 实现同生共死与分区秒删
 
-**Transactional Outbox** [[9]](https://microservices.io/patterns/data/transactional-outbox.html) [[10]](https://debezium.io/documentation/reference/stable/transformations/outbox-event-router.html) 让写接口彻底不连 Kafka，而是在同库建 `outbox_events` 表，在 **`4.00 ms`** 本地短事务内原子写入业务变更与事件记录：
+Transactional Outbox [[9]](https://microservices.io/patterns/data/transactional-outbox.html) [[10]](https://debezium.io/documentation/reference/stable/transformations/outbox-event-router.html) 让写接口彻底不连 Kafka，而是在同库建 `outbox_events` 表，在 `4.00 ms` 本地短事务内原子写入业务变更与事件记录：
 
 ```sql
 BEGIN;
@@ -162,7 +162,7 @@ CREATE TABLE outbox_events_20261203 PARTITION OF outbox_events
 
 ## 第 3 章 · Transactional Outbox 与 Saga 状态机：CDC 日志尾随、Inbox 去重与语义锁隔离
 
-本地 `outbox_events` 表落盘只是半程保证；若用应用线程高频执行 `SELECT ... FOR UPDATE SKIP LOCKED` 轮询扫表，不仅在空转期白烧主库 CPU，还会在大促峰值因批量拉取滞后拖慢事件实时性。生产环境标准架构是用 **Debezium CDC 尾随数据库事务日志**驱动投递，并在下游叠加 **Inbox 判重表**与**持久化编排式 Saga** [[9]](https://microservices.io/patterns/data/transactional-outbox.html) [[10]](https://debezium.io/documentation/reference/stable/transformations/outbox-event-router.html)。
+本地 `outbox_events` 表落盘只是半程保证；若用应用线程高频执行 `SELECT ... FOR UPDATE SKIP LOCKED` 轮询扫表，不仅在空转期白烧主库 CPU，还会在大促峰值因批量拉取滞后拖慢事件实时性。生产环境标准架构是用 Debezium CDC 尾随数据库事务日志驱动投递，并在下游叠加 Inbox 判重表与持久化编排式 Saga [[9]](https://microservices.io/patterns/data/transactional-outbox.html) [[10]](https://debezium.io/documentation/reference/stable/transformations/outbox-event-router.html)。
 
 ### 3.1 从同库 WAL 到下游精确一次落库：五步流式管线与槽位防爆盘
 
@@ -193,7 +193,7 @@ WHERE sku_id = 770192 AND available_qty >= 1;
 COMMIT;
 ```
 
-**CDC 运维头号红线：PostgreSQL 逻辑复制槽积压撑爆主库磁盘**。PostgreSQL 的逻辑复制槽（`pg_replication_slots`）会强制保留下游尚未确认消费（`confirmed_flush_lsn`）之后的所有物理 WAL 段 [[11]](https://www.postgresql.org/docs/17/logicaldecoding-explanation.html)。一旦 Kafka 集群故障或 Debezium Connector 报错停机而无人值守，主库 `pg_wal` 目录会以每分钟数百 MiB 至数 GiB 的速度无限暴涨直至写满磁盘触发全库 `PANIC` 停机！生产库必须配置 **`max_slot_wal_keep_size = '40960MB'`**（`40 GiB` 安全上限）硬熔断兜底，并实时监控槽位延迟字节数：
+CDC 运维头号红线：PostgreSQL 逻辑复制槽积压撑爆主库磁盘。PostgreSQL 的逻辑复制槽（`pg_replication_slots`）会强制保留下游尚未确认消费（`confirmed_flush_lsn`）之后的所有物理 WAL 段 [[11]](https://www.postgresql.org/docs/17/logicaldecoding-explanation.html)。一旦 Kafka 集群故障或 Debezium Connector 报错停机而无人值守，主库 `pg_wal` 目录会以每分钟数百 MiB 至数 GiB 的速度无限暴涨直至写满磁盘触发全库 `PANIC` 停机。生产库必须配置 `max_slot_wal_keep_size = '40960MB'`（`40 GiB` 安全上限）硬熔断兜底，并实时监控槽位延迟字节数：
 
 ```sql
 -- PostgreSQL：监控 Debezium 逻辑复制槽积压字节与活跃状态
@@ -208,7 +208,7 @@ WHERE slot_type = 'logical';
 
 ### 3.2 Saga 长事务选型：事件编舞 vs 状态机编排，以及为什么必须补语义锁
 
-当一笔跨国转账或电商履约横跨 `4` 个以上微服务（锁券 $`T_1`$ → 锁库存 $`T_2`$ → 扣账户款 $`T_3`$ → 建运单 $`T_4`$），若第 3 步扣款因余额不足失败，前两步已在各自数据库落盘提交，无法再靠数据库 Undo Log 自动回滚。Hector Garcia-Molina 与 Kenneth Salem 在 1987 年提出的 **Saga 模型** [[3]](https://dl.acm.org/doi/10.1145/38714.38742) 将跨节点大事务拆解为一系列本地短事务 $`T_1, T_2, \dots, T_n`$，并为前 $`n-1`$ 步定义语义逆向补偿事务 $`C_{k-1}, \dots, C_1`$——要么正向全部走完，要么从失败点逆向依次执行补偿收敛。
+当一笔跨国转账或电商履约横跨 `4` 个以上微服务（锁券 $`T_1`$ → 锁库存 $`T_2`$ → 扣账户款 $`T_3`$ → 建运单 $`T_4`$），若第 3 步扣款因余额不足失败，前两步已在各自数据库落盘提交，无法再靠数据库 Undo Log 自动回滚。Hector Garcia-Molina 与 Kenneth Salem 在 1987 年提出的 Saga 模型 [[3]](https://dl.acm.org/doi/10.1145/38714.38742) 将跨节点大事务拆解为一系列本地短事务 $`T_1, T_2, \dots, T_n`$，并为前 $`n-1`$ 步定义语义逆向补偿事务 $`C_{k-1}, \dots, C_1`$——要么正向全部走完，要么从失败点逆向依次执行补偿收敛。
 
 在微服务工程实现上，XA / 2PC、事件编舞（Choreography）与状态机编排（Orchestration）三类路径的边界极为清晰 [[5]](https://dataintensive.net/) [[13]](https://microservices.io/patterns/data/saga.html)：
 
@@ -218,15 +218,15 @@ WHERE slot_type = 'logical';
 - **② 事件编舞（Choreography）**：各服务只管发本地 `4.00 ms` Outbox 事件（热行上限恢复 `500.0 TPS`）并互订下游事件，适合 `2–3` 个松耦合服务的简单通知（如注册后发欢迎信与送积分）。但一旦链路超过 `3` 跳，服务间极易演化出环形事件依赖，超时重试与逆向补偿散落在五六个代码仓库中，线上卡单时连“当前卡在第几步”都无处可查。
 - **③ 状态机编排（Orchestration，核心交易首选）**：由一个持久化的 Saga 编排器（自研状态表引擎或 Temporal 持久化工作流 [[22]](https://temporal.io/blog/compensating-actions-part-of-a-complete-breakfast-with-sagas)）维护全链路单表进度，驱动 `4.00 ms` 本地短事务与失败补偿（热行上限 `500.0 TPS`，热点账户还可做微批合并），非常适合 `4` 跳以上支付、履约与跨区转账。
 
-**Saga 缺失 ACID 中的“I（隔离性）”与三条工程护栏** [[13]](https://microservices.io/patterns/data/saga.html)：$`T_1`$ 在第 `4.00 ms` 已落盘，在 $`T_3`$ 失败触发 $`C_1`$ 之前，并发事务可读改中间态，诱发**脏读**、**丢失更新**与**不可重复读**。生产级 Saga 须施加三条反制护栏：
+Saga 缺失 ACID 中的“I（隔离性）”与三条工程护栏 [[13]](https://microservices.io/patterns/data/saga.html)：$`T_1`$ 在第 `4.00 ms` 已落盘，在 $`T_3`$ 失败触发 $`C_1`$ 之前，并发事务可读改中间态，诱发脏读、丢失更新与不可重复读。生产级 Saga 须施加三条反制护栏：
 
 1. **语义锁（`PENDING` 显式中间态）**：$`T_1`$ 先将记录置为 `APPROVAL_PENDING` / `FROZEN_IN_SAGA` 并记录 `saga_id`；并发请求撞见 `PENDING` 标记时立即快返冲突或等待编排器释放。
 2. **交换律更新（Commutative Updates）**：加减款与库存增减一律写成带唯一 `step_id` 的相对增量指令，使正向扣减与逆向补偿即使与合法充值交错仍精确收敛。
-3. **支点事务（Pivot Transaction）排布**：前半段只放**可补偿事务**（锁券、预占库存），中间放唯一决定成败的**支点步**（风控扣款），支点通过后只放**可无限重试直至成功的步骤**（发通知、开票），杜绝“支点已过却无法回滚”的死胡同 [[13]](https://microservices.io/patterns/data/saga.html) [[22]](https://temporal.io/blog/compensating-actions-part-of-a-complete-breakfast-with-sagas)。
+3. **支点事务（Pivot Transaction）排布**：前半段只放可补偿事务（锁券、预占库存），中间放唯一决定成败的支点步（风控扣款），支点通过后只放可无限重试直至成功的步骤（发通知、开票），杜绝“支点已过却无法回滚”的死胡同 [[13]](https://microservices.io/patterns/data/saga.html) [[22]](https://temporal.io/blog/compensating-actions-part-of-a-complete-breakfast-with-sagas)。
 
 ## 第 4 章 · TCC 网络乱序防线与入口幂等协议：空回滚墓碑、晚到悬挂拦截与五分支状态机
 
-在额度预占、秒杀锁库等强隔离场景，常采用应用层两阶段补偿 **TCC（Try-Confirm-Cancel）** [[14]](https://dl.acm.org/doi/10.1145/2567948.2579221)：`Try` 预占冻结资源，全成功调 `Confirm` 核销，任一失败调 `Cancel` 解冻。但在包交换网络与 GC 停顿下，TCC 若不建分支控制表，上线必遇**空回滚**与**晚到悬挂**事故 [[15]](https://seata.apache.org/docs/dev/mode/tcc-mode/)。
+在额度预占、秒杀锁库等强隔离场景，常采用应用层两阶段补偿 TCC（Try-Confirm-Cancel） [[14]](https://dl.acm.org/doi/10.1145/2567948.2579221)：`Try` 预占冻结资源，全成功调 `Confirm` 核销，任一失败调 `Cancel` 解冻。但在包交换网络与 GC 停顿下，TCC 若不建分支控制表，上线必遇空回滚与晚到悬挂事故 [[15]](https://seata.apache.org/docs/dev/mode/tcc-mode/)。
 
 ### 4.1 `500 ms` 超时与 `680 ms` 慢包交错：用 `CANCELLED` 墓碑行锁死防悬挂闭环
 
@@ -235,8 +235,8 @@ WHERE slot_type = 'logical';
 ![TCC 网络乱序诱发空回滚与晚到悬挂两条致命交错](assets/09-2pc-saga-outbox/fig-07.svg)
 
 1. **`0–500 ms` 等待超时**：`0 ms` 协调器发出 `Try`（超时阈值 `500 ms`）；慢包 `20 ms` 出发后因 Full GC 或重传滞留网络，协调器在 `500 ms` 判败并在 `500–560 ms` 下发 `Cancel`。
-2. **`520–550 ms` 空回滚**：`Cancel` 在 `520 ms` 抢先抵达参与者。此时库内尚无 `Try` 记录：若盲目解冻会凭空多加资金，若直接返回不留痕则会漏放后续慢包。正确动作是在 `tcc_fence_log` 原子插入状态为 **`CANCELLED` 的墓碑行**（`520–550 ms` 落盘）并返回成功 [[15]](https://seata.apache.org/docs/dev/mode/tcc-mode/)。
-3. **`680–740 ms` 防悬挂守卫**：迟到的慢包 `Try` 在 **`680 ms`** 抵达！因协调器早已结单，后续绝无第二次 `Cancel`，一旦放行冻结就会造成资金永久死锁。依靠主键约束，`Try` 在 `680–740 ms` 尝试插入 `TRIED` 行时撞见 `CANCELLED` 墓碑触发冲突，当场回滚并拒绝冻结 [[15]](https://seata.apache.org/docs/dev/mode/tcc-mode/)：
+2. **`520–550 ms` 空回滚**：`Cancel` 在 `520 ms` 抢先抵达参与者。此时库内尚无 `Try` 记录：若盲目解冻会凭空多加资金，若直接返回不留痕则会漏放后续慢包。正确动作是在 `tcc_fence_log` 原子插入状态为 `CANCELLED` 的墓碑行（`520–550 ms` 落盘）并返回成功 [[15]](https://seata.apache.org/docs/dev/mode/tcc-mode/)。
+3. **`680–740 ms` 防悬挂守卫**：迟到的慢包 `Try` 在 `680 ms` 抵达。因协调器早已结单，后续绝无第二次 `Cancel`，一旦放行冻结就会造成资金永久死锁。依靠主键约束，`Try` 在 `680–740 ms` 尝试插入 `TRIED` 行时撞见 `CANCELLED` 墓碑触发冲突，当场回滚并拒绝冻结 [[15]](https://seata.apache.org/docs/dev/mode/tcc-mode/)：
 
 ```sql
 -- TCC 参与者防空回滚、防晚到悬挂、防重复执行控制表（同业务库）
@@ -258,37 +258,37 @@ ON CONFLICT (xid, branch_id) DO NOTHING;
 
 ### 4.2 写接口 `Idempotency-Key` 五分支状态机：拦截并发双扣、参数篡改与断点重入
 
-不仅内部 Saga / TCC 补偿需要幂等，所有暴露给网关、移动端或上游服务的非幂等写接口（下单、扣款、转账、退款）在面对客户端超时重试时，同样必须遵从 Stripe 工程实践 [[16]](https://brandur.org/idempotency-keys) [[17]](https://stripe.com/blog/idempotency) 与 IETF `Idempotency-Key` 标准草案 [[18]](https://datatracker.ietf.org/doc/html/draft-ietf-httpapi-idempotency-key-header)，由调用方生成 `UUIDv4/v7` 请求头，服务端以 `(tenant_id, idempotency_key)` 复合唯一索引执行**五分支状态机裁决**：
+不仅内部 Saga / TCC 补偿需要幂等，所有暴露给网关、移动端或上游服务的非幂等写接口（下单、扣款、转账、退款）在面对客户端超时重试时，同样必须遵从 Stripe 工程实践 [[16]](https://brandur.org/idempotency-keys) [[17]](https://stripe.com/blog/idempotency) 与 IETF `Idempotency-Key` 标准草案 [[18]](https://datatracker.ietf.org/doc/html/draft-ietf-httpapi-idempotency-key-header)，由调用方生成 `UUIDv4/v7` 请求头，服务端以 `(tenant_id, idempotency_key)` 复合唯一索引执行五分支状态机裁决：
 
 ![幂等键五分支状态机拦截并发重放、篡改与中途崩溃](assets/09-2pc-saga-outbox/fig-08.svg)
 
 很多简陋实现只拿 Redis `SETNX` 拦 `5 s` 并发，一旦 Redis 主从异步复制切换丢键（见 [DATA-14](./14-redis-cache-anomalies.md)）或业务进程在扣款前崩溃未删键，要么漏防双扣，要么把用户锁死 `24 h`。关系型数据库持久化的五分支协议逐一堵死全部边界：
 
-1. **分支 1 · 首次请求（无记录）**：计算请求关键业务参数的规范化 **`SHA-256` 指纹**，向 `idempotency_records` 表原子 `INSERT` 状态为 **`IN_FLIGHT`** 的抢占行（默认保留 **`24 h`** TTL 窗口），随后推进编排与本地 Outbox 落库。
-2. **分支 2 · 并发重放（状态 = `IN_FLIGHT`，指纹一致）**：移动端弱网连点或网关超时发起的第 2 个并发请求撞上 `(tenant_id, idempotency_key)` 唯一约束，且首请求尚未跑完；此时**绝不阻塞等待占满连接池**，直接快返 **`409 Conflict`**（附 `Retry-After: 1`），彻底阻断双线程并发双扣 [[16]](https://brandur.org/idempotency-keys)。
-3. **分支 3 · 参数篡改（记录存在，`SHA-256` 指纹不同）**：客户端 Bug 误将上一笔 `100` 元订单的 `Idempotency-Key` 复用到新一笔 `500` 元订单上；服务端比对 `request_hash` 不匹配，立即拒绝执行并返回 **`422 Unprocessable`**（HTTP `422 Unprocessable Content`）且记入审计告警 [[17]](https://stripe.com/blog/idempotency) [[18]](https://datatracker.ietf.org/doc/html/draft-ietf-httpapi-idempotency-key-header)。
-4. **分支 4 · 成功重放（状态 = `COMPLETED`，指纹一致）**：首请求其实早已成功提交，仅响应包在公网丢失；客户端重试命中 `COMPLETED` 行时，服务端零业务副作用，直接反序列化库内保存的原 HTTP 状态码与响应体快照返回 **`200 OK`（原快照）**。
-5. **分支 5 · 失败重试（状态 = `FAILED_RETRYABLE`）**：首请求在调用外部风控时遇瞬时 `503` 未产生不可逆副作用，异常处理器将其标记为 `FAILED_RETRYABLE`（附 `recovery_point` 断点）；下次重试通过 **`CAS`**（`UPDATE ... WHERE status = 'FAILED_RETRYABLE'`）安全接管并从断点续跑 [[16]](https://brandur.org/idempotency-keys)；而若 `IN_FLIGHT` 因进程硬崩溃超过 `60 s` 心跳租约未更新，则由后台恢复协程核查本地事务结果后收敛至 `COMPLETED` 或 `FAILED_RETRYABLE`。
+1. **分支 1 · 首次请求（无记录）**：计算请求关键业务参数的规范化 `SHA-256` 指纹，向 `idempotency_records` 表原子 `INSERT` 状态为 `IN_FLIGHT` 的抢占行（默认保留 `24 h` TTL 窗口），随后推进编排与本地 Outbox 落库。
+2. **分支 2 · 并发重放（状态 = `IN_FLIGHT`，指纹一致）**：移动端弱网连点或网关超时发起的第 2 个并发请求撞上 `(tenant_id, idempotency_key)` 唯一约束，且首请求尚未跑完；此时绝不阻塞等待占满连接池，直接快返 `409 Conflict`（附 `Retry-After: 1`），彻底阻断双线程并发双扣 [[16]](https://brandur.org/idempotency-keys)。
+3. **分支 3 · 参数篡改（记录存在，`SHA-256` 指纹不同）**：客户端 Bug 误将上一笔 `100` 元订单的 `Idempotency-Key` 复用到新一笔 `500` 元订单上；服务端比对 `request_hash` 不匹配，立即拒绝执行并返回 `422 Unprocessable`（HTTP `422 Unprocessable Content`）且记入审计告警 [[17]](https://stripe.com/blog/idempotency) [[18]](https://datatracker.ietf.org/doc/html/draft-ietf-httpapi-idempotency-key-header)。
+4. **分支 4 · 成功重放（状态 = `COMPLETED`，指纹一致）**：首请求其实早已成功提交，仅响应包在公网丢失；客户端重试命中 `COMPLETED` 行时，服务端零业务副作用，直接反序列化库内保存的原 HTTP 状态码与响应体快照返回 `200 OK`（原快照）。
+5. **分支 5 · 失败重试（状态 = `FAILED_RETRYABLE`）**：首请求在调用外部风控时遇瞬时 `503` 未产生不可逆副作用，异常处理器将其标记为 `FAILED_RETRYABLE`（附 `recovery_point` 断点）；下次重试通过 `CAS`（`UPDATE ... WHERE status = 'FAILED_RETRYABLE'`）安全接管并从断点续跑 [[16]](https://brandur.org/idempotency-keys)；而若 `IN_FLIGHT` 因进程硬崩溃超过 `60 s` 心跳租约未更新，则由后台恢复协程核查本地事务结果后收敛至 `COMPLETED` 或 `FAILED_RETRYABLE`。
 
 ## 第 5 章 · 流批双路实时对账与公开生产案例：飞行窗口剔除、差错冻结与事故复盘
 
-即便做齐了 Outbox、Saga、TCC 防悬挂与五分支幂等，线上依然会出现应用代码算错折扣精度、人工紧急订正脚本写漏分表、存储静默位翻转（见 [DATA-05](./05-corruption-backup-pitr.md)）或三方支付渠道异步通知漏发等绕过协议层的逻辑缺陷。因此，**独立于业务交易代码运行的实时对账系统**是跨服务一致性的最后一道铁网 [[20]](https://www.uber.com/blog/payment-platform-architecture/) [[21]](https://shopify.engineering/building-resilient-payment-systems)。
+即便做齐了 Outbox、Saga、TCC 防悬挂与五分支幂等，线上依然会出现应用代码算错折扣精度、人工紧急订正脚本写漏分表、存储静默位翻转（见 [DATA-05](./05-corruption-backup-pitr.md)）或三方支付渠道异步通知漏发等绕过协议层的逻辑缺陷。因此，独立于业务交易代码运行的实时对账系统是跨服务一致性的最后一道铁网 [[20]](https://www.uber.com/blog/payment-platform-architecture/) [[21]](https://shopify.engineering/building-resilient-payment-systems)。
 
 ### 5.1 `T+0`（`120 s` 飞行窗口）流式核对 + `T+1`（`100%` 覆盖）全量对账算术
 
-生产级对账体系必须采用**流批双路互补架构**，对核心资金与库存差错坚持**容忍度 `0` 单**：
+生产级对账体系必须采用流批双路互补架构，对核心资金与库存差错坚持容忍度 `0` 单：
 
-- **`T+0` 准实时流式对账（`120 s` 窗口核对）**：通过 CDC 同时订阅订单库 `orders`、支付库 `payment_records` 与账户库 `account_entries` 三路变更流，按关联单号 `order_id` 进入流计算引擎做双流/多流区间 Join。由于异步 Outbox 与 Saga 正向推进存在正常的毫秒至秒级在途延迟，若立即报警会产生海量假阳性（False Positive）；工程上设置 **`120 s` 飞行延迟窗口（In-Flight Grace Window）**——仅当某笔订单跨过 `PAID` 满 `120 s` 后，下游账户流水或库存扣减仍未对齐，或两边金额分位出现 `1` 分钱偏差时，才立即触发 `P0` 对账差错告警。
-- **`T+1` 离线全量对账（`100%` 流水覆盖）**：流式作业本身可能因算子状态过期或重放截断漏检；每日日切窗口必须拉取上游业务库、内部账务流水表与外部银行/渠道清算账单做 **`100%` 双向全外连接（Full Outer Join）核对**，检出长尾孤单（上游有下游无）、多单（下游有上游无）与金额不一致单 [[21]](https://shopify.engineering/building-resilient-payment-systems)。
+- **`T+0` 准实时流式对账（`120 s` 窗口核对）**：通过 CDC 同时订阅订单库 `orders`、支付库 `payment_records` 与账户库 `account_entries` 三路变更流，按关联单号 `order_id` 进入流计算引擎做双流/多流区间 Join。由于异步 Outbox 与 Saga 正向推进存在正常的毫秒至秒级在途延迟，若立即报警会产生海量假阳性（False Positive）；工程上设置 `120 s` 飞行延迟窗口（In-Flight Grace Window）——仅当某笔订单跨过 `PAID` 满 `120 s` 后，下游账户流水或库存扣减仍未对齐，或两边金额分位出现 `1` 分钱偏差时，才立即触发 `P0` 对账差错告警。
+- **`T+1` 离线全量对账（`100%` 流水覆盖）**：流式作业本身可能因算子状态过期或重放截断漏检；每日日切窗口必须拉取上游业务库、内部账务流水表与外部银行/渠道清算账单做 `100%` 双向全外连接（Full Outer Join）核对，检出长尾孤单（上游有下游无）、多单（下游有上游无）与金额不一致单 [[21]](https://shopify.engineering/building-resilient-payment-systems)。
 
-在日交易亿级规模下，若在流式与小时级准全量巡检中直接跨库拉取 `100,000,000` 条订单主键全量比对，网络与临时排序开销极大；可先在两侧分片按时间窗构造最优 **Bloom Filter 摘要**快速初筛可疑缺失单，再仅对疑似命中集回查明细。用 `tools/arith.py bloom` 复算 `100,000,000`（`1` 亿）键在 `1%` 假阳性率下的内存开销：
+在日交易亿级规模下，若在流式与小时级准全量巡检中直接跨库拉取 `100,000,000` 条订单主键全量比对，网络与临时排序开销极大；可先在两侧分片按时间窗构造最优 Bloom Filter 摘要快速初筛可疑缺失单，再仅对疑似命中集回查明细。用 `tools/arith.py bloom` 复算 `100,000,000`（`1` 亿）键在 `1%` 假阳性率下的内存开销：
 
 ```bash
 $ python3 tools/arith.py bloom 100000000 0.01
 9.59 bits/key, k=7 hashes, 114.3 MiB, actual FP 1.004%
 ```
 
-仅需 **`114.3 MiB`** 内存位图（每键 `9.59 bits`、`7` 个哈希函数），即可在单机秒级扫完 `1` 亿笔流水的存在性初筛，把需要跨库精确回查的可疑单量压缩 `99%`。
+仅需 `114.3 MiB` 内存位图（每键 `9.59 bits`、`7` 个哈希函数），即可在单机秒级扫完 `1` 亿笔流水的存在性初筛，把需要跨库精确回查的可疑单量压缩 `99%`。
 
 ```sql
 -- 小时级分片双端核对 SQL 范式：剔除最近 120 s 飞行窗口后，双向检出漏单、幽灵单与金额偏差
@@ -321,7 +321,7 @@ WHERE pay.order_id IS NULL
    OR ord.amount_cents <> pay.settled_cents;
 ```
 
-**对账检出差错后的自动止损原则**：一旦核实存在真实金额偏差或幽灵加款（容忍度 `0` 单），自动化处置动作**只能做冻结隔离（冻结异常账户提现权限、熔断受损发券通道），绝不允许未经风控与双人审批编写“自动补钱 / 自动逆向扣款”脚本**！历史上多起金融级二次事故，均源于对账自身因从库复制延迟误报假阳性后，自动修复程序反向发起了真实的重复赔付 [[19]](https://medium.com/airbnb-engineering/avoiding-double-payments-in-a-distributed-payments-system-2981f6b070bb) [[21]](https://shopify.engineering/building-resilient-payment-systems)。
+对账检出差错后的自动止损原则：一旦核实存在真实金额偏差或幽灵加款（容忍度 `0` 单），自动化处置动作只能做冻结隔离（冻结异常账户提现权限、熔断受损发券通道），绝不允许未经风控与双人审批编写“自动补钱 / 自动逆向扣款”脚本。历史上多起金融级二次事故，均源于对账自身因从库复制延迟误报假阳性后，自动修复程序反向发起了真实的重复赔付 [[19]](https://medium.com/airbnb-engineering/avoiding-double-payments-in-a-distributed-payments-system-2981f6b070bb) [[21]](https://shopify.engineering/building-resilient-payment-systems)。
 
 ### 5.2 三起公开生产架构与事故复盘：Stripe、Airbnb 与 Uber
 
@@ -335,18 +335,18 @@ WHERE pay.order_id IS NULL
 
 ![跨服务不一致按悬挂锁、CDC 积压、补偿卡死与对账分流](assets/09-2pc-saga-outbox/fig-09.svg)
 
-- [ ] **1. 排查孤立 Prepared 悬挂事务**：PG 查 `pg_prepared_xacts`（MySQL 跑 `XA RECOVER CONVERT XID;`）。**阈值**：存活 `> 60 s` 数为 `0`。**动作**：核实协调者或兄弟库状态，任一已提交则 `COMMIT PREPARED`，全未提交才 `ROLLBACK PREPARED`；常规库设 `max_prepared_transactions = 0`。
-- [ ] **2. 剥离事务内同步跨网 RPC**：查持锁 `ClientRead/Sleep` 会话并用 `arith.py pool 2000 <ms> 100` 复算水位。**阈值**：持锁 `< 10 ms`（目标 `4.00 ms`），池利用率 `<= 75%`（禁入 `49.5 ms` 死区）。**动作**：移除事务内远程调用，改本地 Outbox。
-- [ ] **3. 监控逻辑复制槽防 WAL 爆盘**：查 `pg_replication_slots` 的 `active` 与保留 WAL 差值。**阈值**：未消费 WAL `< 10 GiB`，配 `max_slot_wal_keep_size = '40960MB'`。**动作**：重启异常 Debezium 任务；磁盘 `< 10%` 告急时记下 LSN 删死槽保主库，事后按 Outbox 表补发。
-- [ ] **4. 核查 Outbox 投递延迟与死信队列**：监控 `now() - created_at` 消费延迟与 DLQ 计数。**阈值**：CDC 捕获 `< 50 ms`，端到端 `< 5 s`，DLQ 增量为 `0`。**动作**：毒丸畸形消息转死信隔离表告警，严禁手改 offset 跳过整段正常消息。
-- [ ] **5. 秒级卸载已投递历史 Outbox 分区**：巡检 `outbox_events` 与 `inbox_processed_events` 体积。**阈值**：保留 `3–7` 天（大于最大重放窗），禁全表 `DELETE`。**动作**：确认槽位 LSN 已越过旧分区后，执行 `DROP TABLE outbox_events_YYYYMMDD`。
-- [ ] **6. 重驱超时卡死的 Saga `PENDING` 实例**：查 `saga_instances` 中 `RUNNING/COMPENSATING` 滞留单。**阈值**：卡滞 `> 300 s` 数为 `0`。**动作**：指数退避重驱正向步或补偿步；超 `10` 次转人工工单并保留 `PENDING` 语义锁防并发脏改。
-- [ ] **7. 巡检 TCC 空回滚墓碑与防悬挂守卫**：查 `tcc_fence_log` 中 `status = 4`（墓碑）与超时 `TRIED` 单。**阈值**：`TRIED > 300 s` 为 `0`，`500 ms` 超时后 `680 ms` 晚到包 `100%` 被拦截。**动作**：墓碑激增时摘除下游 GC/丢包慢实例。
-- [ ] **8. 审计 `Idempotency-Key` 状态与僵尸锁**：统计 `409 Conflict`、`422 Unprocessable` 与超时 `IN_FLIGHT` 键。**阈值**：`422` 篡改告警为 `0`，`IN_FLIGHT > 60 s` 为 `0`。**动作**：核对业务表落库状态后将僵尸键收敛为 `COMPLETED` 或 `FAILED_RETRYABLE`。
-- [ ] **9. 校验 Kafka 分区保序与持久化护栏**：核对路由键与 Topic 参数。**阈值**：同 `aggregate_id` 必入同分区，开启 `acks=all`、`min.insync.replicas >= 2`、`unclean.leader.election.enable = false`（见 [DATA-16](./16-kafka-pulsar-log-stream.md)）。**动作**：修正乱序路由键。
-- [ ] **10. 剔除 `T+0` 对账 `120 s` 飞行窗与备库延迟假阳性**：核查单据 `paid_at` 年龄与读库复制延迟。**阈值**：宽限窗 `>= 120 s`，读库延迟 `< 5 s`（见 [DATA-10](./10-mysql-pg-replication-ha.md)）。**动作**：备库延迟超限先切健康副本，禁在延迟期误触发冻结。
-- [ ] **11. 差错单零容忍自动冻结隔离**：定性真实漏单、幽灵单或金额偏差单。**阈值**：核心未闭环差错容忍度 **`0` 单**。**动作**：自动冻结异常账户提现或停用受损批次，严禁无审批自动补钱脚本。
-- [ ] **12. 幂等冲正留痕与 `T+1` 全量复核**：双人审批根因后执行修复。**阈值**：重跑分片全量对账差异归 `0`。**动作**：禁裸 `UPDATE` 余额，一律调带工单幂等键的补偿接口补齐流水，确保 `T+1` `100%` 对齐。
+- [ ] **1. 排查孤立 Prepared 悬挂事务**：PG 查 `pg_prepared_xacts`（MySQL 跑 `XA RECOVER CONVERT XID;`）。阈值：存活 `> 60 s` 数为 `0`。动作：核实协调者或兄弟库状态，任一已提交则 `COMMIT PREPARED`，全未提交才 `ROLLBACK PREPARED`；常规库设 `max_prepared_transactions = 0`。
+- [ ] **2. 剥离事务内同步跨网 RPC**：查持锁 `ClientRead/Sleep` 会话并用 `arith.py pool 2000 <ms> 100` 复算水位。阈值：持锁 `< 10 ms`（目标 `4.00 ms`），池利用率 `<= 75%`（禁入 `49.5 ms` 死区）。动作：移除事务内远程调用，改本地 Outbox。
+- [ ] **3. 监控逻辑复制槽防 WAL 爆盘**：查 `pg_replication_slots` 的 `active` 与保留 WAL 差值。阈值：未消费 WAL `< 10 GiB`，配 `max_slot_wal_keep_size = '40960MB'`。动作：重启异常 Debezium 任务；磁盘 `< 10%` 告急时记下 LSN 删死槽保主库，事后按 Outbox 表补发。
+- [ ] **4. 核查 Outbox 投递延迟与死信队列**：监控 `now() - created_at` 消费延迟与 DLQ 计数。阈值：CDC 捕获 `< 50 ms`，端到端 `< 5 s`，DLQ 增量为 `0`。动作：毒丸畸形消息转死信隔离表告警，严禁手改 offset 跳过整段正常消息。
+- [ ] **5. 秒级卸载已投递历史 Outbox 分区**：巡检 `outbox_events` 与 `inbox_processed_events` 体积。阈值：保留 `3–7` 天（大于最大重放窗），禁全表 `DELETE`。动作：确认槽位 LSN 已越过旧分区后，执行 `DROP TABLE outbox_events_YYYYMMDD`。
+- [ ] **6. 重驱超时卡死的 Saga `PENDING` 实例**：查 `saga_instances` 中 `RUNNING/COMPENSATING` 滞留单。阈值：卡滞 `> 300 s` 数为 `0`。动作：指数退避重驱正向步或补偿步；超 `10` 次转人工工单并保留 `PENDING` 语义锁防并发脏改。
+- [ ] **7. 巡检 TCC 空回滚墓碑与防悬挂守卫**：查 `tcc_fence_log` 中 `status = 4`（墓碑）与超时 `TRIED` 单。阈值：`TRIED > 300 s` 为 `0`，`500 ms` 超时后 `680 ms` 晚到包 `100%` 被拦截。动作：墓碑激增时摘除下游 GC/丢包慢实例。
+- [ ] **8. 审计 `Idempotency-Key` 状态与僵尸锁**：统计 `409 Conflict`、`422 Unprocessable` 与超时 `IN_FLIGHT` 键。阈值：`422` 篡改告警为 `0`，`IN_FLIGHT > 60 s` 为 `0`。动作：核对业务表落库状态后将僵尸键收敛为 `COMPLETED` 或 `FAILED_RETRYABLE`。
+- [ ] **9. 校验 Kafka 分区保序与持久化护栏**：核对路由键与 Topic 参数。阈值：同 `aggregate_id` 必入同分区，开启 `acks=all`、`min.insync.replicas >= 2`、`unclean.leader.election.enable = false`（见 [DATA-16](./16-kafka-pulsar-log-stream.md)）。动作：修正乱序路由键。
+- [ ] **10. 剔除 `T+0` 对账 `120 s` 飞行窗与备库延迟假阳性**：核查单据 `paid_at` 年龄与读库复制延迟。阈值：宽限窗 `>= 120 s`，读库延迟 `< 5 s`（见 [DATA-10](./10-mysql-pg-replication-ha.md)）。动作：备库延迟超限先切健康副本，禁在延迟期误触发冻结。
+- [ ] **11. 差错单零容忍自动冻结隔离**：定性真实漏单、幽灵单或金额偏差单。阈值：核心未闭环差错容忍度 `0` 单。动作：自动冻结异常账户提现或停用受损批次，严禁无审批自动补钱脚本。
+- [ ] **12. 幂等冲正留痕与 `T+1` 全量复核**：双人审批根因后执行修复。阈值：重跑分片全量对账差异归 `0`。动作：禁裸 `UPDATE` 余额，一律调带工单幂等键的补偿接口补齐流水，确保 `T+1` `100%` 对齐。
 
 ## 延伸阅读
 

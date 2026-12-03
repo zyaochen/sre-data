@@ -14,7 +14,7 @@
 - **只设客户端超时不杀服务端查询，叠加无退避重试会把主库锁死在亚稳态循环**。上游等满 `1000 ms` 断开并连发 `3` 次重试时，`3000 ms` 幽灵旧查询仍在烧 CPU，外部流量跌回 `30%` 仍维持 `100%` CPU 假死 [[15]](https://dl.acm.org/doi/10.1145/3458336.3465286)。须对齐阶梯超时：`connectionTimeout 250ms` < 服务端 `statement_timeout 800ms` [[18]](https://www.postgresql.org/docs/17/runtime-config-client.html) < 上游 `1000 ms`。
 - **缩池、硬超时与代理层 SQL 指纹熔断组合，在慢查询洪峰下守住 `99.4%` 成功率**。在代理层按 `digest` 隔离毒性慢查询并超载快返 `503` [[6]](https://proxysql.com/documentation/main-runtime/) [[19]](https://vitess.io/docs/20.0/reference/features/hot-row-protection/)，可将爆炸半径彻底拦在引擎门外。
 
-本文对应全书四个数据维度中的**吞吐与放大**（连接池排队、随机回表读放大、重试放大）与**持久与事务**（行锁与间隙锁阻塞链、悬挂事务回收，见 [DATA-02](./02-mvcc-locks-isolation.md)），同时衔接后台回收毛刺（见 [DATA-03](./03-compaction-gc-stall.md)）并支撑**复制与共识**、**分片与恢复**层的切换防雪崩与在线 DDL 锁治理（见 [DATA-10](./10-mysql-pg-replication-ha.md)、[DATA-11](./11-sharding-online-ddl.md)）。
+本文对应全书四个数据维度中的吞吐与放大（连接池排队、随机回表读放大、重试放大）与持久与事务（行锁与间隙锁阻塞链、悬挂事务回收，见 [DATA-02](./02-mvcc-locks-isolation.md)），同时衔接后台回收毛刺（见 [DATA-03](./03-compaction-gc-stall.md)）并支撑复制与共识、分片与恢复层的切换防雪崩与在线 DDL 锁治理（见 [DATA-10](./10-mysql-pg-replication-ha.md)、[DATA-11](./11-sharding-online-ddl.md)）。
 
 ![一条 SQL 从客户端连接池到存储锁等待，五层任一饱和皆可雪崩](assets/04-pool-slowquery-overload/fig-01.svg)
 
@@ -44,21 +44,21 @@ $$C(N) = \frac{N}{1 + \alpha (N - 1) + \beta N (N - 1)}$$
 
 $$c_{\text{golden}} = (\text{CPU 物理核数} \times 2) + \text{有效磁盘并发度}$$
 
-对 NVMe SSD 承载的 `16–32` 核 OLTP 主库，黄金物理连接池仅 **`32–64` 条** [[2]](https://github.com/brettwooldridge/HikariCP/wiki/About-Pool-Sizing)。MySQL Thread Pool 插件同样将前端数千会话收敛至核数级 Worker 线程组，阻断千级线程冲入 InnoDB 争锁 [[7]](https://dev.mysql.com/doc/refman/8.0/en/thread-pool.html)。
+对 NVMe SSD 承载的 `16–32` 核 OLTP 主库，黄金物理连接池仅 `32–64` 条 [[2]](https://github.com/brettwooldridge/HikariCP/wiki/About-Pool-Sizing)。MySQL Thread Pool 插件同样将前端数千会话收敛至核数级 Worker 线程组，阻断千级线程冲入 InnoDB 争锁 [[7]](https://dev.mysql.com/doc/refman/8.0/en/thread-pool.html)。
 
 ### 1.2 Little 定律与 Erlang-C 排队拐点：`32` 连接池跨过 `85%` 利用率后的指数爆炸
 
-主库连接池容量与排队延迟由两条排队论公式严格锁定。第一条是 **Little 定律** [[1]](https://doi.org/10.1287/opre.9.3.383)：稳态平均活跃连接数 $`a`$ 等于请求到达率 $`\lambda`$（QPS）乘以单条 SQL 库内平均净耗时 $`W_s`$（秒）：
+主库连接池容量与排队延迟由两条排队论公式严格锁定。第一条是 Little 定律 [[1]](https://doi.org/10.1287/opre.9.3.383)：稳态平均活跃连接数 $`a`$ 等于请求到达率 $`\lambda`$（QPS）乘以单条 SQL 库内平均净耗时 $`W_s`$（秒）：
 
 $$a = \lambda \times W_s, \qquad \rho = \frac{a}{c} = \frac{\lambda \times W_s}{c}$$
 
 例如峰值 $`\lambda = 4000\text{ QPS}`$、净耗时 $`W_s = 5.0\text{ ms}`$，稳态活跃连接仅 $`a = 4000 \times 0.005 = 20.0`$ 条；配 $`c = 32`$ 连接池时利用率 $`\rho = 62.5\%`$。
 
-第二条是 **M/M/c 排队模型的 Erlang-C 公式**（对应 `tools/arith.py pool`）：泊松到达下全池 $`c`$ 槽占满需排队的概率 $`C(c, a)`$ 与排队均值 $`W_q`$ 为：
+第二条是 M/M/c 排队模型的 Erlang-C 公式（对应 `tools/arith.py pool`）：泊松到达下全池 $`c`$ 槽占满需排队的概率 $`C(c, a)`$ 与排队均值 $`W_q`$ 为：
 
 $$C(c, a) = \frac{\frac{a^c}{c! (1 - \rho)}}{\sum_{k=0}^{c-1} \frac{a^k}{k!} + \frac{a^c}{c! (1 - \rho)}}, \qquad W_q = \frac{C(c, a) \times W_s}{c (1 - \rho)}, \qquad W_{\text{total}} = W_s + W_q$$
 
-受分母 $`(1 - \rho)`$ 支配，池利用率跨过 **`85%` 拐点**后排队呈指数爆炸。用 `tools/arith.py pool` 复算 `4000 QPS`、`32` 连接池在七档净耗时下的响应延迟：
+受分母 $`(1 - \rho)`$ 支配，池利用率跨过 `85%` 拐点后排队呈指数爆炸。用 `tools/arith.py pool` 复算 `4000 QPS`、`32` 连接池在七档净耗时下的响应延迟：
 
 ```bash
 $ for ms in 3.0 5.0 6.5 7.0 7.5 7.8 7.9; do
@@ -76,11 +76,11 @@ service=7.9 ms -> active 31.6, util 98.8%, Erlang-C 91.7%, queue wait 18.12 ms, 
 
 ![32 连接池在利用率跨过 85% 拐点后，排队等待呈指数级爆炸](assets/04-pool-slowquery-overload/fig-02.svg)
 
-从 `3.0 ms`（`37.5%`）升至 `6.5 ms`（`81.2%`），排队仅 `0.20 ms`；跨过 `85%` 后，从 `7.0 ms`（`87.5%`，排队 `0.64 ms`）、`7.5 ms`（`93.8%`，排队 `2.36 ms`）、`7.8 ms`（`97.5%`，排队 `8.18 ms`）到 `7.9 ms`（`98.8%`），满池排队概率达 `91.7%`，池外空等 `18.12 ms`、总耗时飙至 `26.02 ms`；一旦触及 `8.0 ms`（$`\rho = 100\%`$）队列便瞬间击穿 `connectionTimeout = 250 ms`。由此得出两条容量铁律：**日常峰值池利用率须压在 `60%–75%` 以内**；**严禁在 `BEGIN ... COMMIT` 事务块内夹杂外部 RPC 调用**（夹一次 `50 ms` RPC 会令 $`W_s`$ 涨 `11` 倍至 `55 ms`，`4000 QPS` 并发需求从 `20.0` 暴涨至 `220.0` 瞬间憋死连接池）。
+从 `3.0 ms`（`37.5%`）升至 `6.5 ms`（`81.2%`），排队仅 `0.20 ms`；跨过 `85%` 后，从 `7.0 ms`（`87.5%`，排队 `0.64 ms`）、`7.5 ms`（`93.8%`，排队 `2.36 ms`）、`7.8 ms`（`97.5%`，排队 `8.18 ms`）到 `7.9 ms`（`98.8%`），满池排队概率达 `91.7%`，池外空等 `18.12 ms`、总耗时飙至 `26.02 ms`；一旦触及 `8.0 ms`（$`\rho = 100\%`$）队列便瞬间击穿 `connectionTimeout = 250 ms`。由此得出两条容量铁律：日常峰值池利用率须压在 `60%–75%` 以内；严禁在 `BEGIN ... COMMIT` 事务块内夹杂外部 RPC 调用（夹一次 `50 ms` RPC 会令 $`W_s`$ 涨 `11` 倍至 `55 ms`，`4000 QPS` 并发需求从 `20.0` 暴涨至 `220.0` 瞬间憋死连接池）。
 
 ### 1.3 事务级连接复用（Transaction Pooling）：将 `5,000` 前端并发收敛至 `64` 条后端连接
 
-微服务弹性扩容至 `100` 个 Pod、每实例配 `50` 连接即产生 `5,000` 前端并发（扩至 `400` Pod 达 `20,000`）。要在前端海量实例与后端 `32–64` 黄金池之间架桥，必须引入**事务级连接复用**代理（PgBouncer / ProxySQL / Vitess VTGate）[[5]](https://www.pgbouncer.org/config.html) [[6]](https://proxysql.com/documentation/main-runtime/)。
+微服务弹性扩容至 `100` 个 Pod、每实例配 `50` 连接即产生 `5,000` 前端并发（扩至 `400` Pod 达 `20,000`）。要在前端海量实例与后端 `32–64` 黄金池之间架桥，必须引入事务级连接复用代理（PgBouncer / ProxySQL / Vitess VTGate）[[5]](https://www.pgbouncer.org/config.html) [[6]](https://proxysql.com/documentation/main-runtime/)。
 
 ![事务级连接复用将 5000 客户端并发收敛至 64 条后端物理连接](assets/04-pool-slowquery-overload/fig-03.svg)
 
@@ -88,7 +88,7 @@ service=7.9 ms -> active 31.6, util 98.8%, Erlang-C 91.7%, queue wait 18.12 ms, 
 - **② Session 会话复用**：按客户端生命周期绑定后端连接，仅省握手，主库仍需数千闲置连接兜底 [[5]](https://www.pgbouncer.org/config.html)。
 - **③ Transaction 事务级复用（生产首选）**：前端承载 `5,000–20,000` 轻量连接，后端仅维持 `32–64` 黄金池（契合 `2×CPU` 核）[[5]](https://www.pgbouncer.org/config.html)。代理仅在事务执行的几毫秒间借出后端连接，`COMMIT`/`ROLLBACK` 即刻归还。
 
-启用 Transaction 复用须严守两条协议边界 [[5]](https://www.pgbouncer.org/config.html) [[6]](https://proxysql.com/documentation/main-runtime/)：一是**严禁跨事务状态**（禁会话级 `SET`、跨事务临时表、会话级 `pg_advisory_lock`；设置用户变量或 `GET_LOCK()` 会触发 ProxySQL `Multiplexing disabled` 退化锁死连接，应改用事务内 `SET LOCAL`）；二是**开启协议级预编译映射**（PgBouncer `1.21+` 配置 `max_prepared_statements = 200` 即可在 `transaction` 池下透明重写命名 `PREPARE` 语句 [[5]](https://www.pgbouncer.org/config.html)）。
+启用 Transaction 复用须严守两条协议边界 [[5]](https://www.pgbouncer.org/config.html) [[6]](https://proxysql.com/documentation/main-runtime/)：一是严禁跨事务状态（禁会话级 `SET`、跨事务临时表、会话级 `pg_advisory_lock`；设置用户变量或 `GET_LOCK()` 会触发 ProxySQL `Multiplexing disabled` 退化锁死连接，应改用事务内 `SET LOCAL`）；二是开启协议级预编译映射（PgBouncer `1.21+` 配置 `max_prepared_statements = 200` 即可在 `transaction` 池下透明重写命名 `PREPARE` 语句 [[5]](https://www.pgbouncer.org/config.html)）。
 
 ```sql
 -- PgBouncer 管理库 (psql -p 6432 pgbouncer) 核查等待队列与后端利用率
@@ -106,11 +106,11 @@ FROM stats_mysql_connection_pool;
 
 ### 2.1 System R 代价方程与基数估算坍塌：为什么优化器宁选百万次随机回表
 
-自 Selinger 等人在 System R 确立现代 CBO 范式以来 [[9]](https://dl.acm.org/doi/10.1145/582095.582099)，优化器按**逻辑重写 → 基数估算（预测算子输出行数）→ I/O 与 CPU 代价动态规划搜索**生成物理执行树。PostgreSQL 算子代价公式为 [[10]](https://www.postgresql.org/docs/17/planner-stats.html)：
+自 Selinger 等人在 System R 确立现代 CBO 范式以来 [[9]](https://dl.acm.org/doi/10.1145/582095.582099)，优化器按逻辑重写 → 基数估算（预测算子输出行数）→ I/O 与 CPU 代价动态规划搜索生成物理执行树。PostgreSQL 算子代价公式为 [[10]](https://www.postgresql.org/docs/17/planner-stats.html)：
 
 $$\text{Cost} = N_{\text{seq\_page}} \times \text{seq\_page\_cost} + N_{\text{rand\_page}} \times \text{random\_page\_cost} + N_{\text{tuples}} \times \text{cpu\_tuple\_cost}$$
 
-这里有两重陷阱：其一，PostgreSQL 默认 `random_page_cost = 4.0` 源自机械盘时代，NVMe SSD 环境须调至 `1.1` 并设 `effective_cache_size` 为内存的 `70%`（MySQL 8.0 则在 `mysql.engine_cost` 中区分缓冲池页 `0.25` 与落盘页 `1.0` [[12]](https://dev.mysql.com/doc/refman/8.0/en/optimizer-hints.html)）；其二，Leis 等人在 VLDB 经典论文 *How Good Are Query Optimizers, Really?* 中实证指出 [[8]](https://www.vldb.org/pvldb/vol9/p204-leis.pdf)，**慢查询灾难几乎 `100%` 源于基数严重低估**，多表连接误差常放大 `1,000–10,000` 倍。一旦把真实 `500,000` 行误估为 `50` 行，优化器算出的 `Nested Loop` 代价远低于 `Hash Join`，执行期便在内表 B+Tree 上触发百万次随机回表与 Buffer Latch 争用。
+这里有两重陷阱：其一，PostgreSQL 默认 `random_page_cost = 4.0` 源自机械盘时代，NVMe SSD 环境须调至 `1.1` 并设 `effective_cache_size` 为内存的 `70%`（MySQL 8.0 则在 `mysql.engine_cost` 中区分缓冲池页 `0.25` 与落盘页 `1.0` [[12]](https://dev.mysql.com/doc/refman/8.0/en/optimizer-hints.html)）；其二，Leis 等人在 VLDB 经典论文 *How Good Are Query Optimizers, Really?* 中实证指出 [[8]](https://www.vldb.org/pvldb/vol9/p204-leis.pdf)，慢查询灾难几乎 `100%` 源于基数严重低估，多表连接误差常放大 `1,000–10,000` 倍。一旦把真实 `500,000` 行误估为 `50` 行，优化器算出的 `Nested Loop` 代价远低于 `Hash Join`，执行期便在内表 B+Tree 上触发百万次随机回表与 Buffer Latch 争用。
 
 ### 2.2 四类典型统计失真源：从 `500,000` 行误判为 `50` 行到耗时飙至 `45 s`
 
@@ -121,9 +121,9 @@ $$\text{Cost} = N_{\text{seq\_page}} \times \text{seq\_page\_cost} + N_{\text{ra
 
    $$\hat{P}(A \land B) = P(A) \times P(B)$$
 
-   在 `50,000,000` 行流水中，强绑定的 `tenant_id = 8801`（占 `1%`）与 `app_id = 'checkout_v2'`（占 `1%`）真实交集为 **`500,000` 行**，独立假设却按 `0.01×0.01 = 0.0001` 算出 `5,000` 行；再叠一列相关状态条件（`0.01`）即坍塌至 **`50` 行**，低估整整 **`10,000` 倍（万倍）**！
-3. **空表或新分区突发灌入数据**：零点切新分区或 `TRUNCATE` 后秒级灌入数十万行时，后台 `autovacuum` 尚未运行 `ANALYZE`，`pg_class.reltuples` 仍停留在 **`0` 行旧快照** [[10]](https://www.postgresql.org/docs/17/planner-stats.html)，所有关联查询均将该表作为 `Nested Loop` 驱动表。
-4. **绑定变量首参窥探与 `LIMIT` 排序索引诱导**：PostgreSQL 预编译语句前 `5` 次执行用定制计划（Custom Plan），第 `6` 次起若通用计划（Generic Plan）估算代价不高于前 `5` 次均值便锁死通用计划 [[11]](https://www.postgresql.org/docs/17/sql-prepare.html)，小客户首查会污染大客户后续执行。而 `WHERE tenant_id = $1 AND status = 'OPEN' ORDER BY id DESC LIMIT 20` 更易诱导优化器为省掉 `Sort` 弃用过滤索引、改扫主键索引倒序凑齐 `20` 行——遇冷门租户便盲扫千万级无关行，耗时从 **`5 ms` 飙至 `45 s`** 拖垮全库。
+   在 `50,000,000` 行流水中，强绑定的 `tenant_id = 8801`（占 `1%`）与 `app_id = 'checkout_v2'`（占 `1%`）真实交集为 `500,000` 行，独立假设却按 `0.01×0.01 = 0.0001` 算出 `5,000` 行；再叠一列相关状态条件（`0.01`）即坍塌至 `50` 行，低估整整 `10,000` 倍（万倍）。
+3. **空表或新分区突发灌入数据**：零点切新分区或 `TRUNCATE` 后秒级灌入数十万行时，后台 `autovacuum` 尚未运行 `ANALYZE`，`pg_class.reltuples` 仍停留在 `0` 行旧快照 [[10]](https://www.postgresql.org/docs/17/planner-stats.html)，所有关联查询均将该表作为 `Nested Loop` 驱动表。
+4. **绑定变量首参窥探与 `LIMIT` 排序索引诱导**：PostgreSQL 预编译语句前 `5` 次执行用定制计划（Custom Plan），第 `6` 次起若通用计划（Generic Plan）估算代价不高于前 `5` 次均值便锁死通用计划 [[11]](https://www.postgresql.org/docs/17/sql-prepare.html)，小客户首查会污染大客户后续执行。而 `WHERE tenant_id = $1 AND status = 'OPEN' ORDER BY id DESC LIMIT 20` 更易诱导优化器为省掉 `Sort` 弃用过滤索引、改扫主键索引倒序凑齐 `20` 行——遇冷门租户便盲扫千万级无关行，耗时从 `5 ms` 飙至 `45 s` 拖垮全库。
 
 ### 2.3 线上现场解剖：`EXPLAIN (ANALYZE, BUFFERS)` 读图铁律
 
@@ -149,11 +149,11 @@ Nested Loop  (cost=1.14..468.25 rows=65 width=36) (actual time=0.082..44892.410 
 Execution Time: 45018.635 ms
 ```
 
-三处铁证立判根因：驱动表 `orders o` 预估 `rows=50` 而实扫 `actual rows=500000`（低估 **`10,000` 倍**）；内表被 `Nested Loop` 循环调用 **`loops=500000` 次**；单条 SQL 触发 `shared hit=1,189,420` 与 `read=312,650` 页（`2.39 GiB` 随机读），耗时达 **`45 s`**。MySQL `8.0.18+` 同理运行 `EXPLAIN ANALYZE` 即可秒级定位失真算子 [[12]](https://dev.mysql.com/doc/refman/8.0/en/optimizer-hints.html)。
+三处铁证立判根因：驱动表 `orders o` 预估 `rows=50` 而实扫 `actual rows=500000`（低估 `10,000` 倍）；内表被 `Nested Loop` 循环调用 `loops=500000` 次；单条 SQL 触发 `shared hit=1,189,420` 与 `read=312,650` 页（`2.39 GiB` 随机读），耗时达 `45 s`。MySQL `8.0.18+` 同理运行 `EXPLAIN ANALYZE` 即可秒级定位失真算子 [[12]](https://dev.mysql.com/doc/refman/8.0/en/optimizer-hints.html)。
 
 ## 第 3 章 · 执行计划跳变在线止血：多列统计、直方图与计划基线固化
 
-当 `EXPLAIN (ANALYZE, BUFFERS)` 证实核心 SQL 因基数低估百倍以上而跌入 `Nested Loop` 时，重启主库只会把热缓冲池冲冷。正确恢复路径是：**先在秒级完成统计热修复或免发版 Hint 绑定，再将统计采集策略固化进表级参数**。
+当 `EXPLAIN (ANALYZE, BUFFERS)` 证实核心 SQL 因基数低估百倍以上而跌入 `Nested Loop` 时，重启主库只会把热缓冲池冲冷。正确恢复路径是：先在秒级完成统计热修复或免发版 Hint 绑定，再将统计采集策略固化进表级参数。
 
 ### 3.1 对症修复四类统计失真：高精度桶、直方图与多列扩展统计
 
@@ -187,37 +187,37 @@ LOAD MYSQL QUERY RULES TO RUNTIME;
 
 ## 第 4 章 · 亚稳态雪崩与过载保护：超时预算对齐、重试退避与 SQL 指纹熔断
 
-为什么仅持续 `30` 秒的局部计划跳变或热点锁抖动，在诱因消失、甚至外部真实用户流量跌回日常水位的 **`30%`** 之后，数据库仍维持 **`100%` CPU 假死、好功（Goodput）趋近于 `0`**？Bronson 等人将其定义为**亚稳态失效（Metastable Failure）** [[15]](https://dl.acm.org/doi/10.1145/3458336.3465286)，Huang 等人对公开大故障的统计证实，**连接池打满与无退避重试耦合**是头号维持反馈环 [[16]](https://www.usenix.org/conference/osdi22/presentation/huang-lex)。
+为什么仅持续 `30` 秒的局部计划跳变或热点锁抖动，在诱因消失、甚至外部真实用户流量跌回日常水位的 `30%` 之后，数据库仍维持 `100%` CPU 假死、好功（Goodput）趋近于 `0`？Bronson 等人将其定义为亚稳态失效（Metastable Failure） [[15]](https://dl.acm.org/doi/10.1145/3458336.3465286)，Huang 等人对公开大故障的统计证实，连接池打满与无退避重试耦合是头号维持反馈环 [[16]](https://www.usenix.org/conference/osdi22/presentation/huang-lex)。
 
 ### 4.1 亚稳态崩溃循环（Metastable Failure）：好功归零与幽灵查询叠罗汉
 
 ![慢查询占池与客户端重试耦合，把数据库锁死在亚稳态崩溃循环](assets/04-pool-slowquery-overload/fig-06.svg)
 
-六个闭环步骤将系统焊死在崩溃态：① 局部计划跳变或行锁拉长耗时至 `3,000 ms` → ② 活跃连接瞬间冲顶 **`100%`** 占满槽位 → ③ 正常快查询在池外排队越过上游 **`1000 ms`** 超时断开 → ④ 客户端无退避立即重发，盲目重试放大 **`3` 倍** [[17]](https://brooker.co.za/blog/2022/02/28/retries.html) → ⑤ **客户端断开并不会自动杀死数据库内核正在跑的旧 SQL**，幽灵旧查询与重试请求叠罗汉争抢锁与缓冲池 → ⑥ 即便外部流量回落至 `30%`，每条新请求仍在排队中超时，CPU `100%` 耗在无人接收的超时废功上 [[15]](https://dl.acm.org/doi/10.1145/3458336.3465286) [[16]](https://www.usenix.org/conference/osdi22/presentation/huang-lex)。
+六个闭环步骤将系统焊死在崩溃态：① 局部计划跳变或行锁拉长耗时至 `3,000 ms` → ② 活跃连接瞬间冲顶 `100%` 占满槽位 → ③ 正常快查询在池外排队越过上游 `1000 ms` 超时断开 → ④ 客户端无退避立即重发，盲目重试放大 `3` 倍 [[17]](https://brooker.co.za/blog/2022/02/28/retries.html) → ⑤ 客户端断开并不会自动杀死数据库内核正在跑的旧 SQL，幽灵旧查询与重试请求叠罗汉争抢锁与缓冲池 → ⑥ 即便外部流量回落至 `30%`，每条新请求仍在排队中超时，CPU `100%` 耗在无人接收的超时废功上 [[15]](https://dl.acm.org/doi/10.1145/3458336.3465286) [[16]](https://www.usenix.org/conference/osdi22/presentation/huang-lex)。
 
 ### 4.2 双端超时契约与退避护栏：服务端 `800 ms` 硬斩尾消灭幽灵查询
 
-斩断亚稳态的核心准则：**绝不允许上游已放弃等待的 SQL 继续留在引擎内核空耗资源**。
+斩断亚稳态的核心准则：绝不允许上游已放弃等待的 SQL 继续留在引擎内核空耗资源。
 
 ![只设客户端超时不杀服务端查询，重试会让库内并发成倍叠加](assets/04-pool-slowquery-overload/fig-07.svg)
 
-如上图对比：反例无服务端超时，客户端 `1000 ms` 超时后在 `t=0 ms`、`t=1000 ms`、`t=2000 ms` 连发 `#1`、`#2`、`#3` 造成 **`3` 倍并发堆积**，`t=3000 ms` 算完 `#1` 时早已无人接收；正例按自底向上递增对齐四道阶梯参数：
+如上图对比：反例无服务端超时，客户端 `1000 ms` 超时后在 `t=0 ms`、`t=1000 ms`、`t=2000 ms` 连发 `#1`、`#2`、`#3` 造成 `3` 倍并发堆积，`t=3000 ms` 算完 `#1` 时早已无人接收；正例按自底向上递增对齐四道阶梯参数：
 
 $$T_{\text{lock}}\ (200\text{ ms}) < T_{\text{pool\_wait}}\ (250\text{ ms}) \le T_{\text{db\_stmt}}\ (800\text{ ms}) < T_{\text{upstream\_rpc}}\ (1000\text{ ms})$$
 
 1. **锁等待快失败**：PostgreSQL `lock_timeout = '200ms'` [[18]](https://www.postgresql.org/docs/17/runtime-config-client.html)（MySQL `innodb_lock_wait_timeout = 1`），撞锁迅速让出连接。
 2. **借连接快拒绝**：客户端池 `connectionTimeout = 250 ms`（严禁保留默认 `30,000 ms`）。
 3. **服务端 `800 ms` 硬斩尾**：PostgreSQL 角色级设 `statement_timeout = '800ms'` 与 `idle_in_transaction_session_timeout = '5000ms'` [[18]](https://www.postgresql.org/docs/17/runtime-config-client.html)；MySQL 8.0 设 `max_execution_time = 800` [[12]](https://dev.mysql.com/doc/refman/8.0/en/optimizer-hints.html)，在 `t=800 ms` 主动中止查询释放锁与连接。
-4. **重试预算与全抖动退避**：客户端配置令牌桶重试预算（Retry Budget 硬锁在正常流量的 **`<= 10%`**），全池报错令牌耗尽即刻停止重试，并叠加指数退避全抖动（Full Jitter）[[17]](https://brooker.co.za/blog/2022/02/28/retries.html)。
+4. **重试预算与全抖动退避**：客户端配置令牌桶重试预算（Retry Budget 硬锁在正常流量的 `<= 10%`），全池报错令牌耗尽即刻停止重试，并叠加指数退避全抖动（Full Jitter）[[17]](https://brooker.co.za/blog/2022/02/28/retries.html)。
 
 ### 4.3 SQL 指纹熔断、热点行限流与过载保护四档演进算例
 
-核算一组过载保护基准算例（**示意参数**）：正常快查询 **`4000 QPS`** × `5.0 ms`（稳态占 `20.0` 连接），突发注入 **`200 QPS` 耗时 `5 s`**（`5000 ms`）的漏索引慢查询，核心交易降级保护可用性目标定为 **`99.0%`**：
+核算一组过载保护基准算例（示意参数）：正常快查询 `4000 QPS` × `5.0 ms`（稳态占 `20.0` 连接），突发注入 `200 QPS` 耗时 `5 s`（`5000 ms`）的漏索引慢查询，核心交易降级保护可用性目标定为 `99.0%`：
 
 - **档位 1 · `5000` 直连裸跑无超时（成功率 `4.2%`）**：慢查询需 `1,000` 并发线程，打爆 CPU 与 Latch，全池被占死。
 - **档位 2 · 仅配客户端 `1s` 超时 + `3` 次重试（成功率 `1.5%`）**：重试放大陷入亚稳态，好功倒挂归零。
 - **档位 3 · `64` 事务池 + 服务端 `800ms` 硬超时（成功率 `78.6%`）**：消除幽灵查询，但慢查询 `200 QPS × 0.8 s = 160` 并发需求仍抢走大半 `64` 池槽位，未达 `99.0%` 目标。
-- **档位 4 · 叠加 SQL 指纹限流与熔断卸载（成功率 `99.4%`）**：在 ProxySQL / VTGate 按归一化 `digest` 将该毒性 SQL 并发硬限在 `<= 4` 连接，超额请求毫秒级快返 `503` [[6]](https://proxysql.com/documentation/main-runtime/) [[19]](https://vitess.io/docs/20.0/reference/features/hot-row-protection/)，剩余 `60` 连接从容承载 `20.0` 并发正常流量，稳守 **`99.4%`**。
+- **档位 4 · 叠加 SQL 指纹限流与熔断卸载（成功率 `99.4%`）**：在 ProxySQL / VTGate 按归一化 `digest` 将该毒性 SQL 并发硬限在 `<= 4` 连接，超额请求毫秒级快返 `503` [[6]](https://proxysql.com/documentation/main-runtime/) [[19]](https://vitess.io/docs/20.0/reference/features/hot-row-protection/)，剩余 `60` 连接从容承载 `20.0` 并发正常流量，稳守 `99.4%`。
 
 ![缩池、硬超时与指纹熔断组合，在慢查询洪峰下守住 99.4% 成功率](assets/04-pool-slowquery-overload/fig-08.svg)
 
@@ -231,7 +231,7 @@ VALUES (99, 1, '0x4E81A09C22F7B301', 'Circuit breaker: query shed (503)', 1);
 LOAD MYSQL QUERY RULES TO RUNTIME;
 ```
 
-针对秒杀库存扣减等同一主键行并发 `UPDATE` 排队，Vitess VTGate 开启 **Hot Row Protection（`--enable_hot_row_protection`）** 后可在代理内存队列按主键值串行化请求，防止单行热点耗光后端 `64` 连接池 [[19]](https://vitess.io/docs/20.0/reference/features/hot-row-protection/)。
+针对秒杀库存扣减等同一主键行并发 `UPDATE` 排队，Vitess VTGate 开启 Hot Row Protection（`--enable_hot_row_protection`） 后可在代理内存队列按主键值串行化请求，防止单行热点耗光后端 `64` 连接池 [[19]](https://vitess.io/docs/20.0/reference/features/hot-row-protection/)。
 
 ## 第 5 章 · 公开生产事故复盘：连接风暴、计划突变与控制面池耗尽
 
@@ -249,22 +249,22 @@ Cloudflare 在 2023 年 11 月控制面与核心 PostgreSQL 故障复盘中剖�
 
 ## 第 6 章 · Runbook：连接池耗尽、计划跳变与过载雪崩 12 步应急清单
 
-收到“借连接超时”与“主库连接耗尽 / DB CPU `100%`”告警时，**严禁第一反应调大 `max_connections` 或重启主库**。按下图 `5` 分钟分流树与 12 步检查项依序止血：
+收到“借连接超时”与“主库连接耗尽 / DB CPU `100%`”告警时，严禁第一反应调大 `max_connections` 或重启主库。按下图 `5` 分钟分流树与 12 步检查项依序止血：
 
 ![数据库连接打满与延迟飙升按池耗尽、锁阻塞、计划跳变分流止血](assets/04-pool-slowquery-overload/fig-09.svg)
 
-- [ ] **1. 5 秒定界活跃等待事件分布**：PG 跑 `SELECT state, wait_event_type, wait_event, count(*) FROM pg_stat_activity GROUP BY 1,2,3 ORDER BY 4 DESC;`（MySQL 查 `processlist`）。**阈值**：`active <= 2 × CPU 核数`。**动作**：聚在 `Lock` 转第 2–3 步；单类 SQL 烧满 CPU/I/O 转第 4–6 步；海量 `idle` 占槽转第 7–8 步。
-- [ ] **2. 斩断 MDL / 表锁阻塞源头与热点行限流**：PG 查 `pg_blocking_pids(pid)`（MySQL 查 `sys.schema_table_lock_waits`）。**阈值**：锁队列 `> 5` 且持续 `> 3 s`。**动作**：`pg_terminate_backend` 精准杀源头 DDL（见 [DATA-11](./11-sharding-online-ddl.md)）；热点行锁排队则在代理层按主键哈希限流止血。
-- [ ] **3. 清理 `idle in transaction` 僵尸事务**：查 `pg_stat_activity` 中 `state = 'idle in transaction'` 会话年龄。**阈值**：`tx_age > 5 s` 数量为 `0`。**动作**：终止僵尸会话释放行锁与快照（见 [DATA-02](./02-mvcc-locks-isolation.md)），设 `idle_in_transaction_session_timeout = '5000ms'`。
-- [ ] **4. 锁定 Top 1 毒性 SQL 指纹**：查 `pg_stat_statements`（`total_exec_time DESC`）或 MySQL `events_statements_summary_by_digest`（`SUM_TIMER_WAIT DESC`）。**阈值**：单 `digest` 耗时占比 `> 40%` 或均值暴涨 `> 10` 倍。**动作**：提取 `digest` 与样本参数转第 5 步或第 9 步。
-- [ ] **5. `EXPLAIN (ANALYZE, BUFFERS)` 验基数偏差**：在只读事务与 `SET LOCAL statement_timeout = '5000ms'` 下实测。**阈值**：估算行数与真实行数差百倍（`>= 100` 倍）或 `Nested Loop` `loops > 10,000`。**动作**：确认为计划跳变，转第 6 步修复。
-- [ ] **6. 在线补统计与绑 Hint 固化**：立即显式 `ANALYZE`。**阈值**：倾斜列设 `SET STATISTICS 1000` / `UPDATE HISTOGRAM`；多列相关建 `CREATE STATISTICS (dependencies, mcv)`；首参污染设 `plan_cache_mode = 'force_custom_plan'`。**动作**：未收敛则用 `pg_hint_plan` 或 ProxySQL 免发版绑 `HashJoin` / `USE_INDEX`。
-- [ ] **7. 复算池利用率与切事务级复用**：运行 `python3 tools/arith.py pool <QPS> <ms> <c>` 并在 PgBouncer 执行 `SHOW POOLS;`。**阈值**：稳态利用率 $`\rho \le 75\%`$（禁越 `85%` 拐点），后端池 `32–64`，`cl_waiting == 0`。**动作**：收紧客户端 `idleTimeout` 并切入 PgBouncer `transaction` 池。
-- [ ] **8. 清退连接复用退化（Pinning）**：核查 ProxySQL `Multiplexing disabled` 与 PgBouncer 预编译报错。**阈值**：复用退化为 `0`，PgBouncer `1.21+` 设 `max_prepared_statements = 200`。**动作**：剔除会话级 `SET` 与跨事务临时表，改用 `SET LOCAL`。
-- [ ] **9. ProxySQL / VTGate 按 `digest` 秒级熔断**：面对全表烂查询突袭，操作 `mysql_query_rules` 或 VTGate Throttler。**阈值**：单一异常 `digest` 并发占用 `<= 4` 连接。**动作**：下发 `error_msg` 秒级熔断快返 `503`，秒杀更新开启 `enable_hot_row_protection`。
-- [ ] **10. 对齐双端阶梯超时硬预算**：巡检连接池、DB 角色与 RPC 参数。**阈值**：严格满足 `lock_timeout (200ms) < connectionTimeout (250ms) < statement_timeout (800ms) < RPC 超时 (1000ms)`。**动作**：清零 `statement_timeout = 0` 裸跑配置，消灭幽灵旧查询。
-- [ ] **11. 限制客户端重试预算与全抖动退避**：检查 SDK 重试拦截器。**阈值**：全局重试占比硬限 `<= 10%`，禁无退避重试与非幂等写重试（见 [DATA-09](./09-2pc-saga-outbox.md)）。**动作**：启用令牌桶 Retry Budget 与 Exponential Backoff + Full Jitter。
-- [ ] **12. 破除亚稳态循环的临时削流 `50%` 规程**：流量已降但 DB CPU 仍 `100%`、好功趋 `0` 时执行。**阈值**：排队耗时持续高于客户端超时。**动作**：网关临时削流 **`50%`** 持续 `30–60 s` 并降客户端重试、清理积压查询，待 `cl_waiting` 归零后按阶梯回放流量。
+- [ ] **1. 5 秒定界活跃等待事件分布**：PG 跑 `SELECT state, wait_event_type, wait_event, count(*) FROM pg_stat_activity GROUP BY 1,2,3 ORDER BY 4 DESC;`（MySQL 查 `processlist`）。阈值：`active <= 2 × CPU 核数`。动作：聚在 `Lock` 转第 2–3 步；单类 SQL 烧满 CPU/I/O 转第 4–6 步；海量 `idle` 占槽转第 7–8 步。
+- [ ] **2. 斩断 MDL / 表锁阻塞源头与热点行限流**：PG 查 `pg_blocking_pids(pid)`（MySQL 查 `sys.schema_table_lock_waits`）。阈值：锁队列 `> 5` 且持续 `> 3 s`。动作：`pg_terminate_backend` 精准杀源头 DDL（见 [DATA-11](./11-sharding-online-ddl.md)）；热点行锁排队则在代理层按主键哈希限流止血。
+- [ ] **3. 清理 `idle in transaction` 僵尸事务**：查 `pg_stat_activity` 中 `state = 'idle in transaction'` 会话年龄。阈值：`tx_age > 5 s` 数量为 `0`。动作：终止僵尸会话释放行锁与快照（见 [DATA-02](./02-mvcc-locks-isolation.md)），设 `idle_in_transaction_session_timeout = '5000ms'`。
+- [ ] **4. 锁定 Top 1 毒性 SQL 指纹**：查 `pg_stat_statements`（`total_exec_time DESC`）或 MySQL `events_statements_summary_by_digest`（`SUM_TIMER_WAIT DESC`）。阈值：单 `digest` 耗时占比 `> 40%` 或均值暴涨 `> 10` 倍。动作：提取 `digest` 与样本参数转第 5 步或第 9 步。
+- [ ] **5. `EXPLAIN (ANALYZE, BUFFERS)` 验基数偏差**：在只读事务与 `SET LOCAL statement_timeout = '5000ms'` 下实测。阈值：估算行数与真实行数差百倍（`>= 100` 倍）或 `Nested Loop` `loops > 10,000`。动作：确认为计划跳变，转第 6 步修复。
+- [ ] **6. 在线补统计与绑 Hint 固化**：立即显式 `ANALYZE`。阈值：倾斜列设 `SET STATISTICS 1000` / `UPDATE HISTOGRAM`；多列相关建 `CREATE STATISTICS (dependencies, mcv)`；首参污染设 `plan_cache_mode = 'force_custom_plan'`。动作：未收敛则用 `pg_hint_plan` 或 ProxySQL 免发版绑 `HashJoin` / `USE_INDEX`。
+- [ ] **7. 复算池利用率与切事务级复用**：运行 `python3 tools/arith.py pool <QPS> <ms> <c>` 并在 PgBouncer 执行 `SHOW POOLS;`。阈值：稳态利用率 $`\rho \le 75\%`$（禁越 `85%` 拐点），后端池 `32–64`，`cl_waiting == 0`。动作：收紧客户端 `idleTimeout` 并切入 PgBouncer `transaction` 池。
+- [ ] **8. 清退连接复用退化（Pinning）**：核查 ProxySQL `Multiplexing disabled` 与 PgBouncer 预编译报错。阈值：复用退化为 `0`，PgBouncer `1.21+` 设 `max_prepared_statements = 200`。动作：剔除会话级 `SET` 与跨事务临时表，改用 `SET LOCAL`。
+- [ ] **9. ProxySQL / VTGate 按 `digest` 秒级熔断**：面对全表烂查询突袭，操作 `mysql_query_rules` 或 VTGate Throttler。阈值：单一异常 `digest` 并发占用 `<= 4` 连接。动作：下发 `error_msg` 秒级熔断快返 `503`，秒杀更新开启 `enable_hot_row_protection`。
+- [ ] **10. 对齐双端阶梯超时硬预算**：巡检连接池、DB 角色与 RPC 参数。阈值：严格满足 `lock_timeout (200ms) < connectionTimeout (250ms) < statement_timeout (800ms) < RPC 超时 (1000ms)`。动作：清零 `statement_timeout = 0` 裸跑配置，消灭幽灵旧查询。
+- [ ] **11. 限制客户端重试预算与全抖动退避**：检查 SDK 重试拦截器。阈值：全局重试占比硬限 `<= 10%`，禁无退避重试与非幂等写重试（见 [DATA-09](./09-2pc-saga-outbox.md)）。动作：启用令牌桶 Retry Budget 与 Exponential Backoff + Full Jitter。
+- [ ] **12. 破除亚稳态循环的临时削流 `50%` 规程**：流量已降但 DB CPU 仍 `100%`、好功趋 `0` 时执行。阈值：排队耗时持续高于客户端超时。动作：网关临时削流 `50%` 持续 `30–60 s` 并降客户端重试、清理积压查询，待 `cl_waiting` 归零后按阶梯回放流量。
 
 ## 延伸阅读
 

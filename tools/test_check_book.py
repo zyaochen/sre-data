@@ -131,6 +131,22 @@ class CheckBookTest(unittest.TestCase):
         errors, _ = self.run_check(article(pad=pad))
         self.assertEqual(sum("inline math" in e for e in errors), 1)
 
+    def test_inline_bold_exclamation_and_home_path(self):
+        bold = "".join(f"第 {i} 句**强调**。" for i in range(4))
+        pad = "正文。" * 7200 + "\n\n" + bold + "\n\n- **条目开头**可以加粗。\n\n真快！"
+        pad += "\n\n```\n$ python3 /Users/someone/x/tools/arith.py\n```\n"
+        errors, _ = self.run_check(article(pad=pad))
+        self.assertTrue(any("4 inline bold spans" in e for e in errors))
+        self.assertTrue(any("exclamation mark" in e for e in errors))
+        self.assertTrue(any("absolute home path" in e for e in errors))
+
+    def test_three_inline_bold_spans_pass(self):
+        pad = (
+            "正文。" * 7200 + "\n\n" + "".join(f"第 {i} 句**强调**。" for i in range(3))
+        )
+        errors, _ = self.run_check(article(pad=pad))
+        self.assertEqual(errors, [])
+
     def test_thin_article(self):
         errors, _ = self.run_check(article(pad="短。"))
         self.assertTrue(any("characters, need at least" in e for e in errors))

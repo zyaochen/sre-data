@@ -14,7 +14,7 @@
 - **开启并行预取可将 `2048 GiB` 库 RTO 从串行 `409.6 min` 压至 `117.0 min`**。在 `512 MiB/s` 快照拉取、`128 GiB` 待回放 WAL 与 `8 MiB/s` 增量写入下，单线程冷读回放（`16 MiB/s`）会卡在 `8192 s` 回放加 `12288 s` 追平；开启 `recovery_prefetch` 推上 `64 MiB/s` 后总 RTO 收敛至 `117.0 min` [[11]](https://www.postgresql.org/docs/17/continuous-archiving.html) [[14]](https://www.postgresql.org/docs/17/runtime-config-wal.html)；滞后 `3600 s` 的延迟备库更可将单表误删缩短为分钟级截停 [[15]](https://dev.mysql.com/doc/refman/8.0/en/replication-delayed.html)。
 - **未经跨账号 WORM 锁死与周级恢复沙箱验证的备份等同于零备份**。归档须单向投递至独立云账号并开启保留期 `30` 天的 S3 Object Lock `Compliance` 合规锁与独立 KMS 密钥 [[18]](https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html) [[20]](https://doi.org/10.6028/NIST.SP.800-209)，每周自动拉起实测 RTO 并完成全表行数 `100%` 对账。
 
-本文对应全书四个数据维度中的**持久与事务**（端到端页校验和、模糊热备前滚契约，承接 [DATA-01](./01-btree-lsm-wal.md) 与 [DATA-02](./02-mvcc-locks-isolation.md)）与**分片与恢复**（PITR RTO 核算、延迟备库截停与不可变防毁），关联后台回收冻结（见 [DATA-03](./03-compaction-gc-stall.md)）及主从高可用与纠删码重建（见 [DATA-10](./10-mysql-pg-replication-ha.md)、[DATA-13](./13-multi-region-data-reconcile.md)、[DATA-18](./18-object-storage-ec-cache.md)）。通用事故指挥与密钥体系见 [`SRE-RunBook`](https://zyaochen.github.io/sre-runbook/) 与 [`SRE-Security`](https://zyaochen.github.io/sre-security/)。
+本文对应全书四个数据维度中的持久与事务（端到端页校验和、模糊热备前滚契约，承接 [DATA-01](./01-btree-lsm-wal.md) 与 [DATA-02](./02-mvcc-locks-isolation.md)）与分片与恢复（PITR RTO 核算、延迟备库截停与不可变防毁），关联后台回收冻结（见 [DATA-03](./03-compaction-gc-stall.md)）及主从高可用与纠删码重建（见 [DATA-10](./10-mysql-pg-replication-ha.md)、[DATA-13](./13-multi-region-data-reconcile.md)、[DATA-18](./18-object-storage-ec-cache.md)）。通用事故指挥与密钥体系见 [`SRE-RunBook`](https://zyaochen.github.io/sre-runbook/) 与 [`SRE-Security`](https://zyaochen.github.io/sre-security/)。
 
 ![端到端校验和、连续归档与对象锁闭合三类数据防线](assets/05-corruption-backup-pitr/fig-01.svg)
 
@@ -65,7 +65,7 @@ NVMe 10^-15 | 96 TB -> expected UREs 0.768, P(>=1 URE) 53.61%
 
 ![全盘重建扫过 48 TB 时，10^-14 误码率下遇错率达 97.85%](assets/05-corruption-backup-pitr/fig-02.svg)
 
-算例直接否定了大容量单校验 RAID-5：`4 × 16 TB` 阵列坏 `1` 盘后重建须读满其余 `3` 盘共 `48 TB`，在 $`10^{-14}`$ 误码率下遇错概率达 **`97.85%`**（`96 TB` 达 **`99.95%`**），单校验条带遇错即发生重建击穿（Puncture）；即便换用 $`10^{-15}`$ 企业级 NVMe，`48 TB` 与 `96 TB` 扫盘遇错率仍有 `31.89%` 与 `53.61%`。生产存储必须采用双校验（RAID-6 / RAID-Z2 或三副本，见 [DATA-18](./18-object-storage-ec-cache.md)）并配齐**周期后台 Scrub 巡检**，趁冗余完好时主动扫除潜伏坏扇区。
+算例直接否定了大容量单校验 RAID-5：`4 × 16 TB` 阵列坏 `1` 盘后重建须读满其余 `3` 盘共 `48 TB`，在 $`10^{-14}`$ 误码率下遇错概率达 `97.85%`（`96 TB` 达 `99.95%`），单校验条带遇错即发生重建击穿（Puncture）；即便换用 $`10^{-15}`$ 企业级 NVMe，`48 TB` 与 `96 TB` 扫盘遇错率仍有 `31.89%` 与 `53.61%`。生产存储必须采用双校验（RAID-6 / RAID-Z2 或三副本，见 [DATA-18](./18-object-storage-ec-cache.md)）并配齐周期后台 Scrub 巡检，趁冗余完好时主动扫除潜伏坏扇区。
 
 ### 1.3 页内自校验 vs 父指针哈希树：InnoDB、PostgreSQL、RocksDB 与 OpenZFS
 
@@ -75,7 +75,7 @@ NVMe 10^-15 | 96 TB -> expected UREs 0.768, P(>=1 URE) 53.61%
 2. **PostgreSQL `data_checksums` 与 `amcheck`**：`8 KiB` 页头 `pd_checksum` 存放 SIMD 加速 `16-bit` FNV-1a 校验和（存量库用 `pg_checksums --enable` 开启，严禁常开 `zero_damaged_pages = on` 静默抹空坏页）[[5]](https://www.postgresql.org/docs/17/checksums.html)；配合官方 `amcheck` 扩展 `bt_index_parent_check()` 在线核验 B+Tree 左右链表有序性与父子键边界，捕获内存踩踏或 glibc 排序规则升级导致的逻辑索引错乱 [[23]](https://www.postgresql.org/docs/17/amcheck.html)。
 3. **RocksDB 三级校验交接（Checksum Handoff）**：SSTable 块启用 `kXXH3` / `kCRC32c`，文件级开启 `Full File Checksum` 防备份传输损坏，写入路径设置 `protection_bytes_per_key = 8` 为每条 KV 附带 `64-bit` 校验码，跨越 WAL、MemTable 与 Compaction 逐跳交接核验，封堵 CPU/内存位翻转 [[7]](https://github.com/facebook/rocksdb/wiki/Full-File-Checksum-and-Checksum-Handoff) [[8]](https://dl.acm.org/doi/10.1145/3458336.3465297)。
 
-但页内自校验（Self-verifying Block）把校验码与数据存在同一物理页内，原理上无法识破**固件丢失写** [[3]](https://www.usenix.org/legacy/events/fast10/tech/full_papers/zhang.pdf)：
+但页内自校验（Self-verifying Block）把校验码与数据存在同一物理页内，原理上无法识破固件丢失写 [[3]](https://www.usenix.org/legacy/events/fast10/tech/full_papers/zhang.pdf)：
 
 ![ZFS 把校验和存在父块指针中，单靠页内校验漏检丢失写](assets/05-corruption-backup-pitr/fig-03.svg)
 
@@ -97,26 +97,26 @@ zpool scrub tank_pgdata && zpool status -v tank_pgdata
 
 ### 2.1 逻辑备份（`mysqldump` / `pg_dump`）的三道硬天花板
 
-当实例超过 **`100 GiB`** 时，`mysqldump --single-transaction` 与 `pg_dump` 同时撞上三道边界：
+当实例超过 `100 GiB` 时，`mysqldump --single-transaction` 与 `pg_dump` 同时撞上三道边界：
 
 1. **恢复吞吐仅 `30–80 MiB/s`**：回灌必须重走 SQL 解析与全部二级索引 B+Tree 随机分裂维护（见 [DATA-01](./01-btree-lsm-wal.md)），`2048 GiB` 实例恢复动辄耗费 `7–20` 小时。
 2. **长快照阻塞 MVCC 回收与 MDL 冲突**：数小时导出死死钉住全局最早活跃快照，阻塞 Purge / Vacuum 引发多倍表膨胀（见 [DATA-02](./02-mvcc-locks-isolation.md)、[DATA-03](./03-compaction-gc-stall.md)），遇并发 `ALTER TABLE` 还会触发 MDL 锁等待链（见 [DATA-11](./11-sharding-online-ddl.md)）。
-3. **版本失配产出 `0 B` 空包**：管道 `pg_dump prod | gzip > out.sql.gz` 漏配 `set -euo pipefail` 时，`pg_dump` 因客户端/服务端版本不兼容秒退后 `gzip` 仍返回退出码 `0`，静默留下一堆 **`0 B`** 假备份 [[21]](https://about.gitlab.com/blog/2017/02/10/postmortem-of-database-outage-of-january-31/)。
+3. **版本失配产出 `0 B` 空包**：管道 `pg_dump prod | gzip > out.sql.gz` 漏配 `set -euo pipefail` 时，`pg_dump` 因客户端/服务端版本不兼容秒退后 `gzip` 仍返回退出码 `0`，静默留下一堆 `0 B` 假备份 [[21]](https://about.gitlab.com/blog/2017/02/10/postmortem-of-database-outage-of-january-31/)。
 
 ### 2.2 物理热备（Percona XtraBackup `8.0` / `pgBackRest` / `WAL-G`）的模糊拷贝契约
 
-`100 GiB – 10 TiB` 核心库标准方案是**物理热备 + 连续日志归档** [[9]](https://docs.percona.com/percona-xtrabackup/8.0/how-xtrabackup-works.html) [[10]](https://pgbackrest.org/user-guide.html) [[13]](https://github.com/wal-g/wal-g)，直接并行流式读写原始数据页，恢复吞吐达 **`500–2000 MiB/s`**。在线拷贝期间前台持续刷脏，拷出的物理文件呈前后不一致的“模糊状态（Fuzzy Copy）”，其字节级一致性完全由引擎自身的 **ARIES 崩溃前滚契约**保证：
+`100 GiB – 10 TiB` 核心库标准方案是物理热备 + 连续日志归档 [[9]](https://docs.percona.com/percona-xtrabackup/8.0/how-xtrabackup-works.html) [[10]](https://pgbackrest.org/user-guide.html) [[13]](https://github.com/wal-g/wal-g)，直接并行流式读写原始数据页，恢复吞吐达 `500–2000 MiB/s`。在线拷贝期间前台持续刷脏，拷出的物理文件呈前后不一致的“模糊状态（Fuzzy Copy）”，其字节级一致性完全由引擎自身的 ARIES 崩溃前滚契约保证：
 
 - **Percona XtraBackup `8.0`** [[9]](https://docs.percona.com/percona-xtrabackup/8.0/how-xtrabackup-works.html)：`--backup` 启动时记录 `from_lsn` 并拉起后台线程实时跟读拷贝新增 Redo Log，主线程并行拷贝 `.ibd` 页并当场验 `CRC32C`，收尾仅用毫秒级轻量锁 `LOCK INSTANCE FOR BACKUP` 配合 `performance_schema.log_status` 抓取一致性 `GTID` 与 `to_lsn`（彻底取代锁全库的 `FLUSH TABLES WITH READ LOCK`）；随后 `--prepare` 阶段重放 `from_lsn -> to_lsn` Redo 将模糊页统一前滚补齐，最后回滚未提交事务。
-- **PostgreSQL `pgBackRest` / `WAL-G`** [[10]](https://pgbackrest.org/user-guide.html) [[11]](https://www.postgresql.org/docs/17/continuous-archiving.html)：`pg_backup_start()` 触发检查点钉住起始 LSN，并靠 `full_page_writes = on` 免疫拷贝期撕裂写，`pg_backup_stop()` 写出 `backup_label`；恢复时重放归档 WAL 跨过结束位点即可对外服务。**注意防 `archive_command` 反杀主库**：归档目标故障返回非零码时 PG 会拒绝回收旧 WAL，数小时即可撑爆 `pg_wal` 致主库 `PANIC` 宕机，必须监控 `pg_stat_archiver.failed_count` 并配置 `pgBackRest --archive-async` 队列上限 [[10]](https://pgbackrest.org/user-guide.html)。
+- **PostgreSQL `pgBackRest` / `WAL-G`** [[10]](https://pgbackrest.org/user-guide.html) [[11]](https://www.postgresql.org/docs/17/continuous-archiving.html)：`pg_backup_start()` 触发检查点钉住起始 LSN，并靠 `full_page_writes = on` 免疫拷贝期撕裂写，`pg_backup_stop()` 写出 `backup_label`；恢复时重放归档 WAL 跨过结束位点即可对外服务。注意防 `archive_command` 反杀主库：归档目标故障返回非零码时 PG 会拒绝回收旧 WAL，数小时即可撑爆 `pg_wal` 致主库 `PANIC` 宕机，必须监控 `pg_stat_archiver.failed_count` 并配置 `pgBackRest --archive-async` 队列上限 [[10]](https://pgbackrest.org/user-guide.html)。
 
 ### 2.3 存储卷写时拷贝快照（EBS / ZFS Snapshot）与云盘懒加载冷读毛刺
 
-**`10 TiB+`** 超大库宜采用块存储 CoW 快照（AWS EBS / ZFS Snapshot）叠连续 WAL，实现零引擎遍历与秒级挂载 [[12]](https://docs.aws.amazon.com/ebs/latest/userguide/ebs-initialize.html)。
+`10 TiB+` 超大库宜采用块存储 CoW 快照（AWS EBS / ZFS Snapshot）叠连续 WAL，实现零引擎遍历与秒级挂载 [[12]](https://docs.aws.amazon.com/ebs/latest/userguide/ebs-initialize.html)。
 
 ![TB 级实例须用物理热备加连续日志，逻辑导出回灌过慢](assets/05-corruption-backup-pitr/fig-04.svg)
 
-但云盘快照藏着致命的**懒加载（Lazy Loading）冷读毛刺** [[12]](https://docs.aws.amazon.com/ebs/latest/userguide/ebs-initialize.html)：从 S3 快照秒级新建的 EBS 卷挂载时物理块尚未水合（Unhydrated），首次随机读缺页会同步跨网去 S3 拉块，单次读延迟从 `0.5 ms` 飙至 **`20–100 ms`**、IOPS 暴跌 `80%`。切流前必须对基线快照启用 **Fast Snapshot Restore（FSR）**，或挂载后立即用 `fio` 多队列顺序通读全盘水合：
+但云盘快照藏着致命的懒加载（Lazy Loading）冷读毛刺 [[12]](https://docs.aws.amazon.com/ebs/latest/userguide/ebs-initialize.html)：从 S3 快照秒级新建的 EBS 卷挂载时物理块尚未水合（Unhydrated），首次随机读缺页会同步跨网去 S3 拉块，单次读延迟从 `0.5 ms` 飙至 `20–100 ms`、IOPS 暴跌 `80%`。切流前必须对基线快照启用 Fast Snapshot Restore（FSR），或挂载后立即用 `fio` 多队列顺序通读全盘水合：
 
 ```bash
 sudo fio --filename=/dev/nvme1n1 --rw=read --bs=128k \
@@ -133,7 +133,7 @@ sudo fio --filename=/dev/nvme1n1 --rw=read --bs=128k \
 
 $$T_{\text{restore}} = \frac{1024 \cdot S_{\text{snap}}}{v_{\text{restore}}}, \qquad T_{\text{replay}} = \frac{1024 \cdot S_{\text{wal}}}{v_{\text{replay}}}$$
 
-在 $`T_{\text{restore}} + T_{\text{replay}}`$ 期间新积压的日志须靠净速率差 $`v_{\text{replay}} - v_{\text{ingest}}`$ 追平（**收敛判据为 $`v_{\text{replay}} > v_{\text{ingest}}`$**）：
+在 $`T_{\text{restore}} + T_{\text{replay}}`$ 期间新积压的日志须靠净速率差 $`v_{\text{replay}} - v_{\text{ingest}}`$ 追平（收敛判据为 $`v_{\text{replay}} > v_{\text{ingest}}`$）：
 
 $$T_{\text{catchup}} = \frac{(T_{\text{restore}} + T_{\text{replay}}) \cdot v_{\text{ingest}}}{v_{\text{replay}} - v_{\text{ingest}}}, \qquad \text{RTO} = \frac{T_{\text{restore}} + T_{\text{replay}} + T_{\text{catchup}}}{60}\text{ (min)}$$
 
@@ -148,7 +148,7 @@ restore 4096 s + replay 8192 s + catch-up 12288 s = RTO 409.6 min
 
 ![2048 GiB 库恢复需 117.0 分钟，单线程回放拖至 409.6 分钟](assets/05-corruption-backup-pitr/fig-05.svg)
 
-两套方案拉取快照均占 `4096 s`（`0`–`68.3 min`）；随后并行预取（`64 MiB/s`）仅花 `2048 s`（至 `102.4 min`）回放完 `128 GiB` WAL，并以 $`64 - 8 = 56\text{ MiB/s}`$ 净速率在 **`878 s`** 内追平增量，总 **RTO `117.0 min`**。而串行冷读（`16 MiB/s`）历史回放拖至 `8192 s`（`204.8 min`），且因净追赶速率仅剩 $`16 - 8 = 8\text{ MiB/s}`$，增量追平膨胀至 **`12288 s`**，总 **RTO 飙至 `409.6 min`**！
+两套方案拉取快照均占 `4096 s`（`0`–`68.3 min`）；随后并行预取（`64 MiB/s`）仅花 `2048 s`（至 `102.4 min`）回放完 `128 GiB` WAL，并以 $`64 - 8 = 56\text{ MiB/s}`$ 净速率在 `878 s` 内追平增量，总 RTO `117.0 min`。而串行冷读（`16 MiB/s`）历史回放拖至 `8192 s`（`204.8 min`），且因净追赶速率仅剩 $`16 - 8 = 8\text{ MiB/s}`$，增量追平膨胀至 `12288 s`，总 RTO 飙至 `409.6 min`。
 
 ### 3.2 为什么默认 WAL 回放只有 `16 MiB/s`：冷缓冲池缺页与 `recovery_prefetch`
 
@@ -173,13 +173,13 @@ recovery_target_action = 'promote'
 
 ### 3.3 逻辑误删止血捷径：延迟复制备库（`3600 s` 时间窗）与 ROW Binlog 闪回
 
-同城 HA 从库在 **`< 10 ms`** 内就会同步执行主库误敲的 `DROP TABLE orders`（见 [DATA-10](./10-mysql-pg-replication-ha.md)）。要把单表误删从整库 `117.0 min` PITR 降为分钟级手术，需预置两道防线：
+同城 HA 从库在 `< 10 ms` 内就会同步执行主库误敲的 `DROP TABLE orders`（见 [DATA-10](./10-mysql-pg-replication-ha.md)）。要把单表误删从整库 `117.0 min` PITR 降为分钟级手术，需预置两道防线：
 
-1. **延迟复制备库（Delayed Replica）** [[15]](https://dev.mysql.com/doc/refman/8.0/en/replication-delayed.html)：配置 MySQL `SOURCE_DELAY = 3600`（或 PG `recovery_min_apply_delay = '3600s'`），I/O 线程实时收齐 Relay Log 保零 RPO，SQL 线程滞后 **`3600 s`**。
+1. **延迟复制备库（Delayed Replica）** [[15]](https://dev.mysql.com/doc/refman/8.0/en/replication-delayed.html)：配置 MySQL `SOURCE_DELAY = 3600`（或 PG `recovery_min_apply_delay = '3600s'`），I/O 线程实时收齐 Relay Log 保零 RPO，SQL 线程滞后 `3600 s`。
 
 ![延迟备库卡住 3600 秒时间窗，把整库恢复缩短为精准截停](assets/05-corruption-backup-pitr/fig-06.svg)
 
-如上图所示：`t=0 s` 主库误敲 `DROP TABLE orders`（`GTID :900`），同城 HA 从库 `10 ms` 内同步删表；`t=180 s` 告警触发，DBA 在延迟备库执行 `STOP REPLICA SQL_THREAD`，保住剩余 **`3420 s`** 缓冲窗与完好 `orders` 表；随后执行 `START REPLICA UNTIL SQL_BEFORE_GTIDS='...:900'` 精准追齐至前置事务 **`:899`** 停机 [[15]](https://dev.mysql.com/doc/refman/8.0/en/replication-delayed.html)，最后用 InnoDB 可传输表空间（`FLUSH TABLES orders FOR EXPORT` + `IMPORT TABLESPACE`）[[16]](https://dev.mysql.com/doc/refman/8.0/en/innodb-table-import.html) 数分钟内物理回灌主库：
+如上图所示：`t=0 s` 主库误敲 `DROP TABLE orders`（`GTID :900`），同城 HA 从库 `10 ms` 内同步删表；`t=180 s` 告警触发，DBA 在延迟备库执行 `STOP REPLICA SQL_THREAD`，保住剩余 `3420 s` 缓冲窗与完好 `orders` 表；随后执行 `START REPLICA UNTIL SQL_BEFORE_GTIDS='...:900'` 精准追齐至前置事务 `:899` 停机 [[15]](https://dev.mysql.com/doc/refman/8.0/en/replication-delayed.html)，最后用 InnoDB 可传输表空间（`FLUSH TABLES orders FOR EXPORT` + `IMPORT TABLESPACE`）[[16]](https://dev.mysql.com/doc/refman/8.0/en/innodb-table-import.html) 数分钟内物理回灌主库：
 
 ```sql
 STOP REPLICA SQL_THREAD;
@@ -198,48 +198,48 @@ UNLOCK TABLES;
 
 ![跨账号拉取加 WORM 合规锁切断生产凭证连环毁备路径](assets/05-corruption-backup-pitr/fig-07.svg)
 
-1. **生产加密归档**：流式上传并设 `archive_timeout = 60s`，锁死 **`RPO <= 60 s`**。
+1. **生产加密归档**：流式上传并设 `archive_timeout = 60s`，锁死 `RPO <= 60 s`。
 2. **跨号单向投递**：归档至独立备份云账号，生产角色显式禁配 `s3:DeleteObject` 与版本删除权限。
-3. **WORM 合规锁死**：开启 S3 Object Lock **`Compliance` 合规模式**（或 AWS Backup Vault Lock）锁死保留期 **`30` 天**——区别于管理员可绕过的 `Governance` 模式，`Compliance` 锁期内即便 **Root 账号**亦不可删除或缩短保留期 [[18]](https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html) [[19]](https://docs.aws.amazon.com/aws-backup/latest/devguide/vault-lock.html)。
+3. **WORM 合规锁死**：开启 S3 Object Lock `Compliance` 合规模式（或 AWS Backup Vault Lock）锁死保留期 `30` 天——区别于管理员可绕过的 `Governance` 模式，`Compliance` 锁期内即便 Root 账号亦不可删除或缩短保留期 [[18]](https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html) [[19]](https://docs.aws.amazon.com/aws-backup/latest/devguide/vault-lock.html)。
 4. **独立 KMS 密钥**：使用备份账号独立托管的 KMS CMK 加密，阻断生产密钥被吊销或计划删除引发的加密勒索连坐 [[20]](https://doi.org/10.6028/NIST.SP.800-209)。
-5. **周级沙箱演练**：每周自动拉起隔离沙箱实测端到端 RTO 并跑全表行数 **`100%`** 校验：核对归档体积无 `0 B` 突变与 WAL 零断档、实测恢复耗时低于 `117.0 min` 预算红线、离线 `pg_checksums --check` 加在线 `amcheck` 零坏块 [[5]](https://www.postgresql.org/docs/17/checksums.html) [[23]](https://www.postgresql.org/docs/17/amcheck.html)，以及业务高水位时间戳偏差 `<= 60 s`。
+5. **周级沙箱演练**：每周自动拉起隔离沙箱实测端到端 RTO 并跑全表行数 `100%` 校验：核对归档体积无 `0 B` 突变与 WAL 零断档、实测恢复耗时低于 `117.0 min` 预算红线、离线 `pg_checksums --check` 加在线 `amcheck` 零坏块 [[5]](https://www.postgresql.org/docs/17/checksums.html) [[23]](https://www.postgresql.org/docs/17/amcheck.html)，以及业务高水位时间戳偏差 `<= 60 s`。
 
 ## 第 5 章 · 公开数据损毁与恢复事故复盘
 
 ### 5.1 GitLab 2017 年 1 月 31 日删库事故：五道备份机制在六小时内连环失效
 
-2017 年 1 月 31 日 GitLab.com 公开复盘展示了未经自动恢复演练的五路冗余如何在 **`6 h`** 内全军覆没 [[21]](https://about.gitlab.com/blog/2017/02/10/postmortem-of-database-outage-of-january-31/)：
+2017 年 1 月 31 日 GitLab.com 公开复盘展示了未经自动恢复演练的五路冗余如何在 `6 h` 内全军覆没 [[21]](https://about.gitlab.com/blog/2017/02/10/postmortem-of-database-outage-of-january-31/)：
 
 ![GitLab 2017 删库事故中五道备份机制在六小时内连环失效](assets/05-corruption-backup-pitr/fig-08.svg)
 
-- **`17:20 UTC`**：预发布测试偶然打下一份 LVM 快照（正常周期 `24 h`），距灾难提前 **`6 h`**；
-- **`21:00 UTC`**：垃圾账号写入冲爆 WAL，主库过早清理未同步段，从库 **`db2`** 落后 **`4 GB`** 断链停摆；
-- **`23:00 UTC`**：工程师重搭 `db2` 失败后欲清空目录，误在生产主库 **`db1`** 终端敲下 **`rm -rf`**，按 `Ctrl+C` 时 **`300 GB`** 数据仅残余 **`4.5 GB`**；
-- **`23:05 UTC`**：排查发现五路备份全空——`pg_dump` 因客户端 **`9.2`** 与服务端 **`9.6`** 版本失配仅留 **`0 B`** 空文件（告警邮件因 DMARC 拒收）、异地 **`S3`** 空桶、Azure 磁盘快照漏勾数据库盘、`db2` 已被清空；
-- **`次日 18:14`**：靠 `6 h` 前测试快照历经 **`18 h`** 停机拉起恢复，永久丢失 **`5000+`** 项目与 Issue 变更 [[21]](https://about.gitlab.com/blog/2017/02/10/postmortem-of-database-outage-of-january-31/)。
+- **`17:20 UTC`**：预发布测试偶然打下一份 LVM 快照（正常周期 `24 h`），距灾难提前 `6 h`；
+- **`21:00 UTC`**：垃圾账号写入冲爆 WAL，主库过早清理未同步段，从库 `db2` 落后 `4 GB` 断链停摆；
+- **`23:00 UTC`**：工程师重搭 `db2` 失败后欲清空目录，误在生产主库 `db1` 终端敲下 `rm -rf`，按 `Ctrl+C` 时 `300 GB` 数据仅残余 `4.5 GB`；
+- **`23:05 UTC`**：排查发现五路备份全空——`pg_dump` 因客户端 `9.2` 与服务端 `9.6` 版本失配仅留 `0 B` 空文件（告警邮件因 DMARC 拒收）、异地 `S3` 空桶、Azure 磁盘快照漏勾数据库盘、`db2` 已被清空；
+- **`次日 18:14`**：靠 `6 h` 前测试快照历经 `18 h` 停机拉起恢复，永久丢失 `5000+` 项目与 Issue 变更 [[21]](https://about.gitlab.com/blog/2017/02/10/postmortem-of-database-outage-of-january-31/)。
 
 ### 5.2 Atlassian 2022 年 4 月多租户误删与大规模存储车队静默损坏教训
 
-2022 年 4 月，Atlassian 下线旧插件时误把约 `400` 家大型客户的站点 ID（Site ID）传给级联删除脚本 [[22]](https://www.atlassian.com/blog/announcements/post-incident-review-april-2022-outage)。尽管整库物理快照完好，但共享多租户集群承载着数万家正常客户的实时写入，**绝不能整库回滚抹掉正常租户新数据**；因缺乏演练成熟的租户级选择性抽取回灌管线（处理跨十余个服务的外键与主键映射），恢复整整耗时 **`14` 天** [[22]](https://www.atlassian.com/blog/announcements/post-incident-review-april-2022-outage)（分片与多租户隔离见 [DATA-11](./11-sharding-online-ddl.md)）。同时，FAST 2008 存储栈实证 [[1]](https://www.usenix.org/legacy/events/fast08/tech/full_papers/bairavasundaram/bairavasundaram.pdf) 与 RocksDB / 多核 SDC 实践 [[7]](https://github.com/facebook/rocksdb/wiki/Full-File-Checksum-and-Checksum-Handoff) [[8]](https://dl.acm.org/doi/10.1145/3458336.3465297) 表明：若不开启引擎页校验与备份全文件哈希交接，潜伏脏页只需熬过 `30` 天保留窗就会覆写淘汰全部干净快照。
+2022 年 4 月，Atlassian 下线旧插件时误把约 `400` 家大型客户的站点 ID（Site ID）传给级联删除脚本 [[22]](https://www.atlassian.com/blog/announcements/post-incident-review-april-2022-outage)。尽管整库物理快照完好，但共享多租户集群承载着数万家正常客户的实时写入，绝不能整库回滚抹掉正常租户新数据；因缺乏演练成熟的租户级选择性抽取回灌管线（处理跨十余个服务的外键与主键映射），恢复整整耗时 `14` 天 [[22]](https://www.atlassian.com/blog/announcements/post-incident-review-april-2022-outage)（分片与多租户隔离见 [DATA-11](./11-sharding-online-ddl.md)）。同时，FAST 2008 存储栈实证 [[1]](https://www.usenix.org/legacy/events/fast08/tech/full_papers/bairavasundaram/bairavasundaram.pdf) 与 RocksDB / 多核 SDC 实践 [[7]](https://github.com/facebook/rocksdb/wiki/Full-File-Checksum-and-Checksum-Handoff) [[8]](https://dl.acm.org/doi/10.1145/3458336.3465297) 表明：若不开启引擎页校验与备份全文件哈希交接，潜伏脏页只需熬过 `30` 天保留窗就会覆写淘汰全部干净快照。
 
 ## 第 6 章 · Runbook：静默损坏、逻辑误删与整库 PITR 12 步应急清单
 
-遇到 `checksum mismatch` 报错、误执行 `DROP` / 无条件 `DELETE` 或整库损毁时，**严禁盲目重启主库、触发自动选主或放任后台 Vacuum/Purge 擦除现场**。按下图决策树与 12 步清单处置：
+遇到 `checksum mismatch` 报错、误执行 `DROP` / 无条件 `DELETE` 或整库损毁时，严禁盲目重启主库、触发自动选主或放任后台 Vacuum/Purge 擦除现场。按下图决策树与 12 步清单处置：
 
 ![按单页损坏、表级误删与整库灾难三路分流线上恢复决策](assets/05-corruption-backup-pitr/fig-09.svg)
 
-- [ ] **1. 30 秒内冻结自动选主与后台清理**：挂起 Orchestrator / Patroni 自动切换；误删行立即在 PG 执行 `ALTER TABLE <tbl> SET (autovacuum_enabled = false);`（MySQL 设 `innodb_purge_stop_now = ON`）。**阈值**：`60 s` 内锁住现场。**动作**：按单页坏块（2–4 步）、表级误删（5–7 步）或整库灾难（8–11 步）分流。
-- [ ] **2. 定界物理坏块范围**：PG 查 `pg_stat_database.checksum_failures` 与 `dmesg`；MySQL 查错误日志损坏页号。**阈值**：确认是否仅局限在少数孤立页。**动作**：纯二级索引损坏执行 `REINDEX INDEX CONCURRENTLY`，严禁开启 `zero_damaged_pages = on` 抹空堆页。
-- [ ] **3. 镜像 Scrub 自愈或切健康副本**：ZFS 底层执行 `zpool scrub <pool>`。**阈值**：`CKSUM` 修复归零且无不可恢复错。**动作**：普通文件系统核验 HA 从库对应页完好后平滑切主，下线坏盘重搭。
-- [ ] **4. 全库页校验与索引结构核验**：PG 在线跑 `amcheck` `bt_index_parent_check()`、停机跑 `pg_checksums --check`；MySQL 跑 `innochecksum`。**阈值**：`data_checksums = on`、`crc32` 开启，失配数为 `0`。**动作**：未开校验的老库借滚动搭新从库补齐。
-- [ ] **5. `3600 s` 窗内急停延迟备库并截停前置 GTID**：误 `DROP` 在 `3600 s` 内时登录延迟备库敲 `STOP REPLICA SQL_THREAD;`。**阈值**：剩余缓冲窗 `> 0 s`。**动作**：定位灾难 GTID `:N`，执行 `START REPLICA UNTIL SQL_BEFORE_GTIDS='<uuid>:N';` 追齐至 `:N-1`。
-- [ ] **6. 可传输表空间单表回灌**：对截停备库执行 `FLUSH TABLES <tbl> FOR EXPORT;`。**阈值**：物理拷贝吞吐 `>= 500 MiB/s`。**动作**：主库建空表 `DISCARD TABLESPACE` 后拷入 `.ibd`/`.cfg` 执行 `IMPORT TABLESPACE`（多租户库按 `tenant_id` 选择性回灌，禁整库回滚）。
-- [ ] **7. ROW Binlog 逆向闪回补偿**：无 DDL 的误 `DELETE`/`UPDATE` 核查 `binlog_row_image`。**阈值**：`ROW` + `FULL`。**动作**：用 `mysqlbinlog --flashback` 逆序生成补偿流，沙箱验行数后分批回放。
-- [ ] **8. `arith.py pitr` 复算并开启并行预取**：运行 `python3 tools/arith.py pitr <snap> <restore> <wal> <replay> <ingest>`。**阈值**：确保 $`v_{\text{replay}} \ge 4 \times v_{\text{ingest}}`$，把 `2048 GiB` 库 RTO 压在 `117.0 min` 内。**动作**：开启 `recovery_prefetch = on`、`wal_decode_buffer_size = '512MB'` 与 `pgBackRest --archive-async --process-max=8`。
-- [ ] **9. 消除云盘快照懒加载冷读毛刺**：检查新挂载 EBS 快照卷水合状态。**阈值**：随机读 p99 `<= 2 ms`。**动作**：核心快照预开 FSR；未开 FSR 卷执行 `fio --rw=read --bs=128k --iodepth=32` 全盘顺序读预热。
-- [ ] **10. 监控 WAL 归档防撑爆 `pg_wal`**：巡检 `pg_stat_archiver.failed_count` 与备份脚本 `set -euo pipefail`。**阈值**：失败数 `== 0`、`RPO <= 60 s`、`pg_wal` 使用率 `< 70%`，严防 `0 B` 假备份。**动作**：配异步归档队列上限保护主库。
-- [ ] **11. 审计跨账号 WORM 合规锁与独立 KMS**：核查备份桶策略与锁模式。**阈值**：生产角色 `DeleteObject` 权限为 `0`，Object Lock 为 `Compliance` 锁死 `>= 30` 天，绑定备份账号独立 KMS 密钥。**动作**：补齐 Vault Lock 切断连环毁备路径。
-- [ ] **12. 切流前 `100%` 对账与重打基线全备**：执行恢复验收套件。**阈值**：页校验失配 `== 0`、核心表行数与总额 `100%` 吻合、业务时间戳偏差 `<= 60 s`。**动作**：只读验证通过后切入读写，并立即重打一份物理全备更新基线。
+- [ ] **1. 30 秒内冻结自动选主与后台清理**：挂起 Orchestrator / Patroni 自动切换；误删行立即在 PG 执行 `ALTER TABLE <tbl> SET (autovacuum_enabled = false);`（MySQL 设 `innodb_purge_stop_now = ON`）。阈值：`60 s` 内锁住现场。动作：按单页坏块（2–4 步）、表级误删（5–7 步）或整库灾难（8–11 步）分流。
+- [ ] **2. 定界物理坏块范围**：PG 查 `pg_stat_database.checksum_failures` 与 `dmesg`；MySQL 查错误日志损坏页号。阈值：确认是否仅局限在少数孤立页。动作：纯二级索引损坏执行 `REINDEX INDEX CONCURRENTLY`，严禁开启 `zero_damaged_pages = on` 抹空堆页。
+- [ ] **3. 镜像 Scrub 自愈或切健康副本**：ZFS 底层执行 `zpool scrub <pool>`。阈值：`CKSUM` 修复归零且无不可恢复错。动作：普通文件系统核验 HA 从库对应页完好后平滑切主，下线坏盘重搭。
+- [ ] **4. 全库页校验与索引结构核验**：PG 在线跑 `amcheck` `bt_index_parent_check()`、停机跑 `pg_checksums --check`；MySQL 跑 `innochecksum`。阈值：`data_checksums = on`、`crc32` 开启，失配数为 `0`。动作：未开校验的老库借滚动搭新从库补齐。
+- [ ] **5. `3600 s` 窗内急停延迟备库并截停前置 GTID**：误 `DROP` 在 `3600 s` 内时登录延迟备库敲 `STOP REPLICA SQL_THREAD;`。阈值：剩余缓冲窗 `> 0 s`。动作：定位灾难 GTID `:N`，执行 `START REPLICA UNTIL SQL_BEFORE_GTIDS='<uuid>:N';` 追齐至 `:N-1`。
+- [ ] **6. 可传输表空间单表回灌**：对截停备库执行 `FLUSH TABLES <tbl> FOR EXPORT;`。阈值：物理拷贝吞吐 `>= 500 MiB/s`。动作：主库建空表 `DISCARD TABLESPACE` 后拷入 `.ibd`/`.cfg` 执行 `IMPORT TABLESPACE`（多租户库按 `tenant_id` 选择性回灌，禁整库回滚）。
+- [ ] **7. ROW Binlog 逆向闪回补偿**：无 DDL 的误 `DELETE`/`UPDATE` 核查 `binlog_row_image`。阈值：`ROW` + `FULL`。动作：用 `mysqlbinlog --flashback` 逆序生成补偿流，沙箱验行数后分批回放。
+- [ ] **8. `arith.py pitr` 复算并开启并行预取**：运行 `python3 tools/arith.py pitr <snap> <restore> <wal> <replay> <ingest>`。阈值：确保 $`v_{\text{replay}} \ge 4 \times v_{\text{ingest}}`$，把 `2048 GiB` 库 RTO 压在 `117.0 min` 内。动作：开启 `recovery_prefetch = on`、`wal_decode_buffer_size = '512MB'` 与 `pgBackRest --archive-async --process-max=8`。
+- [ ] **9. 消除云盘快照懒加载冷读毛刺**：检查新挂载 EBS 快照卷水合状态。阈值：随机读 p99 `<= 2 ms`。动作：核心快照预开 FSR；未开 FSR 卷执行 `fio --rw=read --bs=128k --iodepth=32` 全盘顺序读预热。
+- [ ] **10. 监控 WAL 归档防撑爆 `pg_wal`**：巡检 `pg_stat_archiver.failed_count` 与备份脚本 `set -euo pipefail`。阈值：失败数 `== 0`、`RPO <= 60 s`、`pg_wal` 使用率 `< 70%`，严防 `0 B` 假备份。动作：配异步归档队列上限保护主库。
+- [ ] **11. 审计跨账号 WORM 合规锁与独立 KMS**：核查备份桶策略与锁模式。阈值：生产角色 `DeleteObject` 权限为 `0`，Object Lock 为 `Compliance` 锁死 `>= 30` 天，绑定备份账号独立 KMS 密钥。动作：补齐 Vault Lock 切断连环毁备路径。
+- [ ] **12. 切流前 `100%` 对账与重打基线全备**：执行恢复验收套件。阈值：页校验失配 `== 0`、核心表行数与总额 `100%` 吻合、业务时间戳偏差 `<= 60 s`。动作：只读验证通过后切入读写，并立即重打一份物理全备更新基线。
 
 ## 延伸阅读
 
