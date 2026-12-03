@@ -1,0 +1,36 @@
+{
+  "type": "flow",
+  "title": "单调递增主键把全部新写入挤进最右侧单个尾部分片",
+  "subtitle": "按字典序切分的 Range 分片遇上自增主键时，分裂出的左半区立即冷却，热点永远锁死在最右端单核",
+  "source": "来源：TiDB 热点问题排查手册与 CockroachDB 主键设计最佳实践",
+  "numbered": true,
+  "per_row": 5,
+  "steps": [
+    {
+      "title": "业务自增写入",
+      "lines": ["AUTO_INCREMENT", "64,000 QPS 顺次追加"],
+      "tone": "base"
+    },
+    {
+      "title": "命中单一尾片",
+      "lines": ["全部落入 [Max, +∞)", "其余百个分片全闲置"],
+      "tone": "risk",
+      "emph": true
+    },
+    {
+      "title": "触发被动分裂",
+      "lines": ["涨满 96 MiB 一分为二", "左半历史区间瞬间变冷"],
+      "tone": "contrast"
+    },
+    {
+      "title": "新尾片继续过载",
+      "lines": ["Raftstore 单核 100%", "报 Server Is Busy"],
+      "tone": "risk"
+    },
+    {
+      "title": "前缀哈希打散",
+      "lines": ["AUTO_RANDOM + 预分裂", "均摊至 16/64 个活跃片"],
+      "tone": "good"
+    }
+  ]
+}

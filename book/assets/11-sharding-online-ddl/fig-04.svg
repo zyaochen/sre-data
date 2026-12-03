@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 490" width="1200" height="490">
+<rect x="0" y="0" width="1200" height="490" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">零停机分片拆分靠五步状态机把切换停写压到秒级</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">严禁业务代码裸双写，统一由位点快照 + 日志流追平 + 旁路对账 + 反向复制回滚闭环推进</text>
+<line x1="40" y1="277" x2="1160" y2="277" stroke="#C9CDD4" stroke-width="2"/>
+<line x1="152" y1="269" x2="152" y2="249" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="40.3" y="128" width="223.4" height="121" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="milestone"/>
+<circle cx="152" cy="277" r="7" fill="#BBBFC4" stroke="#FFFFFF" stroke-width="2"/>
+<text x="56.3" y="156.6" font-size="13" fill="#646A73" font-weight="bold">阶段 1 · T-24h</text>
+<text x="56.3" y="184.1" font-size="16" fill="#1F2329" font-weight="bold">一致性快照拷贝</text>
+<text x="56.3" y="205.6" font-size="13" fill="#646A73">冻结瞬时读视图记 GTID/LSN</text>
+<text x="56.3" y="225.6" font-size="13" fill="#646A73">并行流式拉取源片存量行</text>
+<line x1="376" y1="285" x2="376" y2="305" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="264.3" y="305" width="223.4" height="121" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="milestone"/>
+<circle cx="376" cy="277" r="7" fill="#BBBFC4" stroke="#FFFFFF" stroke-width="2"/>
+<text x="280.3" y="333.6" font-size="13" fill="#646A73" font-weight="bold">阶段 2 · T-4h</text>
+<text x="280.3" y="361.1" font-size="16" fill="#1F2329" font-weight="bold">增量日志追平</text>
+<text x="280.3" y="382.6" font-size="13" fill="#646A73">按目标键过滤 Binlog/WAL</text>
+<text x="280.3" y="402.6" font-size="13" fill="#646A73">幂等回放至复制延迟 ＜ 1 s</text>
+<line x1="600" y1="269" x2="600" y2="249" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="488.3" y="128" width="223.4" height="121" rx="12" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="milestone"/>
+<circle cx="600" cy="277" r="7" fill="#FF8800" stroke="#FFFFFF" stroke-width="2"/>
+<text x="504.3" y="156.6" font-size="13" fill="#D46B08" font-weight="bold">阶段 3 · T-1h</text>
+<text x="504.3" y="184.1" font-size="16" fill="#1F2329" font-weight="bold">全量对账与影子读</text>
+<text x="504.3" y="205.6" font-size="13" fill="#646A73">分块校验 CRC32 零差异</text>
+<text x="504.3" y="225.6" font-size="13" fill="#646A73">旁路比对 1%→100% 读流量</text>
+<line x1="824" y1="285" x2="824" y2="305" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="712.3" y="305" width="223.4" height="121" rx="12" fill="#E1EAFF" stroke="#3370FF" stroke-width="2" data-role="milestone"/>
+<circle cx="824" cy="277" r="13" fill="#E1EAFF" stroke="#82A7FC" stroke-width="1"/>
+<circle cx="824" cy="277" r="7" fill="#3370FF" stroke="#FFFFFF" stroke-width="2"/>
+<text x="728.3" y="333.6" font-size="13" fill="#245BDB" font-weight="bold">阶段 4 · T=0</text>
+<text x="728.3" y="361.1" font-size="16" fill="#1F2329" font-weight="bold">秒级禁写原子切流</text>
+<text x="728.3" y="382.6" font-size="13" fill="#646A73">源片设只读等末位事务落盘</text>
+<text x="728.3" y="402.6" font-size="13" fill="#646A73">1–10 s 内原子翻转路由表</text>
+<line x1="1048" y1="269" x2="1048" y2="249" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="936.3" y="128" width="223.4" height="121" rx="12" fill="#FFFFFF" stroke="#8EE085" stroke-width="1" data-role="milestone"/>
+<circle cx="1048" cy="277" r="7" fill="#34C724" stroke="#FFFFFF" stroke-width="2"/>
+<text x="952.3" y="156.6" font-size="13" fill="#2EA121" font-weight="bold">阶段 5 · T+72h</text>
+<text x="952.3" y="184.1" font-size="16" fill="#1F2329" font-weight="bold">反向复制兜底观察</text>
+<text x="952.3" y="205.6" font-size="13" fill="#646A73">新片向旧片实时回流增量</text>
+<text x="952.3" y="225.6" font-size="13" fill="#646A73">72 h 无异常后再下线旧片</text>
+<text x="40" y="466" font-size="12" fill="#646A73" data-role="source">来源：Vitess Reshard / MoveTables 与 Figma 水平拆片实践</text>
+</svg>

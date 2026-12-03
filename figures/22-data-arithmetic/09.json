@@ -1,0 +1,72 @@
+{
+  "type": "tree",
+  "title": "数据架构评审先拆四维硬约束，拒绝拍脑袋上线",
+  "subtitle": "将持久与事务、复制与共识、吞吐与放大、分片与恢复映射至 20 个复算子命令",
+  "source": "来源：本书四维主线与 tools/arith.py 脚本映射",
+  "root": {
+    "label": "有状态容量评审",
+    "sub": "20 项复算子命令",
+    "tone": "main",
+    "children": [
+      {
+        "label": "持久与事务",
+        "children": [
+          {
+            "label": "索引高度与组提交",
+            "sub": "btree / wal_sync (16000.0 TPS)"
+          },
+          {
+            "label": "长事务膨胀与位衰减",
+            "sub": "mvcc_bloat / bitrot (97.85%)"
+          }
+        ]
+      },
+      {
+        "label": "复制与共识",
+        "children": [
+          {
+            "label": "多数派与租约窗口",
+            "sub": "quorum / raft_lease (+789.00 ms)"
+          },
+          {
+            "label": "配额锁死与复制滞后",
+            "sub": "etcd_quota (0.93 h) / repl_lag"
+          }
+        ]
+      },
+      {
+        "label": "吞吐与放大",
+        "tone": "contrast",
+        "children": [
+          {
+            "label": "合并与池排队",
+            "sub": "lsm_waf / pool"
+          },
+          {
+            "label": "缓存穿透与快照",
+            "sub": "bloom / cache_miss / redis_cow"
+          },
+          {
+            "label": "流积压与分片膨胀",
+            "sub": "kafka_lag / es_shards"
+          }
+        ]
+      },
+      {
+        "label": "分片与恢复",
+        "tone": "risk",
+        "emph": true,
+        "children": [
+          {
+            "label": "倾斜与无锁变更",
+            "sub": "shard_hotspot / ddl_copy"
+          },
+          {
+            "label": "恢复、重建与向量",
+            "sub": "pitr / ec_rebuild / hnsw_mem"
+          }
+        ]
+      }
+    ]
+  }
+}

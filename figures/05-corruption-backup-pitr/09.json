@@ -1,0 +1,40 @@
+{
+  "type": "tree",
+  "title": "按单页损坏、表级误删与整库灾难三路分流线上恢复决策",
+  "subtitle": "先冻结破坏半径与自动清理线程，再按受损粒度挑选最短 RTO 恢复通道",
+  "source": "来源：本书第 6 章数据损坏与 PITR 应急 Runbook 汇总",
+  "root": {
+    "label": "线上数据损毁告警",
+    "sub": "先禁自动切换与后台 Purge",
+    "tone": "main",
+    "children": [
+      {
+        "label": "单页校验和报错",
+        "sub": "坏块局限在少数数据页",
+        "tone": "base",
+        "children": [
+          { "label": "有健康物理副本", "sub": "切流备库 + 差量块修复" },
+          { "label": "ZFS / 镜像底层", "sub": "zpool scrub 自动自愈" }
+        ]
+      },
+      {
+        "label": "单表逻辑误删改",
+        "sub": "DROP / 无 WHERE DELETE",
+        "tone": "contrast",
+        "children": [
+          { "label": "误删在 3600 s 内", "sub": "停延迟备库卡住前置 GTID" },
+          { "label": "仅无 DDL 误删行", "sub": "ROW Binlog 逆向闪回补偿" }
+        ]
+      },
+      {
+        "label": "整库损毁或勒索",
+        "sub": "超缓冲窗或主从皆毁",
+        "tone": "risk",
+        "children": [
+          { "label": "WORM 桶并行拉取", "sub": "开 WAL 预取压至 117.0 min" },
+          { "label": "云盘快照懒加载坑", "sub": "全盘顺序读预热消冷读毛刺" }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "type": "line",
+  "title": "5000 TPS 下长快照拖住回收 12 小时，死元组膨胀至 51.50 GiB",
+  "subtitle": "横轴为未提交快照或未关闭读视图驻留时长；纵轴为死元组物理膨胀体积（单版本 256 B，活数据 50 GiB）",
+  "source": "来源：tools/arith.py mvcc_bloat 5000 <hold_s> 256 50 精确复算",
+  "x": {
+    "labels": ["10 min", "30 min", "1 h", "4 h", "12 h"],
+    "title": "长事务 / 孤儿复制槽驻留时长"
+  },
+  "y": {
+    "title": "滞留膨胀空间",
+    "min": 0,
+    "max": 60,
+    "unit": " GiB"
+  },
+  "series": [
+    {
+      "name": "未回收死元组 / Undo 膨胀体积",
+      "values": [0.72, 2.15, 4.29, 17.17, 51.50],
+      "tone": "risk",
+      "area": true,
+      "labels": true
+    }
+  ],
+  "notes": [
+    { "series": 0, "index": 1, "text": "900 万死行 (1.04x)" },
+    { "series": 0, "index": 4, "text": "2.16 亿死行 · 表体积翻至 2.03x" }
+  ]
+}

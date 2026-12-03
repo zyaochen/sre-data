@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 576" width="1200" height="576">
+<rect x="0" y="0" width="1200" height="576" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">训练语料与湖仓异常按计划耗时与读放大四象限定界</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">横轴看元数据解析与任务启动时长，纵轴看对象存储/NVMe 实际读取字节与有效样本之比</text>
+<rect x="204.8" y="152" width="471.6" height="150" rx="12" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1.5" data-role="quadrant"/>
+<text x="224.8" y="192.3" font-size="18" fill="#D46B08" font-weight="bold">列存随机点查退化</text>
+<circle cx="228.8" cy="221" r="3" fill="#FF8800"/>
+<text x="240.8" y="225.9" font-size="14" fill="#1F2329">症状：带宽满但样本吞吐低</text>
+<circle cx="228.8" cy="243" r="3" fill="#FF8800"/>
+<text x="240.8" y="247.9" font-size="14" fill="#1F2329">根因：Parquet 随机读图像大列</text>
+<circle cx="228.8" cy="265" r="3" fill="#FF8800"/>
+<text x="240.8" y="269.9" font-size="14" fill="#1F2329">动作：迁至 Lance / MDS 格式</text>
+<rect x="688.4" y="152" width="471.6" height="150" rx="12" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1.5" data-role="quadrant"/>
+<text x="708.4" y="192.3" font-size="18" fill="#D83931" font-weight="bold">碎文件叠加随机风暴</text>
+<circle cx="712.4" cy="221" r="3" fill="#F54A45"/>
+<text x="724.4" y="225.9" font-size="14" fill="#1F2329">症状：Driver OOM + S3 503 限流</text>
+<circle cx="712.4" cy="243" r="3" fill="#F54A45"/>
+<text x="724.4" y="247.9" font-size="14" fill="#1F2329">根因：千万小文件 + 拉式 Shuffle</text>
+<circle cx="712.4" cy="265" r="3" fill="#F54A45"/>
+<text x="724.4" y="269.9" font-size="14" fill="#1F2329">动作：Binpack 合并 + Celeborn</text>
+<rect x="204.8" y="314" width="471.6" height="150" rx="12" fill="#E4FAE1" stroke="#34C724" stroke-width="2" data-role="quadrant"/>
+<text x="224.8" y="354.3" font-size="18" fill="#2EA121" font-weight="bold">理想稳态供给区</text>
+<circle cx="228.8" cy="383" r="3" fill="#34C724"/>
+<text x="240.8" y="387.9" font-size="14" fill="#1F2329">512 MiB 湖文件或 Lance 索引</text>
+<circle cx="228.8" cy="405" r="3" fill="#34C724"/>
+<text x="240.8" y="409.9" font-size="14" fill="#1F2329">计划 ＜ 0.5 s，GPU 利用率 ＞ 95%</text>
+<circle cx="228.8" cy="427" r="3" fill="#34C724"/>
+<text x="240.8" y="431.9" font-size="14" fill="#1F2329">72 h 安全期定时清理孤儿文件</text>
+<rect x="688.4" y="314" width="471.6" height="150" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="quadrant"/>
+<text x="708.4" y="354.3" font-size="18" fill="#646A73" font-weight="bold">Manifest 清单膨胀</text>
+<circle cx="712.4" cy="383" r="3" fill="#BBBFC4"/>
+<text x="724.4" y="387.9" font-size="14" fill="#1F2329">症状：扫描快但启动卡死 32 s+</text>
+<circle cx="712.4" cy="405" r="3" fill="#BBBFC4"/>
+<text x="724.4" y="409.9" font-size="14" fill="#1F2329">根因：高频微批未合并 Manifest</text>
+<circle cx="712.4" cy="427" r="3" fill="#BBBFC4"/>
+<text x="724.4" y="431.9" font-size="14" fill="#1F2329">动作：执行 rewrite_manifests</text>
+<polyline points="182.8,464 182.8,162" fill="none" stroke="#8F959E" stroke-width="1.5"/>
+<polygon points="176.8,162 182.8,152 188.8,162" fill="#8F959E"/>
+<text x="182.8" y="142" font-size="13" fill="#1F2329" font-weight="bold" text-anchor="middle">存储读放大与随机 IOPS</text>
+<text x="172.8" y="176" font-size="13" fill="#646A73" text-anchor="end">＞ 50x 随机读放大</text>
+<text x="172.8" y="456" font-size="13" fill="#646A73" text-anchor="end">1.0x 顺序流</text>
+<polyline points="204.8,484 1150,484" fill="none" stroke="#8F959E" stroke-width="1.5"/>
+<polygon points="1150,478 1160,484 1150,490" fill="#8F959E"/>
+<text x="204.8" y="506" font-size="13" fill="#646A73">＜ 1 s（清单健康）</text>
+<text x="1160" y="506" font-size="13" fill="#646A73" text-anchor="end">＞ 30 s（元数据膨胀）</text>
+<text x="682.4" y="506" font-size="13" fill="#1F2329" font-weight="bold" text-anchor="middle">查询计划与分片枚举耗时</text>
+<text x="40" y="552" font-size="12" fill="#646A73" data-role="source">来源：本文第 6 章排障 Runbook 定界矩阵</text>
+</svg>

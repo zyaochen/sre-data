@@ -1,0 +1,26 @@
+{
+  "type": "sequence",
+  "title": "流式微批写入与后台合并靠乐观并发和保留窗协同",
+  "subtitle": "Compaction 不阻塞在线 Flink 提交；孤儿清理必须晚于 72 h 安全窗口以防误删在途新文件",
+  "source": "来源：Apache Iceberg Maintenance 规范",
+  "actors": [
+    { "name": "Flink 写入器", "sub": "60 s 微批" },
+    { "name": "Iceberg 目录", "sub": "CAS 原子锁", "tone": "main" },
+    { "name": "对象存储", "sub": "不可变文件" },
+    { "name": "合并与回收器", "sub": "异步维护", "tone": "good" }
+  ],
+  "sections": [
+    { "at": 0, "label": "阶段一：高频流式微批与后台并发重写" },
+    { "at": 5, "label": "阶段二：乐观并发校验与安全期垃圾回收" }
+  ],
+  "messages": [
+    { "from": "Flink 写入器", "to": "对象存储", "text": "写出 1.5 MiB 增量小文件" },
+    { "from": "Flink 写入器", "to": "Iceberg 目录", "text": "CAS 提交快照 s10 → s11" },
+    { "from": "合并与回收器", "to": "Iceberg 目录", "text": "读取基准快照 s10 清单" },
+    { "from": "合并与回收器", "to": "对象存储", "text": "重写合并为 512 MiB 大文件" },
+    { "from": "Flink 写入器", "to": "Iceberg 目录", "text": "并发提交新微批 s11 → s12" },
+    { "from": "合并与回收器", "to": "Iceberg 目录", "text": "校验 s10..s12 无行级冲突并提交 s13" },
+    { "from": "Iceberg 目录", "to": "合并与回收器", "text": "原子生效 s13（旧小文件逻辑退役）", "reply": true },
+    { "from": "合并与回收器", "to": "对象存储", "text": "逾 72 h 安全窗后物理清理过期与孤儿文件" }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "type": "milestones",
+  "title": "四起公开控制面故障揭示配额锁死、全量拉取与纪元溢出的破坏力",
+  "subtitle": "无论底层是 ZooKeeper 还是 etcd，把它当成大容量业务数据库或放任无界查询都会直接击穿全站",
+  "items": [
+    {
+      "when": "2014–2018",
+      "title": "ZK zxid 低 32 位溢出切主",
+      "lines": [
+        "事务计数达 0xFFFFFFFF（约 42.9 亿次）触发纪元滚动",
+        "早期版本 ZOOKEEPER-1277 边界缺陷导致集群重连中断"
+      ],
+      "tone": "contrast"
+    },
+    {
+      "when": "2018–2021",
+      "title": "OpenAI 超大 K8s 控制面过载",
+      "lines": [
+        "集群从 2,500 扩至 7,500 节点，大对象 LIST 撑爆内存",
+        "剥离高频心跳事件并严禁穿透 Watch Cache 后才稳住"
+      ],
+      "tone": "risk"
+    },
+    {
+      "when": "2020-11",
+      "title": "Cloudflare 控制面延迟连锁故障",
+      "lines": [
+        "网络拥塞与底层 I/O 抖动拖慢控制面状态同步",
+        "重试风暴加剧主节点负载，印证控制面限流与隔离关键性"
+      ],
+      "tone": "risk"
+    },
+    {
+      "when": "2023+",
+      "title": "K8s 1.27+ 流式 LIST 与配额自治",
+      "lines": [
+        "引入 SendInitialEvents 流式初始化替代巨型快照块分配",
+        "etcd 3.5+ 完善腐败检测（CorruptCheck）与平滑碎片回收"
+      ],
+      "tone": "good",
+      "now": true
+    }
+  ],
+  "source": "来源：Apache Jira ZOOKEEPER-1277、OpenAI Scaling K8s to 7,500 Nodes (2021) 与 KEP-3157"
+}

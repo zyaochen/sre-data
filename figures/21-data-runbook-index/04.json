@@ -1,0 +1,33 @@
+{
+  "type": "tree",
+  "title": "六大高频数据面症状按观测信号二分，两步锁定根因篇目",
+  "subtitle": "从告警表征切入引擎等待事件与协议水位，避免盲目重启或误切主",
+  "source": "来源：本文第 3 章六大反直觉数据面症状反向定界树",
+  "root": {
+    "label": "数据面异常告警",
+    "sub": "60 s 只读分流",
+    "children": [
+      {
+        "label": "吞吐跌零与池耗尽",
+        "children": [
+          {"label": "盘未满却写跌零/飙秒级", "sub": "Stall / XID / fsync", "tone": "risk"},
+          {"label": "QPS 未涨连接池却 100%", "sub": "计划跳变 / MDL 锁链", "tone": "risk"}
+        ]
+      },
+      {
+        "label": "不一致与空间暴毙",
+        "children": [
+          {"label": "切主后丢单或双主冲突", "sub": "半同步退化 / 租约越界"},
+          {"label": "数据未满却 OOM/NOSPACE", "sub": "fork CoW / 多版本堆积"}
+        ]
+      },
+      {
+        "label": "复制雪崩与湖仓断流",
+        "children": [
+          {"label": "复制或消费积压越追越大", "sub": "跌出页缓存 / Rebalance"},
+          {"label": "万卡断流或对象 503 限流", "sub": "前缀 5500 GET/s / 小文件", "tone": "main", "emph": true}
+        ]
+      }
+    ]
+  }
+}

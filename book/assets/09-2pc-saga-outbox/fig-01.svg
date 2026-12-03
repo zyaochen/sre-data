@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 680" width="1200" height="680">
+<rect x="0" y="0" width="1200" height="680" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">跨服务一致性靠五层防线收敛，单靠协议无法兜底</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">从入口去重、状态机编排、同库原子事件、顺序流投递到流批双路对账，逐层闭合丢单与重扣缺口</text>
+<rect x="40" y="128" width="926.4" height="88" rx="12" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="168.8" font-size="18" fill="#245BDB" font-weight="bold">入口幂等层</text>
+<text x="60" y="190.2" font-size="12" fill="#646A73">防重试重扣</text>
+<rect x="196" y="144" width="243.5" height="56" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="layer-chip"/>
+<text x="317.7" y="167" font-size="14" fill="#1F2329" text-anchor="middle">Idempotency-Key</text>
+<text x="317.7" y="187" font-size="12" fill="#646A73" text-anchor="middle">24 h 窗口去重</text>
+<rect x="451.5" y="144" width="243.5" height="56" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="layer-chip"/>
+<text x="573.2" y="167" font-size="14" fill="#1F2329" text-anchor="middle">SHA-256 指纹</text>
+<text x="573.2" y="187" font-size="12" fill="#646A73" text-anchor="middle">拦截篡改复用</text>
+<rect x="706.9" y="144" width="243.5" height="56" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="layer-chip"/>
+<text x="828.7" y="167" font-size="14" fill="#1F2329" text-anchor="middle">唯一索引抢占</text>
+<text x="828.7" y="187" font-size="12" fill="#646A73" text-anchor="middle">并发返回 409</text>
+<rect x="40" y="228" width="926.4" height="88" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="268.8" font-size="18" fill="#646A73" font-weight="bold">业务编排层</text>
+<text x="60" y="290.2" font-size="12" fill="#646A73">拆跨网长锁</text>
+<rect x="196" y="244" width="243.5" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="317.7" y="267" font-size="14" fill="#1F2329" text-anchor="middle">Saga 编排器</text>
+<text x="317.7" y="287" font-size="12" fill="#646A73" text-anchor="middle">正向重试+补偿</text>
+<rect x="451.5" y="244" width="243.5" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="573.2" y="267" font-size="14" fill="#1F2329" text-anchor="middle">PENDING 语义锁</text>
+<text x="573.2" y="287" font-size="12" fill="#646A73" text-anchor="middle">隔离中间脏态</text>
+<rect x="706.9" y="244" width="243.5" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="828.7" y="267" font-size="14" fill="#1F2329" text-anchor="middle">TCC 状态防线</text>
+<text x="828.7" y="287" font-size="12" fill="#646A73" text-anchor="middle">防空回滚与悬挂</text>
+<rect x="40" y="328" width="926.4" height="88" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="368.8" font-size="18" fill="#646A73" font-weight="bold">原子发件层</text>
+<text x="60" y="390.2" font-size="12" fill="#646A73">消灭双写窗</text>
+<rect x="196" y="344" width="243.5" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="317.7" y="367" font-size="14" fill="#1F2329" text-anchor="middle">业务表本地写</text>
+<text x="317.7" y="387" font-size="12" fill="#646A73" text-anchor="middle">4.00 ms 短事务</text>
+<rect x="451.5" y="344" width="243.5" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="573.2" y="367" font-size="14" fill="#1F2329" text-anchor="middle">Outbox 事件表</text>
+<text x="573.2" y="387" font-size="12" fill="#646A73" text-anchor="middle">共享同库 WAL</text>
+<rect x="706.9" y="344" width="243.5" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="828.7" y="367" font-size="14" fill="#1F2329" text-anchor="middle">Debezium CDC</text>
+<text x="828.7" y="387" font-size="12" fill="#646A73" text-anchor="middle">尾随日志解析</text>
+<rect x="40" y="428" width="926.4" height="88" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="468.8" font-size="18" fill="#646A73" font-weight="bold">可靠投递层</text>
+<text x="60" y="490.2" font-size="12" fill="#646A73">至少一次达</text>
+<rect x="196" y="444" width="243.5" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="317.7" y="467" font-size="14" fill="#1F2329" text-anchor="middle">Kafka 分区保序</text>
+<text x="317.7" y="487" font-size="12" fill="#646A73" text-anchor="middle">acks=all 落盘</text>
+<rect x="451.5" y="444" width="243.5" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="573.2" y="467" font-size="14" fill="#1F2329" text-anchor="middle">消费端判重表</text>
+<text x="573.2" y="487" font-size="12" fill="#646A73" text-anchor="middle">event_id 唯一键</text>
+<rect x="706.9" y="444" width="243.5" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="828.7" y="467" font-size="14" fill="#1F2329" text-anchor="middle">死信隔离队列</text>
+<text x="828.7" y="487" font-size="12" fill="#646A73" text-anchor="middle">超限熔断告警</text>
+<rect x="40" y="528" width="926.4" height="88" rx="12" fill="#F0FBEF" stroke="#8EE085" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="568.8" font-size="18" fill="#2EA121" font-weight="bold">实时对账层</text>
+<text x="60" y="590.2" font-size="12" fill="#646A73">终极核对网</text>
+<rect x="196" y="544" width="243.5" height="56" rx="8" fill="#FFFFFF" stroke="#8EE085" stroke-width="1" data-role="layer-chip"/>
+<text x="317.7" y="567" font-size="14" fill="#1F2329" text-anchor="middle">T+0 流式对账</text>
+<text x="317.7" y="587" font-size="12" fill="#646A73" text-anchor="middle">120 s 窗口核对</text>
+<rect x="451.5" y="544" width="243.5" height="56" rx="8" fill="#FFFFFF" stroke="#8EE085" stroke-width="1" data-role="layer-chip"/>
+<text x="573.2" y="567" font-size="14" fill="#1F2329" text-anchor="middle">T+1 全量对账</text>
+<text x="573.2" y="587" font-size="12" fill="#646A73" text-anchor="middle">100% 流水覆盖</text>
+<rect x="706.9" y="544" width="243.5" height="56" rx="8" fill="#FFFFFF" stroke="#8EE085" stroke-width="1" data-role="layer-chip"/>
+<text x="828.7" y="567" font-size="14" fill="#1F2329" text-anchor="middle">差错自动冻结</text>
+<text x="828.7" y="587" font-size="12" fill="#646A73" text-anchor="middle">容忍度 0 单</text>
+<rect x="978.4" y="128" width="181.6" height="488" rx="12" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1.5" data-role="side"/>
+<text x="1069.2" y="162" font-size="18" fill="#D46B08" font-weight="bold" text-anchor="middle">四个数据维度</text>
+<rect x="994.4" y="184" width="149.6" height="44" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1"/>
+<text x="1069.2" y="211" font-size="14" fill="#1F2329" text-anchor="middle">持久与事务</text>
+<rect x="994.4" y="238" width="149.6" height="44" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1"/>
+<text x="1069.2" y="265" font-size="14" fill="#1F2329" text-anchor="middle">复制与共识</text>
+<rect x="994.4" y="292" width="149.6" height="44" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1"/>
+<text x="1069.2" y="319" font-size="14" fill="#1F2329" text-anchor="middle">吞吐与放大</text>
+<rect x="994.4" y="346" width="149.6" height="44" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1"/>
+<text x="1069.2" y="373" font-size="14" fill="#1F2329" text-anchor="middle">分片与恢复</text>
+<text x="40" y="656" font-size="12" fill="#646A73" data-role="source">来源：Kleppmann DDIA、Debezium 与 Stripe 幂等架构整理</text>
+</svg>

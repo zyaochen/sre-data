@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 525" width="1200" height="525">
+<rect x="0" y="0" width="1200" height="525" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">InnoDB 原位更新回滚链与 PostgreSQL 追加多版本堆元组取舍迥异</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">两类 MVCC 物理布局对二级索引维护、大事务回滚与长快照膨胀的不同冲击</text>
+<rect x="40" y="128" width="548" height="333" rx="12" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1.5" data-role="card"/>
+<circle cx="71" cy="157" r="11" fill="#FFFFFF" stroke="#BBBFC4" stroke-width="2" data-role="card-id"/>
+<text x="71" y="162" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">①</text>
+<text x="90" y="168.5" font-size="20" fill="#646A73" font-weight="bold" data-role="card-title">InnoDB 原位覆写 + Undo 链</text>
+<rect x="90" y="181" width="210.2" height="24" rx="12" fill="#F5F6F7" stroke="#DEE0E3" stroke-width="1" data-role="pill"/>
+<text x="195.1" y="197.2" font-size="12" fill="#646A73" text-anchor="middle" data-role="pill">主表紧凑，怕大回滚与深 Undo 链</text>
+<text x="90" y="223.6" font-size="13" fill="#646A73">Delta Storage（回滚段）</text>
+<line x1="60" y1="245" x2="568" y2="245" stroke="#EFF0F1" stroke-width="1"/>
+<text x="60" y="279" font-size="14" fill="#646A73">UPDATE 物理动作</text>
+<text x="568" y="279" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">聚簇页原地改 + DB_ROLL_PTR 挂旧版</text>
+<line x1="60" y1="293" x2="568" y2="293" stroke="#EFF0F1" stroke-width="1"/>
+<text x="60" y="317" font-size="14" fill="#646A73">二级索引修改代价</text>
+<text x="568" y="317" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">未改索引列则零二级索引写入</text>
+<line x1="60" y1="331" x2="568" y2="331" stroke="#EFF0F1" stroke-width="1"/>
+<text x="60" y="355" font-size="14" fill="#646A73">百万人大事务回滚</text>
+<rect x="327.4" y="340" width="240.6" height="24" rx="8" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1" data-role="value-chip"/>
+<text x="560" y="355" font-size="14" fill="#D83931" font-weight="bold" text-anchor="end">逐行回放 Undo 阻塞数十分钟</text>
+<line x1="60" y1="369" x2="568" y2="369" stroke="#EFF0F1" stroke-width="1"/>
+<text x="60" y="393" font-size="14" fill="#646A73">历史快照点查代价</text>
+<text x="568" y="393" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">沿 Undo 链逐跳重构 O(k)</text>
+<line x1="60" y1="407" x2="568" y2="407" stroke="#EFF0F1" stroke-width="1"/>
+<text x="60" y="431" font-size="14" fill="#646A73">长事务核心告警项</text>
+<text x="568" y="431" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">History List Length 破 100 万</text>
+<rect x="612" y="128" width="548" height="333" rx="12" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1.5" data-role="card"/>
+<circle cx="643" cy="157" r="11" fill="#FFFFFF" stroke="#BBBFC4" stroke-width="2" data-role="card-id"/>
+<text x="643" y="162" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">②</text>
+<text x="662" y="168.5" font-size="20" fill="#646A73" font-weight="bold" data-role="card-title">PostgreSQL 追加新版本元组</text>
+<rect x="662" y="181" width="231.8" height="24" rx="12" fill="#F5F6F7" stroke="#DEE0E3" stroke-width="1" data-role="pill"/>
+<text x="777.9" y="197.2" font-size="12" fill="#646A73" text-anchor="middle" data-role="pill">回滚瞬时完成，怕非 HOT 死元组膨胀</text>
+<text x="662" y="223.6" font-size="13" fill="#646A73">Time-Travel Heap（xmin/xmax）</text>
+<line x1="632" y1="245" x2="1140" y2="245" stroke="#EFF0F1" stroke-width="1"/>
+<text x="632" y="279" font-size="14" fill="#646A73">UPDATE 物理动作</text>
+<text x="1140" y="279" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">旧版标 xmax + 追加新 Heap Tuple</text>
+<line x1="632" y1="293" x2="1140" y2="293" stroke="#EFF0F1" stroke-width="1"/>
+<text x="632" y="317" font-size="14" fill="#646A73">二级索引修改代价</text>
+<rect x="888.3" y="302" width="251.7" height="24" rx="8" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1" data-role="value-chip"/>
+<text x="1132" y="317" font-size="14" fill="#D83931" font-weight="bold" text-anchor="end">非 HOT 更新重写全表所有索引</text>
+<line x1="632" y1="331" x2="1140" y2="331" stroke="#EFF0F1" stroke-width="1"/>
+<text x="632" y="355" font-size="14" fill="#646A73">百万人大事务回滚</text>
+<text x="1140" y="355" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">仅改 CLOG 状态位 O(1) 瞬时完成</text>
+<line x1="632" y1="369" x2="1140" y2="369" stroke="#EFF0F1" stroke-width="1"/>
+<text x="632" y="393" font-size="14" fill="#646A73">历史快照点查代价</text>
+<text x="1140" y="393" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">顺 ctid 链直读对应版本元组</text>
+<line x1="632" y1="407" x2="1140" y2="407" stroke="#EFF0F1" stroke-width="1"/>
+<text x="632" y="431" font-size="14" fill="#646A73">长事务核心告警项</text>
+<text x="1140" y="431" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">n_dead_tup 暴涨与 XID 年龄逼近 20 亿</text>
+<text x="40" y="501" font-size="12" fill="#646A73" data-role="source">来源：Pavlo &amp; Wu（VLDB 2017）、MySQL 8.4 与 PostgreSQL 17 存储文档</text>
+</svg>

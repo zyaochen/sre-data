@@ -1,0 +1,51 @@
+{
+  "type": "compare",
+  "title": "ReadIndex 用一次心跳多数派换无时钟假设的线性一致读",
+  "subtitle": "三种 Raft 强一致读路径在磁盘 IOPS、网络往返与物理时钟安全边界上的工程权衡",
+  "source": "来源：Ongaro 博士论文 §6.4、etcd v3.5 与 TiKV Follower Read 设计文档",
+  "cards": [
+    {
+      "id": "①",
+      "icon": "✗",
+      "title": "Log Read（走日志）",
+      "subtitle": "读请求同写请求落盘",
+      "tone": "base",
+      "verdict": "写放大高，已淘汰",
+      "rows": [
+        ["磁盘开销", "每次读落 WAL"],
+        ["网络开销", "1 次日志复制 RTT"],
+        ["时钟假设", "零物理时钟假设"],
+        ["备库扩展", "仅主节点串行提案"]
+      ]
+    },
+    {
+      "id": "②",
+      "icon": "✓",
+      "title": "ReadIndex / 从库读",
+      "subtitle": "记水位 + 心跳验主",
+      "primary": true,
+      "tone": "main",
+      "verdict": "etcd / TiKV 默认方案",
+      "rows": [
+        ["磁盘开销", "0 磁盘写"],
+        ["网络开销", "1 次轻量心跳 RTT"],
+        ["时钟假设", "零物理时钟假设"],
+        ["备库扩展", "从库拿水位本地读"]
+      ]
+    },
+    {
+      "id": "③",
+      "icon": "✗",
+      "title": "LeaseRead（租约读）",
+      "subtitle": "租约期内直读主内存",
+      "tone": "base",
+      "verdict": "越界即脏读（见 07 篇）",
+      "rows": [
+        ["磁盘开销", "0 磁盘写"],
+        ["网络开销", "0 网络 RTT"],
+        ["时钟假设", "强依赖漂移与 GC 界"],
+        ["备库扩展", "仅租约主本地可读"]
+      ]
+    }
+  ]
+}

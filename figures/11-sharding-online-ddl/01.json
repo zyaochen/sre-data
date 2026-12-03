@@ -1,0 +1,59 @@
+{
+  "type": "layers",
+  "title": "单机写墙倒逼从读写分离走向水平分片与无锁变更",
+  "subtitle": "从上往下依次经过分片路由、在线迁移与无锁 DDL 控制流、逻辑与物理分片实例及底层日志引擎",
+  "source": "来源：Vitess 架构文档、gh-ost 设计说明与 SRE-Data 整理",
+  "arrows": true,
+  "layers": [
+    {
+      "name": "路由接入层",
+      "note": "透明寻址",
+      "tone": "main",
+      "items": [
+        { "label": "分片键解析", "sub": "user_id / tenant_id" },
+        { "label": "一致性哈希环", "sub": "Keyspace 范围映射" },
+        { "label": "全局二级索引", "sub": "Lookup 映射表两跳" }
+      ]
+    },
+    {
+      "name": "在线变更层",
+      "note": "不停机演进",
+      "tone": "contrast",
+      "items": [
+        { "label": "流式拆片迁移", "sub": "快照 + Binlog 追平" },
+        { "label": "影子读与对账", "sub": "CRC32 增量校验" },
+        { "label": "gh-ost 影子表", "sub": "无触发器动态限流" }
+      ]
+    },
+    {
+      "name": "分片实例层",
+      "note": "64–256 分片",
+      "tone": "base",
+      "items": [
+        { "label": "普通哈希分片", "sub": "均衡承载常规租户" },
+        { "label": "大租户独立片", "sub": "隔离头部热点流量" },
+        { "label": "MDL 锁超时护栏", "sub": "lock_timeout = 2 s" }
+      ]
+    },
+    {
+      "name": "引擎日志层",
+      "note": "单分片可控",
+      "tone": "base",
+      "items": [
+        { "label": "B+Tree 缓冲池", "sub": "热索引常驻内存" },
+        { "label": "ROW Binlog / WAL", "sub": "全列镜像驱动复制" },
+        { "label": "分片级物理快照", "sub": "RTO 压回 30 min 内" }
+      ]
+    }
+  ],
+  "side": {
+    "title": "四个数据维度",
+    "tone": "extra",
+    "items": [
+      "持久与事务",
+      "复制与共识",
+      "吞吐与放大",
+      "分片与恢复"
+    ]
+  }
+}

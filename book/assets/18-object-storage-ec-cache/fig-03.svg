@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 550" width="1200" height="550">
+<rect x="0" y="0" width="1200" height="550" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">单块 16 TB 硬盘 4 小时重建，RS(8+4) 瞬时拉起 71.11 Gbps 跨架读流</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">对比不同编码方案与修复窗口下的跨机架读取带宽需求，虚线为常见 25 Gbps 机架后台限速红线</text>
+<rect x="40" y="128" width="1120" height="46" rx="8" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1" data-role="callout"/>
+<rect x="40" y="128" width="4" height="46" rx="2" fill="#3370FF"/>
+<text x="60" y="155.9" font-size="14" fill="#245BDB" font-weight="bold">流控平衡：</text>
+<text x="148" y="155.9" font-size="14" fill="#1F2329">将 RS(8+4) 修复窗口从 4h 放宽至 24h，跨机架重建带宽从 71.11 Gbps 降至 11.85 Gbps，持久性仍高达 15.8 个 9</text>
+<text x="386" y="216.9" font-size="14" fill="#1F2329" text-anchor="end">RS(12+4) · 20 TB 盘 · 6h 修复（读取 240.0 TB）</text>
+<rect x="400" y="198" width="760" height="28" rx="4" fill="#F2F3F5" data-role="track"/>
+<rect x="400" y="198" width="542.9" height="28" rx="4" fill="#F54A45" data-role="bar"/>
+<text x="950.9" y="216.5" font-size="13" fill="#D83931" font-weight="bold">88.89 Gbps</text>
+<text x="1045.7" y="216.5" font-size="13" fill="#646A73">· 打爆单上联</text>
+<text x="386" y="247.9" font-size="14" fill="#1F2329" text-anchor="end">RS(8+4) · 16 TB 盘 · 4h 全速修复（读取 128.0</text>
+<text x="386" y="269.9" font-size="14" fill="#1F2329" text-anchor="end">TB）</text>
+<rect x="400" y="240" width="760" height="28" rx="4" fill="#F2F3F5" data-role="track"/>
+<rect x="400" y="240" width="434.3" height="28" rx="4" fill="#F54A45" data-role="bar"/>
+<text x="842.3" y="258.5" font-size="13" fill="#D83931" font-weight="bold">71.11 Gbps</text>
+<text x="937.1" y="258.5" font-size="13" fill="#646A73">· 挤占前台流量</text>
+<text x="386" y="305.9" font-size="14" fill="#1F2329" text-anchor="end">RS(6+3) · 16 TB 盘 · 4h 全速修复（读取 96.0</text>
+<text x="386" y="327.9" font-size="14" fill="#1F2329" text-anchor="end">TB）</text>
+<rect x="400" y="298" width="760" height="28" rx="4" fill="#F2F3F5" data-role="track"/>
+<rect x="400" y="298" width="325.7" height="28" rx="4" fill="#FF8800" data-role="bar"/>
+<text x="733.7" y="316.5" font-size="13" fill="#D46B08" font-weight="bold">53.33 Gbps</text>
+<text x="828.5" y="316.5" font-size="13" fill="#646A73">· 超后台配额</text>
+<text x="386" y="363.9" font-size="14" fill="#1F2329" text-anchor="end">RS(8+4) · 16 TB 盘 · 24h 限速修复（读取 128.0</text>
+<text x="386" y="385.9" font-size="14" fill="#1F2329" text-anchor="end">TB）</text>
+<rect x="400" y="356" width="760" height="28" rx="4" fill="#F2F3F5" data-role="track"/>
+<rect x="400" y="356" width="72.4" height="28" rx="4" fill="#34C724" data-role="bar"/>
+<text x="480.4" y="374.5" font-size="13" fill="#2EA121" font-weight="bold">11.85 Gbps</text>
+<text x="575.2" y="374.5" font-size="13" fill="#646A73">· 15.8 个 9 安全</text>
+<text x="386" y="421.9" font-size="14" fill="#1F2329" text-anchor="end">3 副本（1+2） · 16 TB 盘 · 4h 修复（读取 16.0</text>
+<text x="386" y="443.9" font-size="14" fill="#1F2329" text-anchor="end">TB）</text>
+<rect x="400" y="414" width="760" height="28" rx="4" fill="#F2F3F5" data-role="track"/>
+<rect x="400" y="414" width="54.3" height="28" rx="4" fill="#3370FF" data-role="bar"/>
+<text x="462.3" y="432.5" font-size="13" fill="#245BDB" font-weight="bold">8.89 Gbps</text>
+<text x="547.2" y="432.5" font-size="13" fill="#646A73">· 1x 读取开销</text>
+<line x1="552.7" y1="192" x2="552.7" y2="354" stroke="#8F959E" stroke-width="1.5" stroke-dasharray="6 4"/>
+<line x1="552.7" y1="386" x2="552.7" y2="412" stroke="#8F959E" stroke-width="1.5" stroke-dasharray="6 4"/>
+<line x1="552.7" y1="444" x2="552.7" y2="464" stroke="#8F959E" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="552.7" y="482" font-size="12" fill="#646A73" text-anchor="middle">25 Gbps 机架后台限速线</text>
+<text x="40" y="526" font-size="12" fill="#646A73" data-role="source">来源：tools/arith.py ec_rebuild 复算结果</text>
+</svg>

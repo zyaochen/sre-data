@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 597" width="1200" height="597">
+<rect x="0" y="0" width="1200" height="597" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">异地单元化将用户写时延压回 2 ms 内并消除跨区同步锁</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">跨 1,000–3,000 km 骨干网往返时延 30–150 ms 下，三类跨地域有状态数据架构权衡</text>
+<rect x="40" y="128" width="1120" height="46" rx="8" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1" data-role="callout"/>
+<rect x="40" y="128" width="4" height="46" rx="2" fill="#3370FF"/>
+<text x="60" y="155.9" font-size="14" fill="#245BDB" font-weight="bold">选型铁律：</text>
+<text x="148" y="155.9" font-size="14" fill="#1F2329">光速无法绕过，高并发多活只能把用户的读写归属锚定在同一个本地单元闭环完成</text>
+<rect x="40" y="198" width="357.3" height="335" rx="12" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1.5" data-role="card"/>
+<circle cx="71" cy="227" r="11" fill="#FFFFFF" stroke="#BBBFC4" stroke-width="2" data-role="card-id"/>
+<text x="71" y="232" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">①</text>
+<text x="90" y="238.5" font-size="20" fill="#646A73" font-weight="bold" data-role="card-title">✗ 异地主备</text>
+<rect x="90" y="251" width="135.5" height="24" rx="12" fill="#F5F6F7" stroke="#DEE0E3" stroke-width="1" data-role="pill"/>
+<text x="157.8" y="267.2" font-size="12" fill="#646A73" text-anchor="middle" data-role="pill">RPO ＞ 0 或远端写慢</text>
+<text x="90" y="293.6" font-size="13" fill="#646A73">单地域主库 + 异地异步备库</text>
+<line x1="60" y1="315" x2="377.3" y2="315" stroke="#EFF0F1" stroke-width="1"/>
+<text x="60" y="349" font-size="14" fill="#646A73">写时延</text>
+<text x="377.3" y="349" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">远端 30–150 ms</text>
+<line x1="60" y1="363" x2="377.3" y2="363" stroke="#EFF0F1" stroke-width="1"/>
+<text x="60" y="387" font-size="14" fill="#646A73">灾难 RPO</text>
+<text x="377.3" y="387" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">异步 ＞ 0</text>
+<line x1="60" y1="401" x2="377.3" y2="401" stroke="#EFF0F1" stroke-width="1"/>
+<text x="60" y="425" font-size="14" fill="#646A73">爆炸半径</text>
+<text x="377.3" y="425" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">100% 全局</text>
+<circle cx="64" cy="456" r="3" fill="#646A73"/>
+<text x="84" y="460.9" font-size="14" fill="#1F2329" data-role="card-body">备区应用跨专线连主库易拖垮连接池</text>
+<circle cx="64" cy="484" r="3" fill="#646A73"/>
+<text x="84" y="488.9" font-size="14" fill="#1F2329" data-role="card-body">适合容忍分钟级切换的常规业务库</text>
+<rect x="421.3" y="198" width="357.3" height="335" rx="12" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1.5" data-role="card"/>
+<circle cx="452.3" cy="227" r="11" fill="#FFFFFF" stroke="#BBBFC4" stroke-width="2" data-role="card-id"/>
+<text x="452.3" y="232" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">②</text>
+<text x="471.3" y="238.5" font-size="20" fill="#646A73" font-weight="bold" data-role="card-title">✗ 跨三地域多数派</text>
+<rect x="471.3" y="251" width="154.8" height="24" rx="12" fill="#F5F6F7" stroke="#DEE0E3" stroke-width="1" data-role="pill"/>
+<text x="548.8" y="267.2" font-size="12" fill="#646A73" text-anchor="middle" data-role="pill">每次写跨区 30–150 ms</text>
+<text x="471.3" y="293.6" font-size="13" fill="#646A73">3 Region Raft / Paxos 同步提交</text>
+<line x1="441.3" y1="315" x2="758.7" y2="315" stroke="#EFF0F1" stroke-width="1"/>
+<text x="441.3" y="349" font-size="14" fill="#646A73">写时延</text>
+<text x="758.7" y="349" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">30–150 ms</text>
+<line x1="441.3" y1="363" x2="758.7" y2="363" stroke="#EFF0F1" stroke-width="1"/>
+<text x="441.3" y="387" font-size="14" fill="#646A73">灾难 RPO</text>
+<text x="758.7" y="387" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">RPO = 0</text>
+<line x1="441.3" y1="401" x2="758.7" y2="401" stroke="#EFF0F1" stroke-width="1"/>
+<text x="441.3" y="425" font-size="14" fill="#646A73">爆炸半径</text>
+<text x="758.7" y="425" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">双区断全停</text>
+<circle cx="445.3" cy="456" r="3" fill="#646A73"/>
+<text x="465.3" y="460.9" font-size="14" fill="#1F2329" data-role="card-body">每次提交须等跨区多数派落盘确认</text>
+<circle cx="445.3" cy="484" r="3" fill="#646A73"/>
+<text x="465.3" y="488.9" font-size="14" fill="#1F2329" data-role="card-body">适合低频高价值全局配置与元数据</text>
+<rect x="802.7" y="198" width="357.3" height="335" rx="12" fill="#F0F4FF" stroke="#C9CDD4" stroke-width="1.5" data-role="card"/>
+<rect x="814.7" y="197" width="333.3" height="3" rx="1.5" fill="#3370FF" data-role="colorline"/>
+<circle cx="833.7" cy="227" r="11" fill="#FFFFFF" stroke="#3370FF" stroke-width="2" data-role="card-id"/>
+<text x="833.7" y="232" font-size="13" fill="#245BDB" font-weight="bold" text-anchor="middle">③</text>
+<text x="852.7" y="238.5" font-size="20" fill="#245BDB" font-weight="bold" data-role="card-title">✓ 异地单元化多活</text>
+<rect x="852.7" y="251" width="133.2" height="24" rx="12" fill="#E1EAFF" stroke="#82A7FC" stroke-width="1" data-role="pill"/>
+<text x="919.3" y="267.2" font-size="12" fill="#245BDB" text-anchor="middle" data-role="pill">本单元 ＜ 2 ms 闭环</text>
+<text x="852.7" y="293.6" font-size="13" fill="#646A73">按 uid 分片本地独占写 + CDC</text>
+<line x1="822.7" y1="315" x2="1140" y2="315" stroke="#EFF0F1" stroke-width="1"/>
+<text x="822.7" y="349" font-size="14" fill="#646A73">写时延</text>
+<text x="1140" y="349" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">＜ 2 ms</text>
+<line x1="822.7" y1="363" x2="1140" y2="363" stroke="#EFF0F1" stroke-width="1"/>
+<text x="822.7" y="387" font-size="14" fill="#646A73">计划 RPO</text>
+<text x="1140" y="387" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">RPO = 0</text>
+<line x1="822.7" y1="401" x2="1140" y2="401" stroke="#EFF0F1" stroke-width="1"/>
+<text x="822.7" y="425" font-size="14" fill="#646A73">爆炸半径</text>
+<text x="1140" y="425" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">1/N 单单元</text>
+<circle cx="826.7" cy="456" r="3" fill="#646A73"/>
+<text x="846.7" y="460.9" font-size="14" fill="#1F2329" data-role="card-body">用户读写锚定归属单元，避免跨区锁</text>
+<text x="846.7" y="482.9" font-size="14" fill="#1F2329" data-role="card-body">竞争</text>
+<circle cx="826.7" cy="506" r="3" fill="#646A73"/>
+<text x="846.7" y="510.9" font-size="14" fill="#1F2329" data-role="card-body">适合高并发核心交易与亿级用户库</text>
+<text x="40" y="573" font-size="12" fill="#646A73" data-role="source">来源：AWS Cell-Based Architectures 与 Google Spanner 论文整理</text>
+</svg>

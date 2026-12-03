@@ -1,0 +1,47 @@
+{
+  "type": "flow",
+  "title": "2048 GiB 快照加持续增量将 PITR 恢复拉长至 117.0 分钟",
+  "subtitle": "512 MiB/s 拉取快照、64 MiB/s 回放 128 GiB WAL 叠 8 MiB/s 新写追赶",
+  "source": "来源：tools/arith.py pitr 2048 512 128 64 8 复算输出",
+  "numbered": true,
+  "steps": [
+    {
+      "title": "物理快照拉取",
+      "lines": [
+        "2048 GiB ÷ 512 MiB/s"
+      ],
+      "metric": "4096 s",
+      "tone": "base"
+    },
+    {
+      "title": "历史 WAL 回放",
+      "lines": [
+        "128 GiB ÷ 64 MiB/s"
+      ],
+      "metric": "2048 s",
+      "tone": "contrast"
+    },
+    {
+      "title": "增量日志追赶",
+      "lines": [
+        "期间 8 MiB/s 新写净追赶"
+      ],
+      "metric": "878 s",
+      "tone": "main"
+    },
+    {
+      "title": "端到端总 RTO",
+      "lines": [
+        "合计 7022 s 恢复就绪"
+      ],
+      "metric": "117.0 min",
+      "tone": "risk",
+      "emph": true
+    }
+  ],
+  "labels": [
+    "+ 128 GiB",
+    "+ 8 MiB/s",
+    "÷ 60 s"
+  ]
+}

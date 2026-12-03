@@ -1,0 +1,28 @@
+{
+  "type": "sequence",
+  "title": "无令牌分布式锁遇 12 s GC 停顿必然引发晚到脏写覆盖",
+  "subtitle": "即使锁服务本身完全线性一致，仅靠客户端自以为持有锁仍会在 STW GC 越界后写坏底层存储",
+  "actors": [
+    { "name": "客户端 1", "sub": "发生 12 s GC", "tone": "risk" },
+    { "name": "锁服务", "sub": "TTL = 10 s", "tone": "base" },
+    { "name": "客户端 2", "sub": "抢占新锁", "tone": "main" },
+    { "name": "存储引擎", "sub": "无令牌校验", "tone": "contrast" }
+  ],
+  "messages": [
+    { "from": "客户端 1", "to": "锁服务", "text": "申请排他锁 (TTL = 10 s)" },
+    { "from": "锁服务", "to": "客户端 1", "text": "加锁成功，开始组装写请求 v1", "reply": true },
+    { "from": "客户端 1", "to": "客户端 1", "text": "陷入 12 s STW Full GC 冻结" },
+    { "from": "锁服务", "to": "锁服务", "text": "t = 10 s 租约到期自动释放锁" },
+    { "from": "客户端 2", "to": "锁服务", "text": "申请同一把排他锁" },
+    { "from": "锁服务", "to": "客户端 2", "text": "加锁成功（合法新持有者）", "reply": true },
+    { "from": "客户端 2", "to": "存储引擎", "text": "写入最新状态 v2" },
+    { "from": "存储引擎", "to": "客户端 2", "text": "落盘成功 (当前值 = v2)", "reply": true },
+    { "from": "客户端 1", "to": "存储引擎", "text": "t = 12 s 苏醒，发出滞留旧写 v1" },
+    { "from": "存储引擎", "to": "客户端 1", "text": "盲目接受覆盖！v2 静默丢失", "reply": true }
+  ],
+  "sections": [
+    { "at": 2, "label": "客户端 1 停顿越界，锁在服务端过期易主" },
+    { "at": 8, "label": "僵尸写请求晚到，无防护存储惨遭静默回滚" }
+  ],
+  "source": "来源：Martin Kleppmann, How to do distributed locking (2016)"
+}

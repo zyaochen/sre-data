@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 420" width="1200" height="420">
+<rect x="0" y="0" width="1200" height="420" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">gh-ost 借无触发器影子表与行日志合并消除主库写放大</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">把传统触发器的事务内同步双写剥离为伪从库异步拉流，并在单工作连接内完成冲突仲裁</text>
+<rect x="40" y="143.2" width="179.2" height="190" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="step"/>
+<circle cx="195.2" cy="169.2" r="13" fill="#F5F6F7" stroke="#BBBFC4" stroke-width="2"/>
+<text x="195.2" y="173.7" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">1</text>
+<text x="60" y="183.5" font-size="18" fill="#1F2329" font-weight="bold">建影子表</text>
+<text x="60" y="211.5" font-size="18" fill="#1F2329" font-weight="bold">与心跳表</text>
+<text x="60" y="241.1" font-size="14" fill="#646A73">建新结构 _gho 空表</text>
+<text x="60" y="263.1" font-size="14" fill="#646A73">建 _ghc 记录位点</text>
+<text x="60" y="285.1" font-size="14" fill="#646A73">心跳</text>
+<rect x="275.2" y="143.2" width="179.2" height="190" rx="12" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="step"/>
+<circle cx="430.4" cy="169.2" r="13" fill="#E1EAFF" stroke="#3370FF" stroke-width="2"/>
+<text x="430.4" y="173.7" font-size="13" fill="#245BDB" font-weight="bold" text-anchor="middle">2</text>
+<text x="295.2" y="183.5" font-size="18" fill="#1F2329" font-weight="bold">伪装从库</text>
+<text x="295.2" y="211.5" font-size="18" fill="#1F2329" font-weight="bold">拉取日志</text>
+<text x="295.2" y="241.1" font-size="14" fill="#646A73">订阅主库或从库流</text>
+<text x="295.2" y="263.1" font-size="14" fill="#646A73">解析完整 ROW 镜像</text>
+<rect x="510.4" y="143.2" width="179.2" height="190" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="step"/>
+<circle cx="665.6" cy="169.2" r="13" fill="#F5F6F7" stroke="#BBBFC4" stroke-width="2"/>
+<text x="665.6" y="173.7" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">3</text>
+<text x="530.4" y="183.5" font-size="18" fill="#1F2329" font-weight="bold">分块低优</text>
+<text x="530.4" y="211.5" font-size="18" fill="#1F2329" font-weight="bold">扫描旧表</text>
+<text x="530.4" y="241.1" font-size="14" fill="#646A73">按主键每次拷</text>
+<text x="530.4" y="263.1" font-size="14" fill="#646A73">1000 行</text>
+<text x="530.4" y="285.1" font-size="14" fill="#646A73">INSERT IGNORE 落</text>
+<text x="530.4" y="307.1" font-size="14" fill="#646A73">影子</text>
+<rect x="745.6" y="143.2" width="179.2" height="190" rx="12" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1.5" data-role="step"/>
+<circle cx="900.8" cy="169.2" r="13" fill="#FFF1E0" stroke="#FF8800" stroke-width="2"/>
+<text x="900.8" y="173.7" font-size="13" fill="#D46B08" font-weight="bold" text-anchor="middle">4</text>
+<text x="765.6" y="183.5" font-size="18" fill="#1F2329" font-weight="bold">串行仲裁</text>
+<text x="765.6" y="211.5" font-size="18" fill="#1F2329" font-weight="bold">增量冲突</text>
+<text x="765.6" y="241.1" font-size="14" fill="#646A73">同连接串行应用增量</text>
+<text x="765.6" y="263.1" font-size="14" fill="#646A73">REPLACE INTO 覆</text>
+<text x="765.6" y="285.1" font-size="14" fill="#646A73">盖旧值</text>
+<rect x="980.8" y="143.2" width="179.2" height="190" rx="12" fill="#E4FAE1" stroke="#34C724" stroke-width="2" data-role="step"/>
+<circle cx="1136" cy="169.2" r="13" fill="#E4FAE1" stroke="#34C724" stroke-width="2"/>
+<text x="1136" y="173.7" font-size="13" fill="#2EA121" font-weight="bold" text-anchor="middle">5</text>
+<text x="1000.8" y="183.5" font-size="18" fill="#1F2329" font-weight="bold">双连接原</text>
+<text x="1000.8" y="211.5" font-size="18" fill="#1F2329" font-weight="bold">子切换</text>
+<text x="1000.8" y="241.1" font-size="14" fill="#646A73">锁超时 3 s 安全护栏</text>
+<text x="1000.8" y="263.1" font-size="14" fill="#646A73">原子 RENAME 瞬时</text>
+<text x="1000.8" y="285.1" font-size="14" fill="#646A73">换表</text>
+<polyline points="225.2,238.2 259.2,238.2" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="259.2,232.2 269.2,238.2 259.2,244.2" fill="#8F959E"/>
+<polyline points="460.4,238.2 494.4,238.2" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="494.4,232.2 504.4,238.2 494.4,244.2" fill="#8F959E"/>
+<polyline points="695.6,238.2 729.6,238.2" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="729.6,232.2 739.6,238.2 729.6,244.2" fill="#8F959E"/>
+<polyline points="930.8,238.2 964.8,238.2" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="964.8,232.2 974.8,238.2 964.8,244.2" fill="#8F959E"/>
+<text x="40" y="396" font-size="12" fill="#646A73" data-role="source">来源：GitHub Engineering gh-ost 架构设计文档</text>
+</svg>

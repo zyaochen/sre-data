@@ -1,0 +1,16 @@
+{
+  "type": "bars",
+  "title": "默认 Vacuum 限速在 NVMe 上严重饥饿，调高配额后提速 10 倍",
+  "subtitle": "按缺页标脏每 8 KiB 页计 22 点代价、3 个 Worker 并发均分核算有效清理速率（MiB/s）",
+  "source": "来源：PostgreSQL 17 vacuum_cost_* 代价公式复算（miss=2, dirty=20）",
+  "unit": " MiB/s",
+  "rows": [
+    { "label": "PG ≤11 旧默认 · 单 Worker (20ms/200)", "value": 1.18, "tone": "risk", "note": "扫 2 TiB 需 20 天" },
+    { "label": "PG ≤11 旧默认 · 整机总上限 (20ms/200)", "value": 3.55, "tone": "risk" },
+    { "label": "PG 12+ 默认 · 单 Worker (2ms/200)", "value": 11.84, "tone": "contrast", "note": "3 Worker 均分" },
+    { "label": "PG 12+ 默认 · 整机总上限 (2ms/200)", "value": 35.51, "tone": "contrast" },
+    { "label": "NVMe 调优 · 单 Worker (2ms/2000)", "value": 118.37, "tone": "good", "note": "6 小时扫完 2 TiB" },
+    { "label": "NVMe 调优 · 整机总上限 (2ms/2000)", "value": 355.11, "tone": "main" }
+  ],
+  "ref": { "value": 97.09, "label": "6 小时扫完 2 TiB 所需单表底线 (97.09 MiB/s)" }
+}

@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 660" width="1200" height="660">
+<rect x="0" y="0" width="1200" height="660" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">Singleflight 叠加分布式租约锁将万级并发击穿收敛为 1 次回源</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">进程内合并消除同机冗余调用，跨实例互斥锁保证全局仅 1 个代表查询数据库</text>
+<line x1="180" y1="186" x2="180" y2="596" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="80" y="128" width="200" height="58" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="actor"/>
+<text x="180" y="153" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">万级并发协程</text>
+<text x="180" y="172" font-size="12" fill="#646A73" text-anchor="middle">10,000 读请求</text>
+<line x1="460" y1="186" x2="460" y2="596" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="360" y="128" width="200" height="58" rx="8" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="actor"/>
+<text x="460" y="153" font-size="14" fill="#245BDB" font-weight="bold" text-anchor="middle">Singleflight 层</text>
+<text x="460" y="172" font-size="12" fill="#646A73" text-anchor="middle">应用进程内合并</text>
+<line x1="740" y1="186" x2="740" y2="596" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="640" y="128" width="200" height="58" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="actor"/>
+<text x="740" y="153" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">Redis 缓存与锁</text>
+<text x="740" y="172" font-size="12" fill="#646A73" text-anchor="middle">数据键 + 租约锁</text>
+<line x1="1020" y1="186" x2="1020" y2="596" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="920" y="128" width="200" height="58" rx="8" fill="#F0FBEF" stroke="#8EE085" stroke-width="1.5" data-role="actor"/>
+<text x="1020" y="153" font-size="14" fill="#2EA121" font-weight="bold" text-anchor="middle">后端数据库</text>
+<text x="1020" y="172" font-size="12" fill="#646A73" text-anchor="middle">受保护源库</text>
+<text x="190" y="220.6" font-size="13" fill="#1F2329">10,000 协程并发读 hot_key 未命中</text>
+<polyline points="180,229 448,229" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="448,223 458,229 448,235" fill="#8F959E"/>
+<text x="470" y="261.6" font-size="13" fill="#1F2329">按 key 挂起 9,999 协程，仅放行 1 个</text>
+<text x="470" y="281.6" font-size="13" fill="#1F2329">代表</text>
+<polyline points="460,290 486,290 486,308 474,308" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="474,302 464,308 474,314" fill="#8F959E"/>
+<text x="470" y="348.6" font-size="13" fill="#1F2329">SET lock:hot_key token NX PX 3000</text>
+<polyline points="460,357 728,357" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="728,351 738,357 728,363" fill="#8F959E"/>
+<text x="730" y="389.6" font-size="13" fill="#1F2329" text-anchor="end">获锁成功（其余应用实例退避或读旧值）</text>
+<polyline points="740,398 472,398" fill="none" stroke="#8F959E" stroke-width="2" stroke-dasharray="6 4"/>
+<polygon points="472,392 462,398 472,404" fill="#8F959E"/>
+<text x="470" y="430.6" font-size="13" fill="#1F2329">全局唯 1 次主键 SQL 回源查询</text>
+<polyline points="460,439 1008,439" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="1008,433 1018,439 1008,445" fill="#8F959E"/>
+<text x="1010" y="471.6" font-size="13" fill="#1F2329" text-anchor="end">2 ms 返回数据行</text>
+<polyline points="1020,480 472,480" fill="none" stroke="#8F959E" stroke-width="2" stroke-dasharray="6 4"/>
+<polygon points="472,474 462,480 472,486" fill="#8F959E"/>
+<text x="470" y="512.5" font-size="13" fill="#1F2329">回填新值（带随机 TTL）并 Lua 校验</text>
+<text x="470" y="532.5" font-size="13" fill="#1F2329">解锁</text>
+<polyline points="460,541 728,541" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="728,535 738,541 728,547" fill="#8F959E"/>
+<text x="450" y="573.5" font-size="13" fill="#1F2329" text-anchor="end">内存扇出共享结果，唤醒全部挂起协程</text>
+<polyline points="460,582 192,582" fill="none" stroke="#8F959E" stroke-width="2" stroke-dasharray="6 4"/>
+<polygon points="192,576 182,582 192,588" fill="#8F959E"/>
+<text x="40" y="636" font-size="12" fill="#646A73" data-role="source">来源：Go x/sync/singleflight 机制与 Facebook Lease 缓存防惊群设计</text>
+</svg>

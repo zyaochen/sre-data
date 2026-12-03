@@ -1,0 +1,39 @@
+{
+  "type": "milestones",
+  "title": "零停机分片拆分靠五步状态机把切换停写压到秒级",
+  "subtitle": "严禁业务代码裸双写，统一由位点快照 + 日志流追平 + 旁路对账 + 反向复制回滚闭环推进",
+  "source": "来源：Vitess Reshard / MoveTables 与 Figma 水平拆片实践",
+  "items": [
+    {
+      "when": "阶段 1 · T-24h",
+      "title": "一致性快照拷贝",
+      "lines": ["冻结瞬时读视图记 GTID/LSN", "并行流式拉取源片存量行"],
+      "tone": "base"
+    },
+    {
+      "when": "阶段 2 · T-4h",
+      "title": "增量日志追平",
+      "lines": ["按目标键过滤 Binlog/WAL", "幂等回放至复制延迟 < 1 s"],
+      "tone": "base"
+    },
+    {
+      "when": "阶段 3 · T-1h",
+      "title": "全量对账与影子读",
+      "lines": ["分块校验 CRC32 零差异", "旁路比对 1%→100% 读流量"],
+      "tone": "contrast"
+    },
+    {
+      "when": "阶段 4 · T=0",
+      "title": "秒级禁写原子切流",
+      "lines": ["源片设只读等末位事务落盘", "1–10 s 内原子翻转路由表"],
+      "tone": "main",
+      "now": true
+    },
+    {
+      "when": "阶段 5 · T+72h",
+      "title": "反向复制兜底观察",
+      "lines": ["新片向旧片实时回流增量", "72 h 无异常后再下线旧片"],
+      "tone": "good"
+    }
+  ]
+}

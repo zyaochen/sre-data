@@ -1,0 +1,45 @@
+{
+  "type": "graph",
+  "title": "快照隔离下两笔事务读交集写不相交行，触发双人退班写偏序",
+  "subtitle": "业务不变量要求至少 1 人在岗（on_call >= 1）；普通 RR 放行致无人值班，SSI 捕双向 rw 反依赖拦截",
+  "source": "来源：Cahill et al.（TODS 2009）与 PostgreSQL SSI（VLDB 2012）",
+  "stages": [
+    {
+      "name": "初始状态",
+      "nodes": [
+        { "id": "init", "title": "2 人同时在岗", "sub": "Alice=true, Bob=true", "tone": "base" }
+      ]
+    },
+    {
+      "name": "并发快照读",
+      "nodes": [
+        { "id": "r1", "title": "T1 读在岗人数", "sub": "见 count = 2 >= 2", "tone": "main" },
+        { "id": "r2", "title": "T2 读在岗人数", "sub": "见 count = 2 >= 2", "tone": "main" }
+      ]
+    },
+    {
+      "name": "写不相交行",
+      "nodes": [
+        { "id": "w1", "title": "T1 改 Alice", "sub": "SET on_call = false", "tone": "contrast" },
+        { "id": "w2", "title": "T2 改 Bob", "sub": "SET on_call = false", "tone": "contrast" }
+      ]
+    },
+    {
+      "name": "隔离裁决结果",
+      "nodes": [
+        { "id": "si", "title": "普通 RR / SI", "sub": "无行锁冲突，0 人在岗越界", "tone": "risk", "emph": true },
+        { "id": "ssi", "title": "PG / CRDB SSI", "sub": "检出双向 rw 环报 40001", "tone": "good" }
+      ]
+    }
+  ],
+  "edges": [
+    { "from": "init", "to": "r1", "label": "快照 1" },
+    { "from": "init", "to": "r2", "label": "快照 2" },
+    { "from": "r1", "to": "w1", "label": "校验通过" },
+    { "from": "r2", "to": "w2", "label": "校验通过" },
+    { "from": "w1", "to": "si", "label": "提交成功" },
+    { "from": "w2", "to": "si", "label": "提交成功" },
+    { "from": "w1", "to": "ssi", "label": "SIREAD 追踪" },
+    { "from": "w2", "to": "ssi", "label": "回滚后者" }
+  ]
+}

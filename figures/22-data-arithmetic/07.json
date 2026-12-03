@@ -1,0 +1,57 @@
+{
+  "type": "layers",
+  "title": "1 亿向量 HNSW 占 298.02 GiB，SQ8 量化压至 83.45 GiB",
+  "subtitle": "1 亿条 768 维向量（M=16）与 512 GiB 推理 KV 存储池的内存驻留分层",
+  "source": "来源：tools/arith.py hnsw_mem 100000000 768 16 4 512 32 复算输出",
+  "layers": [
+    {
+      "name": "推理 KV 缓存池",
+      "note": "512 GiB (16,384 条)",
+      "tone": "main",
+      "items": [
+        {
+          "label": "分布式 KV 块容量",
+          "sub": "单条 32 MiB × 16,384 entries"
+        },
+        {
+          "label": "跨机零拷贝复用",
+          "sub": "长上下文前缀免重复预填充"
+        }
+      ]
+    },
+    {
+      "name": "HNSW 邻接图",
+      "note": "Graph 11.92 GiB",
+      "tone": "contrast",
+      "items": [
+        {
+          "label": "多层双向跳表指针",
+          "sub": "M=16 拓扑边不可有损压缩"
+        },
+        {
+          "label": "SQ8 量化后总驻留",
+          "sub": "71.53 + 11.92 = 83.45 GiB",
+          "tone": "good",
+          "emph": true
+        }
+      ]
+    },
+    {
+      "name": "原始向量底盘",
+      "note": "Vectors 286.10 GiB",
+      "tone": "risk",
+      "items": [
+        {
+          "label": "FP32 裸向量矩阵",
+          "sub": "占 298.02 GiB 总内存的 96.0%",
+          "tone": "risk",
+          "emph": true
+        },
+        {
+          "label": "DiskANN 落盘阈值",
+          "sub": "超单机内存上限时下沉 NVMe"
+        }
+      ]
+    }
+  ]
+}

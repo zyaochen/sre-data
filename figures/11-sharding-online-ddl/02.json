@@ -1,0 +1,37 @@
+{
+  "type": "line",
+  "title": "Zipf 指数超 1.0 后单纯加分片救不了单热键倾斜",
+  "subtitle": "64 分片、总吞吐 128000 QPS、100000 键规模下，最热分片流量随幂律指数 s 急剧偏离分片均值",
+  "source": "来源：tools/arith.py shard_hotspot 复算模型",
+  "x": {
+    "labels": ["s=0.0", "s=0.8", "s=1.0", "s=1.2", "s=1.4"],
+    "title": "Zipf 幂律偏斜指数 s"
+  },
+  "y": {
+    "title": "单分片吞吐 (QPS)",
+    "min": 0,
+    "max": 48000,
+    "unit": " QPS"
+  },
+  "series": [
+    {
+      "name": "最热分片 QPS",
+      "values": [2129.0, 4765.4, 12421.7, 26746.7, 42901.8],
+      "tone": "risk",
+      "labels": true
+    },
+    {
+      "name": "分片均值 QPS",
+      "values": [2000.0, 2000.0, 2000.0, 2000.0, 2000.0],
+      "tone": "good",
+      "labels": false
+    }
+  ],
+  "notes": [
+    {
+      "series": 0,
+      "index": 3,
+      "text": "s=1.2 倾斜达 13.37x"
+    }
+  ]
+}

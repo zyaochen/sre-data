@@ -1,0 +1,47 @@
+{
+  "type": "compare",
+  "title": "三引擎后台回收机制同源异构，核心水线与调优参数各异",
+  "subtitle": "横向对齐 RocksDB Compaction、PostgreSQL Vacuum 与 MySQL InnoDB Purge 的运维边界",
+  "source": "来源：RocksDB 9.x、PostgreSQL 17 与 MySQL 8.0 官方运维手册",
+  "cards": [
+    {
+      "id": "①",
+      "title": "RocksDB Compaction",
+      "subtitle": "LSM 归并排序与墓碑清理",
+      "tone": "base",
+      "verdict": "盯紧 L0 文件数与待合并字节",
+      "rows": [
+        ["回收对象", "重叠键与墓碑"],
+        ["危险红线", "L0>=36 / 256 GiB"],
+        ["常见死穴", "无节流冲垮读 p99"],
+        ["护栏参数", "rate_limiter 限流"]
+      ]
+    },
+    {
+      "id": "②",
+      "title": "PostgreSQL Vacuum",
+      "subtitle": "Heap 死元组回收与 XID 冻结",
+      "tone": "base",
+      "verdict": "盯紧最大 XID 年龄与复制槽",
+      "rows": [
+        ["回收对象", "死元组与旧 XID"],
+        ["危险红线", "年龄逼近 21 亿"],
+        ["常见死穴", "限速低与孤儿槽"],
+        ["护栏参数", "cost_limit=2000"]
+      ]
+    },
+    {
+      "id": "③",
+      "title": "InnoDB Purge",
+      "subtitle": "Undo 日志截断与删除页合并",
+      "tone": "base",
+      "verdict": "盯紧 History List Length 水位",
+      "rows": [
+        ["回收对象", "Undo 链与删标行"],
+        ["危险红线", "HLL > 1,000,000"],
+        ["常见死穴", "长读视图堵 Purge"],
+        ["护栏参数", "purge_threads=4"]
+      ]
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "type": "table",
+  "title": "四类注意力架构单 Token KV 体积与 512 GiB 池容量",
+  "subtitle": "按 256 tokens 切分前缀块；高亮行对应 tools/arith.py hnsw_mem 复算的 32.0 MiB/块与 16,384 块容量",
+  "source": "来源：vLLM / DeepSeek-V3 技术报告与 tools/arith.py 复算",
+  "columns": [
+    "模型架构档位",
+    "层 × KV 头 × 维（精度）",
+    "单 Token KV",
+    "256-Token 块体积",
+    "512 GiB 池可存块数"
+  ],
+  "highlight_row": 2,
+  "tone": "main",
+  "rows": [
+    ["MHA 70B 传统多头基线", "80 × 64 × 128（FP16）", "2.50 MiB", "640.0 MiB", "819"],
+    ["GQA 70B 主流分组查询", "80 × 8 × 128（FP16）", "320 KiB", "80.0 MiB", "6,553"],
+    ["GQA 8B / 32B FP8 档", "32 × 8 × 128（FP16）", "128 KiB", "32.0 MiB", "16,384"],
+    ["MLA 压缩潜向量架构", "61 × 576 维（BF16）", "68.6 KiB", "17.16 MiB", "30,547"]
+  ]
+}

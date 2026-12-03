@@ -1,0 +1,59 @@
+{
+  "type": "layers",
+  "title": "单元化数据面分四层治理路由归属与跨区数据分类",
+  "subtitle": "从七层单元网关染色代转，到底层单元私有表、全局配置表与流式准实时对账协同",
+  "source": "来源：AWS Well-Architected Cell-Based 指南与 Debezium 架构整理",
+  "arrows": true,
+  "layers": [
+    {
+      "name": "七层单元网关",
+      "note": "路由与染色",
+      "tone": "main",
+      "items": [
+        { "label": "uid_hash 归属表", "sub": "秒级热更新版本号" },
+        { "label": "跑偏代转 1 RTT", "sub": "30–150 ms 跨区归位" },
+        { "label": "透传 cell_id", "sub": "防下游跨区穿回" }
+      ]
+    },
+    {
+      "name": "单元应用服务",
+      "note": "本区闭环",
+      "tone": "base",
+      "items": [
+        { "label": "无状态业务实例", "sub": "强制只连本单元库" },
+        { "label": "本地配置只读池", "sub": "毫秒级命中全局表" },
+        { "label": "单元禁写阀门", "sub": "切流窗口秒级冻结" }
+      ]
+    },
+    {
+      "name": "四类数据分治",
+      "note": "按写模式隔离",
+      "tone": "base",
+      "items": [
+        { "label": "单元私有表", "sub": "< 2 ms 本地独占写" },
+        { "label": "全局广播配置表", "sub": "单中心写异步分发" },
+        { "label": "跨单元交互状态", "sub": "Outbox 异步投递" }
+      ]
+    },
+    {
+      "name": "复制与对账层",
+      "note": "CDC 与兜底",
+      "tone": "contrast",
+      "items": [
+        { "label": "CDC 双向增量流", "sub": "ClusterID 防回环" },
+        { "label": "水位探针门禁", "sub": "切流校验 RPO = 0" },
+        { "label": "准实时流式对账", "sub": "5 s 复核 + 树校验" }
+      ]
+    }
+  ],
+  "side": {
+    "title": "四个数据维度",
+    "tone": "good",
+    "items": [
+      "持久与事务",
+      "复制与共识",
+      "吞吐与放大",
+      "分片与恢复"
+    ]
+  }
+}

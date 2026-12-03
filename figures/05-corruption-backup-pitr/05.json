@@ -1,0 +1,40 @@
+{
+  "type": "timeline",
+  "title": "2048 GiB 库恢复需 117.0 分钟，单线程回放拖至 409.6 分钟",
+  "subtitle": "快照拉取 512 MiB/s、待回放 WAL 128 GiB、增量写入 8 MiB/s 下并行（64 MiB/s）与串行（16 MiB/s）对照",
+  "source": "来源：复算脚本 tools/arith.py pitr 2048 512 128 64 8 与 16 8",
+  "axis": {
+    "min": 0,
+    "max": 420,
+    "ticks": [0, 60, 120, 180, 240, 300, 360, 420],
+    "unit": " min"
+  },
+  "lanes": [
+    {
+      "label": "并行预取回放 (64 MiB/s)",
+      "spans": [
+        { "start": 0, "end": 68.3, "text": "快照拉取 4096 s", "tone": "main" },
+        { "start": 68.3, "end": 102.4, "text": "WAL 2048 s", "tone": "good" },
+        { "start": 102.4, "end": 117.0, "text": "追平 878 s", "tone": "contrast", "emph": true }
+      ]
+    },
+    {
+      "label": "串行冷读回放 (16 MiB/s)",
+      "spans": [
+        { "start": 0, "end": 68.3, "text": "快照拉取 4096 s", "tone": "main" },
+        { "start": 68.3, "end": 204.8, "text": "串行回放 8192 s", "tone": "risk" },
+        { "start": 204.8, "end": 409.6, "text": "增量追平膨胀至 12288 s", "tone": "risk", "emph": true }
+      ]
+    }
+  ],
+  "markers": [
+    { "at": 117.0, "label": "并行 RTO 117.0 min", "tone": "good" },
+    { "at": 409.6, "label": "串行 RTO 409.6 min", "tone": "risk" }
+  ],
+  "legend": [
+    { "label": "物理快照拉取解压", "tone": "main" },
+    { "label": "并行 WAL 回放", "tone": "good" },
+    { "label": "增量追平", "tone": "contrast" },
+    { "label": "串行回放与追平劣化", "tone": "risk" }
+  ]
+}

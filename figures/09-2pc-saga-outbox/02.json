@@ -1,0 +1,28 @@
+{
+  "type": "sequence",
+  "title": "2PC 协调者崩溃把参与者锁进孤立悬挂窗口",
+  "subtitle": "一旦跨越 XA PREPARE 进入就绪态，参与者无权单方面提交或回滚，行锁与 MVCC 快照水位被持续钉死",
+  "source": "来源：X/Open XA 规范、PostgreSQL PREPARE TRANSACTION 文档与本文算例",
+  "actors": [
+    { "name": "协调者 TM", "sub": "事务管理器", "tone": "main" },
+    { "name": "订单库 RM1", "sub": "参与者 1", "tone": "base" },
+    { "name": "库存库 RM2", "sub": "参与者 2", "tone": "base" }
+  ],
+  "sections": [
+    { "at": 0, "label": "阶段一：投票准备（持排他行锁 + 刷盘持久化）" },
+    { "at": 4, "label": "阶段二：协调者宕机触发孤立悬挂（In-Doubt）" }
+  ],
+  "messages": [
+    { "from": "协调者 TM", "to": "订单库 RM1", "text": "XA PREPARE xid_01（锁行+刷 WAL）" },
+    { "from": "协调者 TM", "to": "库存库 RM2", "text": "XA PREPARE xid_01（锁行+刷 WAL）" },
+    { "from": "订单库 RM1", "to": "协调者 TM", "text": "VOTE_COMMIT（已就绪）", "reply": true },
+    { "from": "库存库 RM2", "to": "协调者 TM", "text": "VOTE_COMMIT（已就绪）", "reply": true },
+    { "from": "协调者 TM", "to": "协调者 TM", "text": "写提交日志前进程崩溃失联" },
+    { "from": "订单库 RM1", "to": "订单库 RM1", "text": "悬挂 1800 s：热行吞吐跌至 0 TPS" },
+    { "from": "库存库 RM2", "to": "库存库 RM2", "text": "钉死 xmin：攒出 2.15 GiB 死元组" }
+  ],
+  "callout": {
+    "text": "稳态 45.0 ms 跨网持锁把单热行吞吐压至 25.0 TPS；协调者失联 1800 s 将堆积 9,000,000 死元组",
+    "tone": "risk"
+  }
+}

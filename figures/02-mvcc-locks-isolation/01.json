@@ -1,0 +1,51 @@
+{
+  "type": "table",
+  "title": "ANSI 四级隔离漏掉丢失更新与写偏序，快照隔离并非可串行化",
+  "subtitle": "Berenson（SIGMOD 1995）扩展并发异常在主流引擎默认实现下的防御边界；绿色列为真正可串行化",
+  "source": "来源：Berenson et al.（SIGMOD 1995）、MySQL 8.4 与 PostgreSQL 17 文档",
+  "columns": [
+    "并发异常类型",
+    "READ COMMITTED",
+    "InnoDB RR（默认）",
+    "PG Snapshot RR",
+    "PG / CRDB SSI"
+  ],
+  "rows": [
+    [
+      "脏读（Dirty Read）",
+      "免疫",
+      "免疫",
+      "免疫",
+      "免疫"
+    ],
+    [
+      "不可重复读",
+      { "text": "语句级快照可见新提交", "tone": "contrast" },
+      "事务级 ReadView 免疫",
+      "事务级快照免疫",
+      "免疫"
+    ],
+    [
+      "幻读（Phantom）",
+      { "text": "范围重查可见新插入", "tone": "contrast" },
+      "快照免疫 / 当前读靠间隙锁",
+      "快照读完全免疫",
+      "免疫"
+    ],
+    [
+      "丢失更新（Lost Update）",
+      { "text": "先读后写静默覆盖", "tone": "risk" },
+      { "text": "不加锁先读后写仍丢失", "tone": "risk" },
+      { "text": "首提交胜出报 40001", "tone": "good" },
+      { "text": "自动检测回滚 40001", "tone": "good" }
+    ],
+    [
+      "写偏序（Write Skew）",
+      { "text": "跨行不变量被击穿", "tone": "risk" },
+      { "text": "纯快照读双写不相交行越界", "tone": "risk" },
+      { "text": "无写写冲突放行越界", "tone": "risk" },
+      { "text": "追踪 rw 反依赖拦截", "tone": "good" }
+    ]
+  ],
+  "highlight_col": 4
+}

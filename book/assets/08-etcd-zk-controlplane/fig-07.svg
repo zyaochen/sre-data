@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 630" width="1200" height="630">
+<rect x="0" y="0" width="1200" height="630" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">控制面六项黄金 SLI 的生产健康目标、告警红线与失守后果</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">控制面对磁盘尾延迟与配额水位极度敏感，指标跨过红线往往在数分钟内演变为全集群瘫痪</text>
+<rect x="40" y="128" width="1120" height="438" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="table"/>
+<rect x="41" y="129" width="1118" height="43" rx="11" fill="#F5F6F7"/>
+<rect x="41" y="160" width="1118" height="12" fill="#F5F6F7"/>
+<rect x="41" y="318" width="1118" height="62" fill="#FEF1F1"/>
+<line x1="40" y1="172" x2="1160" y2="172" stroke="#DEE0E3" stroke-width="1"/>
+<line x1="41" y1="234" x2="1159" y2="234" stroke="#EFF0F1" stroke-width="1"/>
+<line x1="41" y1="318" x2="1159" y2="318" stroke="#EFF0F1" stroke-width="1"/>
+<line x1="41" y1="380" x2="1159" y2="380" stroke="#EFF0F1" stroke-width="1"/>
+<line x1="41" y1="442" x2="1159" y2="442" stroke="#EFF0F1" stroke-width="1"/>
+<line x1="41" y1="504" x2="1159" y2="504" stroke="#EFF0F1" stroke-width="1"/>
+<line x1="41" y1="318" x2="1159" y2="318" stroke="#F98E8B" stroke-width="1"/>
+<line x1="41" y1="380" x2="1159" y2="380" stroke="#F98E8B" stroke-width="1"/>
+<rect x="40" y="128" width="1120" height="438" rx="12" fill="none" stroke="#DEE0E3" stroke-width="1"/>
+<text x="58" y="155" font-size="14" fill="#1F2329" font-weight="bold">核心监控指标</text>
+<text x="355.9" y="155" font-size="14" fill="#1F2329" font-weight="bold">健康稳态目标</text>
+<text x="577.8" y="155" font-size="14" fill="#1F2329" font-weight="bold">紧急告警红线</text>
+<text x="790.6" y="155" font-size="14" fill="#1F2329" font-weight="bold">失守后的连锁反应</text>
+<text x="58" y="196.9" font-size="14" fill="#1F2329">etcd wal_fsync_duration</text>
+<text x="58" y="218.9" font-size="14" fill="#1F2329">p99</text>
+<text x="355.9" y="196.9" font-size="14" fill="#2EA121" font-weight="bold">＜ 10 ms（独占本地</text>
+<text x="355.9" y="218.9" font-size="14" fill="#2EA121" font-weight="bold">NVMe）</text>
+<text x="577.8" y="207.9" font-size="14" fill="#D83931" font-weight="bold">＞ 25 ms</text>
+<text x="790.6" y="196.9" font-size="14" fill="#1F2329">心跳发送停滞，触发无故 Leader 改选与写入</text>
+<text x="790.6" y="218.9" font-size="14" fill="#1F2329">超时</text>
+<text x="58" y="258.9" font-size="14" fill="#1F2329">etcd</text>
+<text x="58" y="280.9" font-size="14" fill="#1F2329">backend_commit_duration</text>
+<text x="58" y="302.9" font-size="14" fill="#1F2329">p99</text>
+<text x="355.9" y="280.9" font-size="14" fill="#2EA121" font-weight="bold">＜ 25 ms</text>
+<text x="577.8" y="280.9" font-size="14" fill="#D83931" font-weight="bold">＞ 50 ms</text>
+<text x="790.6" y="269.9" font-size="14" fill="#1F2329">bbolt CoW 页写阻塞 Apply 协程，堆积待提</text>
+<text x="790.6" y="291.9" font-size="14" fill="#1F2329">交事务</text>
+<text x="58" y="353.9" font-size="14" fill="#D83931" font-weight="bold">db_total_size / quota_bytes</text>
+<text x="355.9" y="342.9" font-size="14" fill="#D83931" font-weight="bold">＜ 60%（开启每 5</text>
+<text x="355.9" y="364.9" font-size="14" fill="#D83931" font-weight="bold">min 压缩）</text>
+<text x="577.8" y="342.9" font-size="14" fill="#D83931" font-weight="bold">＞ 85%（触及 100%</text>
+<text x="577.8" y="364.9" font-size="14" fill="#D83931" font-weight="bold">锁死）</text>
+<text x="790.6" y="342.9" font-size="14" fill="#D83931" font-weight="bold">报 NOSPACE 告警，拒绝一切 Put/Delete</text>
+<text x="790.6" y="364.9" font-size="14" fill="#D83931" font-weight="bold">（集群只读）</text>
+<text x="58" y="404.9" font-size="14" fill="#1F2329">network_peer_round_trip_t</text>
+<text x="58" y="426.9" font-size="14" fill="#1F2329">ime p99</text>
+<text x="355.9" y="404.9" font-size="14" fill="#1F2329">＜ 10 ms（同城低延迟</text>
+<text x="355.9" y="426.9" font-size="14" fill="#1F2329">网络）</text>
+<text x="577.8" y="404.9" font-size="14" fill="#1F2329">＞ 50 ms（跨区须调优</text>
+<text x="577.8" y="426.9" font-size="14" fill="#1F2329">心跳）</text>
+<text x="790.6" y="404.9" font-size="14" fill="#1F2329">默认 100 ms 心跳 / 1000 ms 选举超时下频</text>
+<text x="790.6" y="426.9" font-size="14" fill="#1F2329">繁闪断</text>
+<text x="58" y="466.9" font-size="14" fill="#1F2329">leader_changes_seen_total</text>
+<text x="58" y="488.9" font-size="14" fill="#1F2329">(1h)</text>
+<text x="355.9" y="477.9" font-size="14" fill="#1F2329">0 次</text>
+<text x="577.8" y="466.9" font-size="14" fill="#1F2329">＞= 1 次（非变更窗</text>
+<text x="577.8" y="488.9" font-size="14" fill="#1F2329">口）</text>
+<text x="790.6" y="466.9" font-size="14" fill="#1F2329">ReadIndex 与正在处理的分布式事务大面积报</text>
+<text x="790.6" y="488.9" font-size="14" fill="#1F2329">错重试</text>
+<text x="58" y="539.9" font-size="14" fill="#1F2329">zk_outstanding_requests</text>
+<text x="355.9" y="539.9" font-size="14" fill="#1F2329">＜ 10</text>
+<text x="577.8" y="539.9" font-size="14" fill="#D46B08" font-weight="bold">＞ 100（且延迟陡增）</text>
+<text x="790.6" y="528.9" font-size="14" fill="#1F2329">磁盘 sync 或全量 getChildren 风暴堵死请</text>
+<text x="790.6" y="550.9" font-size="14" fill="#1F2329">求管线</text>
+<text x="40" y="606" font-size="12" fill="#646A73" data-role="source">来源：etcd Official Operations Guide &amp; Apache ZooKeeper Monitoring Guide</text>
+</svg>

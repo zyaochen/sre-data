@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 758" width="1200" height="758">
+<rect x="0" y="0" width="1200" height="758" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">AFTER_SYNC 在引擎提交前等从库确认，消除幻读</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">AFTER_COMMIT 先开放主库可见性再等网络确认；AFTER_SYNC 将等待点前移至存储引擎提交之前</text>
+<rect x="40" y="128" width="1120" height="46" rx="8" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1" data-role="callout"/>
+<rect x="40" y="128" width="4" height="46" rx="2" fill="#F54A45"/>
+<text x="60" y="155.9" font-size="14" fill="#D83931" font-weight="bold">结论：</text>
+<text x="114.4" y="155.9" font-size="14" fill="#1F2329">注意：一旦等待超过 rpl_semi_sync_master_timeout（如 10000 ms），半同步将退化为异步，RPO 重新大于 0</text>
+<line x1="226.7" y1="256" x2="226.7" y2="694" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="126.7" y="198" width="200" height="58" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="actor"/>
+<text x="226.7" y="223" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">业务客户端</text>
+<text x="226.7" y="242" font-size="12" fill="#646A73" text-anchor="middle">写与并发读</text>
+<line x1="600" y1="256" x2="600" y2="694" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="500" y="198" width="200" height="58" rx="8" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="actor"/>
+<text x="600" y="223" font-size="14" fill="#245BDB" font-weight="bold" text-anchor="middle">主库 Primary</text>
+<text x="600" y="242" font-size="12" fill="#646A73" text-anchor="middle">Binlog + InnoDB</text>
+<line x1="973.3" y1="256" x2="973.3" y2="694" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="873.3" y="198" width="200" height="58" rx="8" fill="#F0FBEF" stroke="#8EE085" stroke-width="1.5" data-role="actor"/>
+<text x="973.3" y="223" font-size="14" fill="#2EA121" font-weight="bold" text-anchor="middle">从库 Replica</text>
+<text x="973.3" y="242" font-size="12" fill="#646A73" text-anchor="middle">I/O 写 Relay Log</text>
+<rect x="40" y="274" width="380.3" height="24" rx="12" fill="#F5F6F7" stroke="#DEE0E3" stroke-width="1" data-role="pill"/>
+<text x="230.2" y="290.2" font-size="12" fill="#646A73" text-anchor="middle" data-role="pill">旧模式 AFTER_COMMIT：主库其他会话提前读到未复制脏结果</text>
+<line x1="428.3" y1="286" x2="1160" y2="286" stroke="#EFF0F1" stroke-width="1"/>
+<text x="236.7" y="324.6" font-size="13" fill="#1F2329">COMMIT（刷 Binlog + InnoDB 提交）</text>
+<polyline points="226.7,333 588,333" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="588,327 598,333 588,339" fill="#8F959E"/>
+<text x="590" y="365.6" font-size="13" fill="#1F2329" text-anchor="end">其他会话此刻已可读到新数据</text>
+<polyline points="600,374 238.7,374" fill="none" stroke="#8F959E" stroke-width="2" stroke-dasharray="6 4"/>
+<polygon points="238.7,368 228.7,374 238.7,380" fill="#8F959E"/>
+<text x="610" y="406.6" font-size="13" fill="#1F2329">传 Binlog 前主库断电宕机</text>
+<polyline points="600,415 961.3,415" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="961.3,409 971.3,415 961.3,421" fill="#8F959E"/>
+<text x="963.3" y="447.6" font-size="13" fill="#1F2329" text-anchor="end">晋升新主：此前已读到的数据消失</text>
+<polyline points="973.3,456 947.3,456 947.3,474 959.3,474" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="959.3,468 969.3,474 959.3,480" fill="#8F959E"/>
+<rect x="40" y="498" width="468.9" height="24" rx="12" fill="#F5F6F7" stroke="#DEE0E3" stroke-width="1" data-role="pill"/>
+<text x="274.4" y="514.2" font-size="12" fill="#646A73" text-anchor="middle" data-role="pill">默认模式 AFTER_SYNC（无损半同步）：主库未拿到 ACK 前对所有会话不可见</text>
+<line x1="516.9" y1="510" x2="1160" y2="510" stroke="#EFF0F1" stroke-width="1"/>
+<text x="236.7" y="548.5" font-size="13" fill="#1F2329">COMMIT（刷 Binlog，InnoDB 未提交）</text>
+<polyline points="226.7,557 588,557" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="588,551 598,557 588,563" fill="#8F959E"/>
+<text x="610" y="589.5" font-size="13" fill="#1F2329">发送 Binlog 并等待落盘 Relay Log</text>
+<polyline points="600,598 961.3,598" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="961.3,592 971.3,598 961.3,604" fill="#8F959E"/>
+<text x="963.3" y="630.5" font-size="13" fill="#1F2329" text-anchor="end">返回 Semi-Sync ACK</text>
+<polyline points="973.3,639 612,639" fill="none" stroke="#8F959E" stroke-width="2" stroke-dasharray="6 4"/>
+<polygon points="612,633 602,639 612,645" fill="#8F959E"/>
+<text x="590" y="671.5" font-size="13" fill="#1F2329" text-anchor="end">执行 InnoDB 提交并返回 OK</text>
+<polyline points="600,680 238.7,680" fill="none" stroke="#8F959E" stroke-width="2" stroke-dasharray="6 4"/>
+<polygon points="238.7,674 228.7,680 238.7,686" fill="#8F959E"/>
+<text x="40" y="734" font-size="12" fill="#646A73" data-role="source">来源：MySQL 8.0 Semisynchronous Replication 官方手册</text>
+</svg>

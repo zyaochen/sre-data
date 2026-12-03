@@ -1,0 +1,49 @@
+{
+  "type": "layers",
+  "title": "大 Key 与 500,000 QPS 热 Key 靠拆分加盐与客户端 L1 逐层消峰",
+  "subtitle": "在 100 分片集群中避免单核 CPU 100% 或 10 Gbps 网卡打满的四层治理防线",
+  "source": "来源：Redis Client-side Caching 规范与高并发缓存分片工程实践",
+  "arrows": true,
+  "layers": [
+    {
+      "name": "客户端本地 L1",
+      "note": "吸收极热读",
+      "tone": "main",
+      "items": [
+        { "label": "进程内 TinyLFU", "sub": "就地消化 500,000 QPS" },
+        { "label": "CLIENT TRACKING", "sub": "RESP3 BCAST 毫秒失效" },
+        { "label": "短 TTL 硬兜底", "sub": "2–5 s 防失联陈旧读" }
+      ]
+    },
+    {
+      "name": "分桶与加盐层",
+      "note": "打散单槽热点",
+      "tone": "base",
+      "items": [
+        { "label": "热键副本加盐", "sub": "key#0..15 摊至 16 分片" },
+        { "label": "大 Hash 拆桶", "sub": "100 万字段拆 1,000 桶" },
+        { "label": "HSCAN 游标分页", "sub": "每次 100 项禁全量读" }
+      ]
+    },
+    {
+      "name": "Redis 分片层",
+      "note": "100 分片池",
+      "tone": "base",
+      "items": [
+        { "label": "String <= 10 KiB", "sub": "超限压缩或拆分存储" },
+        { "label": "集合 <= 5,000 项", "sub": "防退化为哈希表慢扫" },
+        { "label": "lazyfree 四项全开", "sub": "驱逐与过期全部异步化" }
+      ]
+    },
+    {
+      "name": "旁路观测护栏",
+      "note": "秒级定位倾斜",
+      "tone": "contrast",
+      "items": [
+        { "label": "旁路抓包 Top-K", "sub": "Count-Min Sketch 识热键" },
+        { "label": "从库 --bigkeys", "sub": "MEMORY USAGE 离线巡检" },
+        { "label": "allkeys-lfu 策略", "sub": "OBJECT FREQ 读热度值" }
+      ]
+    }
+  ]
+}

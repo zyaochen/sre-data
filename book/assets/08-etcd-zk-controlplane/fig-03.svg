@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 456" width="1200" height="456">
+<rect x="0" y="0" width="1200" height="456" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">压缩仅释放内部空闲页，须逐台碎片整理才归还配额空间</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">etcd v3 处理 NOSPACE 只读锁死或预防性回收磁盘水位的标准五步运维闭环</text>
+<polyline points="346,176 464,176" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="464,170 474,176 464,182" fill="#8F959E"/>
+<polyline points="726,176 844,176" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="844,170 854,176 844,182" fill="#8F959E"/>
+<polyline points="664,344 546,344" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="546,338 536,344 546,350" fill="#8F959E"/>
+<polyline points="980,230 980,344 926,344" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="926,338 916,344 926,350" fill="#8F959E"/>
+<polyline points="284,344 220,344 220,240" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="214,240 220,230 226,240" fill="#8F959E"/>
+<rect x="100" y="128" width="240" height="96" rx="12" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1.5" data-role="step"/>
+<circle cx="320" cy="150" r="13" fill="#FEF1F1" stroke="#F54A45" stroke-width="2"/>
+<text x="320" y="154.5" font-size="13" fill="#D83931" font-weight="bold" text-anchor="middle">1</text>
+<text x="116" y="159.9" font-size="14" fill="#1F2329" font-weight="bold">多版本持续膨胀</text>
+<text x="116" y="182.6" font-size="13" fill="#646A73">每次更新追加新 revision，</text>
+<text x="116" y="202.6" font-size="13" fill="#646A73">db_total_size 逼近配额</text>
+<rect x="480" y="128" width="240" height="96" rx="12" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="step"/>
+<circle cx="700" cy="150" r="13" fill="#E1EAFF" stroke="#3370FF" stroke-width="2"/>
+<text x="700" y="154.5" font-size="13" fill="#245BDB" font-weight="bold" text-anchor="middle">2</text>
+<text x="496" y="159.9" font-size="14" fill="#1F2329" font-weight="bold">Compaction 压缩</text>
+<text x="496" y="182.6" font-size="13" fill="#646A73">淘汰旧版本，块移入 bbolt 内部</text>
+<text x="496" y="202.6" font-size="13" fill="#646A73">freelist</text>
+<rect x="860" y="128" width="240" height="96" rx="12" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1.5" data-role="step"/>
+<circle cx="1080" cy="150" r="13" fill="#FFF1E0" stroke="#FF8800" stroke-width="2"/>
+<text x="1080" y="154.5" font-size="13" fill="#D46B08" font-weight="bold" text-anchor="middle">3</text>
+<text x="876" y="159.9" font-size="14" fill="#1F2329" font-weight="bold">实际用量回落</text>
+<text x="876" y="182.6" font-size="13" fill="#646A73">db_size_in_use 下降，但物理文</text>
+<text x="876" y="202.6" font-size="13" fill="#646A73">件尺寸丝毫不减</text>
+<rect x="670" y="296" width="240" height="96" rx="12" fill="#E1EAFF" stroke="#3370FF" stroke-width="2" data-role="step"/>
+<circle cx="890" cy="318" r="13" fill="#E1EAFF" stroke="#3370FF" stroke-width="2"/>
+<text x="890" y="322.5" font-size="13" fill="#245BDB" font-weight="bold" text-anchor="middle">4</text>
+<text x="686" y="327.9" font-size="14" fill="#245BDB" font-weight="bold">滚动 Defrag 整理</text>
+<text x="686" y="350.6" font-size="13" fill="#646A73">严格先 Follower 后 Leader 逐台</text>
+<text x="686" y="370.6" font-size="13" fill="#646A73">重写释放文件空洞</text>
+<rect x="290" y="296" width="240" height="96" rx="12" fill="#F0FBEF" stroke="#8EE085" stroke-width="1.5" data-role="step"/>
+<circle cx="510" cy="318" r="13" fill="#E4FAE1" stroke="#34C724" stroke-width="2"/>
+<text x="510" y="322.5" font-size="13" fill="#2EA121" font-weight="bold" text-anchor="middle">5</text>
+<text x="306" y="327.9" font-size="14" fill="#1F2329" font-weight="bold">解除 NOSPACE 告警</text>
+<text x="306" y="350.6" font-size="13" fill="#646A73">核验水位回落后执行 alarm</text>
+<text x="306" y="370.6" font-size="13" fill="#646A73">disarm 恢复读写</text>
+<text x="600" y="266.3" font-size="18" fill="#1F2329" font-weight="bold" text-anchor="middle">守住 ＜ 8 GiB 配额红线</text>
+<text x="40" y="432" font-size="12" fill="#646A73" data-role="source">来源：etcd v3 Maintenance Guide (Space quota, Compaction &amp; Defragmentation)</text>
+</svg>

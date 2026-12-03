@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 568" width="1200" height="568">
+<rect x="0" y="0" width="1200" height="568" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">32 连接池过 78.1% 水位后 Erlang-C 排队陡升至 94.8%</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">单次 SQL 服务耗时 5 ms、连接池容量 32 时，请求率推高排队概率曲线</text>
+<text x="40" y="140" font-size="12" fill="#646A73">Erlang-C 排队概率（%）</text>
+<line x1="79.6" y1="452" x2="991.7" y2="452" stroke="#C9CDD4" stroke-width="1"/>
+<text x="69.6" y="456" font-size="12" fill="#646A73" text-anchor="end">0</text>
+<line x1="79.6" y1="392" x2="991.7" y2="392" stroke="#EFF0F1" stroke-width="1"/>
+<text x="69.6" y="396" font-size="12" fill="#646A73" text-anchor="end">20</text>
+<line x1="79.6" y1="332" x2="991.7" y2="332" stroke="#EFF0F1" stroke-width="1"/>
+<text x="69.6" y="336" font-size="12" fill="#646A73" text-anchor="end">40</text>
+<line x1="79.6" y1="272" x2="991.7" y2="272" stroke="#EFF0F1" stroke-width="1"/>
+<text x="69.6" y="276" font-size="12" fill="#646A73" text-anchor="end">60</text>
+<line x1="79.6" y1="212" x2="991.7" y2="212" stroke="#EFF0F1" stroke-width="1"/>
+<text x="69.6" y="216" font-size="12" fill="#646A73" text-anchor="end">80</text>
+<line x1="79.6" y1="152" x2="991.7" y2="152" stroke="#EFF0F1" stroke-width="1"/>
+<text x="69.6" y="156" font-size="12" fill="#646A73" text-anchor="end">100</text>
+<text x="79.6" y="474" font-size="12" fill="#646A73" text-anchor="middle">2000</text>
+<text x="209.9" y="474" font-size="12" fill="#646A73" text-anchor="middle">3200</text>
+<text x="340.2" y="474" font-size="12" fill="#646A73" text-anchor="middle">4000</text>
+<text x="470.5" y="474" font-size="12" fill="#646A73" text-anchor="middle">5000</text>
+<text x="600.8" y="474" font-size="12" fill="#646A73" text-anchor="middle">5600</text>
+<text x="731.1" y="474" font-size="12" fill="#646A73" text-anchor="middle">6000</text>
+<text x="861.4" y="474" font-size="12" fill="#646A73" text-anchor="middle">6200</text>
+<text x="991.7" y="474" font-size="12" fill="#646A73" text-anchor="middle">6350</text>
+<text x="535.6" y="498" font-size="12" fill="#646A73" text-anchor="middle">数据库请求率 QPS</text>
+<polyline points="79.6,452 209.9,452 340.2,449.3 470.5,413.9 600.8,343.1 731.1,263 861.4,211.4 991.7,167.6" fill="none" stroke="#F54A45" stroke-width="2.5"/>
+<circle cx="79.6" cy="452" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="87.6" y="442" font-size="12" fill="#D83931" font-weight="bold">0%</text>
+<circle cx="209.9" cy="452" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="209.9" y="440" font-size="12" fill="#D83931" font-weight="bold" text-anchor="middle">0%</text>
+<circle cx="340.2" cy="449.3" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="332.2" y="439.3" font-size="12" fill="#D83931" font-weight="bold" text-anchor="end">0.9%</text>
+<circle cx="470.5" cy="413.9" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="470.5" y="435.9" font-size="12" fill="#D83931" font-weight="bold" text-anchor="middle">12.7%</text>
+<circle cx="600.8" cy="343.1" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="608.8" y="363.1" font-size="12" fill="#D83931" font-weight="bold">36.3%</text>
+<circle cx="731.1" cy="263" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="739.1" y="283" font-size="12" fill="#D83931" font-weight="bold">63%</text>
+<circle cx="861.4" cy="211.4" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="869.4" y="231.4" font-size="12" fill="#D83931" font-weight="bold">80.2%</text>
+<circle cx="991.7" cy="167.6" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="1003.7" y="168.6" font-size="13" fill="#D83931" font-weight="bold">Erlang-C 排队概率</text>
+<text x="1003.7" y="184.6" font-size="12" fill="#D83931">94.8%</text>
+<text x="462.5" y="403.9" font-size="13" fill="#D83931" font-weight="bold" text-anchor="end">78.1% 水位拐点 (12.7%)</text>
+<text x="40" y="544" font-size="12" fill="#646A73" data-role="source">来源：tools/arith.py pool ＜qps＞ 5 32 复算输出</text>
+</svg>

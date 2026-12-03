@@ -1,0 +1,51 @@
+{
+  "type": "compare",
+  "title": "TB 级实例须用物理热备加连续日志，逻辑导出回灌过慢",
+  "subtitle": "三类备份机制在吞吐、二级索引重建、MVCC 快照负担与时间点恢复精度上的工程边界",
+  "source": "来源：Percona XtraBackup 8.0、pgBackRest 与 AWS EBS Snapshot 文档",
+  "cards": [
+    {
+      "id": "①",
+      "icon": "✗",
+      "title": "逻辑导出回灌",
+      "subtitle": "mysqldump / pg_dump",
+      "tone": "base",
+      "verdict": "仅适 < 100 GiB 或迁移",
+      "rows": [
+        ["恢复吞吐", "30–80 MiB/s"],
+        ["引擎冲击", "长快照阻塞回收"],
+        ["恢复精度", "仅导出启动时刻"],
+        ["典型陷阱", "版本失配产 0 B"]
+      ]
+    },
+    {
+      "id": "②",
+      "icon": "✓",
+      "title": "物理热备 + WAL",
+      "subtitle": "XtraBackup / pgBackRest",
+      "primary": true,
+      "tone": "main",
+      "verdict": "TB 级核心库标准方案",
+      "rows": [
+        ["恢复吞吐", "500–2000 MiB/s"],
+        ["引擎冲击", "无长事务快照"],
+        ["恢复精度", "任意 LSN / GTID"],
+        ["典型陷阱", "WAL 断档卡恢复"]
+      ]
+    },
+    {
+      "id": "③",
+      "icon": "✓",
+      "title": "卷快照 + WAL",
+      "subtitle": "EBS / ZFS Snapshot",
+      "tone": "base",
+      "verdict": "10 TiB+ 超大库标配",
+      "rows": [
+        ["恢复吞吐", "秒级挂载异步拉"],
+        ["引擎冲击", "零引擎拷贝开销"],
+        ["恢复精度", "叠 WAL 达秒级"],
+        ["典型陷阱", "懒加载冷读毛刺"]
+      ]
+    }
+  ]
+}

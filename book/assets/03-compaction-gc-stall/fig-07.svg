@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 568" width="1200" height="568">
+<rect x="0" y="0" width="1200" height="568" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">5000 TPS 下长快照拖住回收 12 小时，死元组膨胀至 51.50 GiB</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">横轴为未提交快照或未关闭读视图驻留时长；纵轴为死元组物理膨胀体积（单版本 256 B，活数据 50 GiB）</text>
+<text x="40" y="140" font-size="12" fill="#646A73">滞留膨胀空间（GiB）</text>
+<line x1="72.4" y1="452" x2="913.9" y2="452" stroke="#C9CDD4" stroke-width="1"/>
+<text x="62.4" y="456" font-size="12" fill="#646A73" text-anchor="end">0</text>
+<line x1="72.4" y1="352" x2="913.9" y2="352" stroke="#EFF0F1" stroke-width="1"/>
+<text x="62.4" y="356" font-size="12" fill="#646A73" text-anchor="end">20</text>
+<line x1="72.4" y1="252" x2="913.9" y2="252" stroke="#EFF0F1" stroke-width="1"/>
+<text x="62.4" y="256" font-size="12" fill="#646A73" text-anchor="end">40</text>
+<line x1="72.4" y1="152" x2="913.9" y2="152" stroke="#EFF0F1" stroke-width="1"/>
+<text x="62.4" y="156" font-size="12" fill="#646A73" text-anchor="end">60</text>
+<text x="72.4" y="474" font-size="12" fill="#646A73" text-anchor="middle">10 min</text>
+<text x="282.8" y="474" font-size="12" fill="#646A73" text-anchor="middle">30 min</text>
+<text x="493.2" y="474" font-size="12" fill="#646A73" text-anchor="middle">1 h</text>
+<text x="703.6" y="474" font-size="12" fill="#646A73" text-anchor="middle">4 h</text>
+<text x="913.9" y="474" font-size="12" fill="#646A73" text-anchor="middle">12 h</text>
+<text x="493.2" y="498" font-size="12" fill="#646A73" text-anchor="middle">长事务 / 孤儿复制槽驻留时长</text>
+<polygon points="72.4,448.4 282.8,441.2 493.2,430.6 703.6,366.1 913.9,194.5 913.9,452 72.4,452" fill="#FEF1F1" fill-opacity="0.6"/>
+<polyline points="72.4,448.4 282.8,441.2 493.2,430.6 703.6,366.1 913.9,194.5" fill="none" stroke="#F54A45" stroke-width="2.5"/>
+<circle cx="72.4" cy="448.4" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="80.4" y="438.4" font-size="12" fill="#D83931" font-weight="bold">0.72GiB</text>
+<circle cx="282.8" cy="441.2" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="282.8" y="429.2" font-size="12" fill="#D83931" font-weight="bold" text-anchor="middle">2.15GiB</text>
+<circle cx="493.2" cy="430.6" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="485.2" y="420.6" font-size="12" fill="#D83931" font-weight="bold" text-anchor="end">4.29GiB</text>
+<circle cx="703.6" cy="366.1" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="711.6" y="386.1" font-size="12" fill="#D83931" font-weight="bold">17.17GiB</text>
+<circle cx="913.9" cy="194.5" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="925.9" y="195.5" font-size="13" fill="#D83931" font-weight="bold">未回收死元组 / Undo 膨胀体积</text>
+<text x="925.9" y="211.5" font-size="12" fill="#D83931">51.5GiB</text>
+<text x="905.9" y="184.5" font-size="13" fill="#D83931" font-weight="bold" text-anchor="end">2.16 亿死行 · 表体积翻至 2.03x</text>
+<text x="40" y="544" font-size="12" fill="#646A73" data-role="source">来源：tools/arith.py mvcc_bloat 5000 ＜hold_s＞ 256 50 精确复算</text>
+</svg>

@@ -1,0 +1,56 @@
+{
+  "type": "flow",
+  "title": "PostgreSQL 32 位事务号跨过 21 亿半环后，未冻结旧行会瞬间隐身",
+  "subtitle": "沿着事务年龄增长轴，观察从常规可见窗口到强制反回卷，直至拒绝一切写入的五步升级",
+  "source": "来源：PostgreSQL 17 Documentation §24.1.5 Preventing Transaction ID Wraparound Failures",
+  "numbered": true,
+  "per_row": 3,
+  "steps": [
+    {
+      "title": "常规可见半环",
+      "metric": "< 2 亿",
+      "lines": [
+        "模 2^32 环形比较",
+        "可见窗口 2,147,483,648"
+      ],
+      "tone": "good"
+    },
+    {
+      "title": "强制反回卷唤醒",
+      "metric": "2 亿",
+      "lines": [
+        "达 200,000,000 强制启动",
+        "无视 autovacuum=off"
+      ],
+      "tone": "main"
+    },
+    {
+      "title": "清理饥饿与阻塞",
+      "metric": "1.18 MiB/s",
+      "lines": [
+        "旧默认限速或长快照卡死",
+        "MultiXact 同步累积"
+      ],
+      "tone": "contrast"
+    },
+    {
+      "title": "告警冲刺红区",
+      "metric": "剩 4000 万",
+      "lines": [
+        "距上限 40,000,000",
+        "每次写事务打 WARNING"
+      ],
+      "tone": "risk"
+    },
+    {
+      "title": "xidStopLimit 停写",
+      "metric": "剩 300 万",
+      "lines": [
+        "距上限 3,000,000 拒写",
+        "停服跑 Vacuum 救火"
+      ],
+      "tone": "risk",
+      "emph": true
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "type": "line",
+  "title": "消费积压跨过 64 GiB 页缓存水线后，Broker 写 p99 跃升百倍",
+  "subtitle": "单机写入 200 MiB/s、页缓存 64 GiB（328 s）时，同盘冷读与开启 S3 分层存储的 Produce p99 对比（示意压测）",
+  "source": "来源：基于 arith.py kafka_lag 水线模型与分层存储隔离曲线绘制",
+  "x": {
+    "labels": ["8 GiB", "16 GiB", "32 GiB", "64 GiB", "96 GiB", "120 GiB", "180 GiB"],
+    "title": "追赶消费组起始积压量（Page Cache 容量上限 64 GiB）"
+  },
+  "y": {
+    "title": "Broker Produce p99 延迟",
+    "min": 0,
+    "max": 450,
+    "unit": " ms"
+  },
+  "series": [
+    {
+      "name": "本地盘混跑冷读（无配额与分层隔离）",
+      "values": [3, 3, 4, 18, 185, 400, 420],
+      "tone": "risk",
+      "labels": true
+    },
+    {
+      "name": "S3 分层存储卸载 + 追赶流量限速",
+      "values": [3, 3, 4, 6, 9, 12, 14],
+      "tone": "good",
+      "labels": true
+    }
+  ],
+  "notes": [
+    { "series": 0, "index": 3, "text": "64 GiB（328 s）跌穿页缓存" },
+    { "series": 0, "index": 5, "text": "120 GiB 冷读：写 p99 达 400 ms" }
+  ]
+}

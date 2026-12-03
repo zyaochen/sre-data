@@ -1,0 +1,64 @@
+{
+  "type": "bars",
+  "title": "从页缓存命中到冷盘追赶，数据面耗时横跨 7 个数量级",
+  "subtitle": "2026 有状态数据面关键操作与异常恢复耗时对比（对数坐标 log10，单位 ms）",
+  "source": "来源：NVMe 实测与 tools/arith.py 各子命令算例汇总",
+  "unit": " ms",
+  "log": true,
+  "rows": [
+    {
+      "label": "NVMe 4K 裸页随机读",
+      "value": 0.015,
+      "tone": "good",
+      "note": "15 μs"
+    },
+    {
+      "label": "Redis 同机房单跳读",
+      "value": 0.25,
+      "tone": "good",
+      "note": "250 μs"
+    },
+    {
+      "label": "本地 NVMe WAL 刷盘",
+      "value": 2.0,
+      "tone": "main",
+      "note": "fsync 2.0 ms"
+    },
+    {
+      "label": "连接池 96.9% 水位耗时",
+      "value": 9.01,
+      "tone": "contrast",
+      "note": "排队 4.01 ms"
+    },
+    {
+      "label": "Raft 租约安全有效窗",
+      "value": 789,
+      "tone": "main",
+      "note": "+789.00 ms"
+    },
+    {
+      "label": "32 GiB Redis 快照窗",
+      "value": 60000,
+      "tone": "contrast",
+      "note": "60 s (+9.62 GiB)"
+    },
+    {
+      "label": "Kafka 64 GiB 缓存窗",
+      "value": 328000,
+      "tone": "base",
+      "note": "328 s 保温"
+    },
+    {
+      "label": "Kafka 120 GiB 冷追赶",
+      "value": 410000,
+      "tone": "risk",
+      "note": "410 s 冷读"
+    },
+    {
+      "label": "主从 10 分钟突发滞后",
+      "value": 450000,
+      "tone": "risk",
+      "note": "峰值 450 s"
+    }
+  ]
+}

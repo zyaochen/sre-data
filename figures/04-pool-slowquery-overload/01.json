@@ -1,0 +1,69 @@
+{
+  "type": "layers",
+  "title": "一条 SQL 从客户端连接池到存储锁等待，五层任一饱和皆可雪崩",
+  "subtitle": "自顶向下拆解数据库请求路径上的排队点、调度损耗、计划风险与熔断护栏",
+  "source": "来源：PostgreSQL、MySQL 与 HikariCP / PgBouncer / ProxySQL 链路整理",
+  "arrows": true,
+  "layers": [
+    {
+      "name": "应用连接池层",
+      "note": "HikariCP / Go sql.DB",
+      "tone": "base",
+      "items": [
+        { "label": "池容量上限", "sub": "Little 定律定池大小" },
+        { "label": "借连接超时", "sub": "connectionTimeout 250ms" },
+        { "label": "重试退避控制", "sub": "禁止无退避立刻重试" }
+      ]
+    },
+    {
+      "name": "代理与防火墙层",
+      "note": "PgBouncer / ProxySQL",
+      "tone": "main",
+      "items": [
+        { "label": "事务级连接复用", "sub": "5000 前端收敛至 64 后端" },
+        { "label": "SQL 指纹熔断", "sub": "秒级拦截毒性慢查询" },
+        { "label": "并发限流卸载", "sub": "超载快速返回 503" }
+      ]
+    },
+    {
+      "name": "会话与内核调度",
+      "note": "进程 / 线程池模型",
+      "tone": "base",
+      "items": [
+        { "label": "连接内存开销", "sub": "PG 每进程数 MiB 私有区" },
+        { "label": "上下文切换墙", "sub": "千级活跃线程争抢 CPU" },
+        { "label": "Thread Pool", "sub": "限制核内并发执行数" }
+      ]
+    },
+    {
+      "name": "查询优化器层",
+      "note": "CBO 代价估算",
+      "tone": "contrast",
+      "items": [
+        { "label": "列直方图与相关性", "sub": "防倾斜与多列独立误判" },
+        { "label": "绑定变量窥探", "sub": "防极小参数污染通用计划" },
+        { "label": "计划基线固化", "sub": "Hints / pg_hint_plan" }
+      ]
+    },
+    {
+      "name": "缓冲池与锁执行",
+      "note": "B+Tree / MVCC 引擎",
+      "tone": "risk",
+      "items": [
+        { "label": "行锁与间隙锁等待", "sub": "热点行串行阻塞链" },
+        { "label": "Buffer Latch 争用", "sub": "全表扫冲刷热缓存页" },
+        { "label": "服务端硬超时", "sub": "statement_timeout 斩尾" }
+      ]
+    }
+  ],
+  "side": {
+    "title": "四个数据维度",
+    "tone": "base",
+    "items": [
+      "持久与事务",
+      "复制与共识",
+      "吞吐与放大",
+      "分片与恢复"
+    ]
+  }
+}

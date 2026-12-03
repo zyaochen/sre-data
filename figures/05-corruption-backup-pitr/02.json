@@ -1,0 +1,33 @@
+{
+  "type": "line",
+  "title": "全盘重建扫过 48 TB 时，10^-14 误码率下遇错率达 97.85%",
+  "subtitle": "横轴为阵列重建或全量备份扫描的十进制容量，纵轴为至少撞上 1 次不可恢复读错误（URE）的概率",
+  "source": "来源：复算脚本 tools/arith.py bitrot（泊松分布模型）",
+  "x": {
+    "labels": ["4 TB", "12 TB", "24 TB", "48 TB", "96 TB"],
+    "title": "全量顺序扫描数据量（TB）"
+  },
+  "y": {
+    "title": "至少发生 1 次 URE 概率",
+    "min": 0,
+    "max": 100,
+    "unit": "%"
+  },
+  "series": [
+    {
+      "name": "近线 SATA 盘 (BER = 10^-14)",
+      "values": [27.39, 61.71, 85.34, 97.85, 99.95],
+      "tone": "risk",
+      "labels": true
+    },
+    {
+      "name": "企业 SAS/NVMe (BER = 10^-15)",
+      "values": [3.15, 9.15, 17.47, 31.89, 53.61],
+      "tone": "main",
+      "labels": true
+    }
+  ],
+  "notes": [
+    { "series": 0, "index": 3, "text": "48 TB 重建近乎必遇坏扇区" }
+  ]
+}

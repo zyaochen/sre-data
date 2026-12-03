@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 580" width="1200" height="580">
+<rect x="0" y="0" width="1200" height="580" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">列式颗粒与倒排段各司其职，写合并与分片元数据是核心瓶颈</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">从上到下对比高频写入缓冲、不可变磁盘段、常驻内存稀疏索引与对象存储冷分层，右侧对应四个运维维度</text>
+<rect x="40" y="128" width="926.4" height="88" rx="12" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="168.8" font-size="18" fill="#245BDB" font-weight="bold">攒批接入层</text>
+<text x="60" y="190.2" font-size="12" fill="#646A73">控写入频次</text>
+<rect x="196" y="144" width="243.5" height="56" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="layer-chip"/>
+<text x="317.7" y="167" font-size="14" fill="#1F2329" text-anchor="middle">ClickHouse 攒批</text>
+<text x="317.7" y="187" font-size="12" fill="#646A73" text-anchor="middle">10,000–100,000 行/批</text>
+<rect x="451.5" y="144" width="243.5" height="56" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="layer-chip"/>
+<text x="573.2" y="167" font-size="14" fill="#1F2329" text-anchor="middle">异步插入缓冲</text>
+<text x="573.2" y="187" font-size="12" fill="#646A73" text-anchor="middle">async_insert = 1</text>
+<rect x="706.9" y="144" width="243.5" height="56" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="layer-chip"/>
+<text x="828.7" y="167" font-size="14" fill="#1F2329" text-anchor="middle">ES Refresh 窗口</text>
+<text x="828.7" y="187" font-size="12" fill="#646A73" text-anchor="middle">日志流调至 30s</text>
+<rect x="40" y="228" width="926.4" height="88" rx="12" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="268.8" font-size="18" fill="#D46B08" font-weight="bold">内存索引层</text>
+<text x="60" y="290.2" font-size="12" fill="#646A73">严控常驻内存</text>
+<rect x="196" y="244" width="243.5" height="56" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="layer-chip"/>
+<text x="317.7" y="267" font-size="14" fill="#1F2329" text-anchor="middle">稀疏主键 primary.idx</text>
+<text x="317.7" y="287" font-size="12" fill="#646A73" text-anchor="middle">每 8192 行 1 条目录</text>
+<rect x="451.5" y="244" width="243.5" height="56" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="layer-chip"/>
+<text x="573.2" y="267" font-size="14" fill="#1F2329" text-anchor="middle">Lucene FST 词典</text>
+<text x="573.2" y="287" font-size="12" fill="#646A73" text-anchor="middle">前缀压缩驻留 JVM 堆</text>
+<rect x="706.9" y="244" width="243.5" height="56" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="layer-chip"/>
+<text x="828.7" y="267" font-size="14" fill="#1F2329" text-anchor="middle">DocValues 列存</text>
+<text x="828.7" y="287" font-size="12" fill="#646A73" text-anchor="middle">走 OS Page Cache</text>
+<rect x="40" y="328" width="926.4" height="88" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="368.8" font-size="18" fill="#646A73" font-weight="bold">不可变段层</text>
+<text x="60" y="390.2" font-size="12" fill="#646A73">后台归并压放大</text>
+<rect x="196" y="344" width="243.5" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="317.7" y="367" font-size="14" fill="#1F2329" text-anchor="middle">MergeTree Part</text>
+<text x="317.7" y="387" font-size="12" fill="#646A73" text-anchor="middle">超 300 Parts 拒写</text>
+<rect x="451.5" y="344" width="243.5" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="573.2" y="367" font-size="14" fill="#1F2329" text-anchor="middle">Lucene Segment</text>
+<text x="573.2" y="387" font-size="12" fill="#646A73" text-anchor="middle">Tiered 合并回收删标</text>
+<rect x="706.9" y="344" width="243.5" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="828.7" y="367" font-size="14" fill="#1F2329" text-anchor="middle">Keeper / Master</text>
+<text x="828.7" y="387" font-size="12" fill="#646A73" text-anchor="middle">块去重与 ClusterState</text>
+<rect x="40" y="428" width="926.4" height="88" rx="12" fill="#F0FBEF" stroke="#8EE085" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="468.8" font-size="18" fill="#2EA121" font-weight="bold">对象冷分层</text>
+<text x="60" y="490.2" font-size="12" fill="#646A73">计算与容量解耦</text>
+<rect x="196" y="444" width="371.2" height="56" rx="8" fill="#FFFFFF" stroke="#8EE085" stroke-width="1" data-role="layer-chip"/>
+<text x="381.6" y="467" font-size="14" fill="#1F2329" text-anchor="middle">S3 零拷贝冷盘</text>
+<text x="381.6" y="487" font-size="12" fill="#646A73" text-anchor="middle">TTL 自动下沉历史分区</text>
+<rect x="579.2" y="444" width="371.2" height="56" rx="8" fill="#FFFFFF" stroke="#8EE085" stroke-width="1" data-role="layer-chip"/>
+<text x="764.8" y="467" font-size="14" fill="#1F2329" text-anchor="middle">可搜索快照 Frozen</text>
+<text x="764.8" y="487" font-size="12" fill="#646A73" text-anchor="middle">按需拉取字节范围缓存</text>
+<rect x="978.4" y="128" width="181.6" height="388" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="side"/>
+<text x="1069.2" y="162" font-size="18" fill="#646A73" font-weight="bold" text-anchor="middle">四个数据维度</text>
+<rect x="994.4" y="184" width="149.6" height="44" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1"/>
+<text x="1069.2" y="211" font-size="14" fill="#1F2329" text-anchor="middle">持久与事务</text>
+<rect x="994.4" y="238" width="149.6" height="44" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1"/>
+<text x="1069.2" y="265" font-size="14" fill="#1F2329" text-anchor="middle">复制与共识</text>
+<rect x="994.4" y="292" width="149.6" height="44" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1"/>
+<text x="1069.2" y="319" font-size="14" fill="#1F2329" text-anchor="middle">吞吐与放大</text>
+<rect x="994.4" y="346" width="149.6" height="44" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1"/>
+<text x="1069.2" y="373" font-size="14" fill="#1F2329" text-anchor="middle">分片与恢复</text>
+<text x="40" y="556" font-size="12" fill="#646A73" data-role="source">来源：ClickHouse MergeTree 与 Elasticsearch Lucene 架构文档整理</text>
+</svg>

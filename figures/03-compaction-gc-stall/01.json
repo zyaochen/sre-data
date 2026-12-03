@@ -1,0 +1,58 @@
+{
+  "type": "layers",
+  "title": "三类存储引擎异地写与多版本债务，都靠后台回收偿还",
+  "subtitle": "从上往下依次为前台快速写入路径、历史版本积压层、后台回收线程与触发雪崩的硬停写边界",
+  "source": "来源：RocksDB、PostgreSQL 17 与 MySQL 8.0 存储引擎架构整理",
+  "layers": [
+    {
+      "name": "前台快速写路径",
+      "note": "亚毫秒返回",
+      "tone": "main",
+      "items": [
+        { "label": "RocksDB 追加写", "sub": "WAL + MemTable" },
+        { "label": "PG 异地多版本", "sub": "新 Heap Tuple + XID" },
+        { "label": "InnoDB 原地更新", "sub": "缓冲池页 + Undo 日志" }
+      ]
+    },
+    {
+      "name": "后台待回收债务",
+      "note": "随写入线性累积",
+      "tone": "contrast",
+      "items": [
+        { "label": "L0 重叠与墓碑", "sub": "SSTable 多层冗余键" },
+        { "label": "死元组与旧 XID", "sub": "Dead Tuple + 未冻结行" },
+        { "label": "历史版本链膨胀", "sub": "History List + 碎片页" }
+      ]
+    },
+    {
+      "name": "异步回收执行器",
+      "note": "与前台争抢带宽",
+      "tone": "base",
+      "items": [
+        { "label": "Flush / Compaction", "sub": "归并排序重写 SST" },
+        { "label": "Autovacuum 守护", "sub": "清理死行 + Freeze XID" },
+        { "label": "Purge 清理线程", "sub": "回收 Undo + 删标记行" }
+      ]
+    },
+    {
+      "name": "雪崩与停写红线",
+      "note": "债务越界即停服",
+      "tone": "risk",
+      "items": [
+        { "label": "Write Stall 停写", "sub": "L0>=36 或待合并>=256 GiB" },
+        { "label": "XID 回卷拒绝写", "sub": "距 21 亿上限剩 300 万" },
+        { "label": "HLL 破百万退化", "sub": "扫描穿透百万级 Undo" }
+      ]
+    }
+  ],
+  "side": {
+    "title": "四个数据维度",
+    "tone": "base",
+    "items": [
+      "持久与事务",
+      "复制与共识",
+      "吞吐与放大",
+      "分片与恢复"
+    ]
+  }
+}

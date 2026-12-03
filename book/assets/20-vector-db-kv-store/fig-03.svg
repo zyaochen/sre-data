@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 525" width="1200" height="525">
+<rect x="0" y="0" width="1200" height="525" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">三类 ANN 索引在内存成本、NVMe 依赖与召回间的取舍</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">百毫秒级服务预算下，按向量规模、内存单价与精确重排要求选择底层索引结构</text>
+<rect x="40" y="128" width="357.3" height="333" rx="12" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1.5" data-role="card"/>
+<circle cx="71" cy="157" r="11" fill="#FFFFFF" stroke="#BBBFC4" stroke-width="2" data-role="card-id"/>
+<text x="71" y="162" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">①</text>
+<text x="90" y="168.5" font-size="20" fill="#646A73" font-weight="bold" data-role="card-title">✗ IVF-PQ 倒排量化</text>
+<rect x="90" y="181" width="161.9" height="24" rx="12" fill="#F5F6F7" stroke="#DEE0E3" stroke-width="1" data-role="pill"/>
+<text x="171" y="197.2" font-size="12" fill="#646A73" text-anchor="middle" data-role="pill">极致省内存，高召回受限</text>
+<text x="90" y="223.6" font-size="13" fill="#646A73">粗聚类分桶 + 码本查表</text>
+<line x1="60" y1="245" x2="377.3" y2="245" stroke="#EFF0F1" stroke-width="1"/>
+<text x="60" y="279" font-size="14" fill="#646A73">内存占比</text>
+<text x="377.3" y="279" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">原向量的 2%–5%</text>
+<line x1="60" y1="293" x2="377.3" y2="293" stroke="#EFF0F1" stroke-width="1"/>
+<text x="60" y="317" font-size="14" fill="#646A73">Recall@10</text>
+<text x="377.3" y="317" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">0.82–0.90（量化有损）</text>
+<line x1="60" y1="331" x2="377.3" y2="331" stroke="#EFF0F1" stroke-width="1"/>
+<text x="60" y="355" font-size="14" fill="#646A73">点查 p99</text>
+<text x="377.3" y="355" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">2–8 ms（视 nprobe 定）</text>
+<line x1="60" y1="369" x2="377.3" y2="369" stroke="#EFF0F1" stroke-width="1"/>
+<text x="60" y="393" font-size="14" fill="#646A73">闪存依赖</text>
+<text x="377.3" y="393" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">低（全驻内存扫描桶）</text>
+<line x1="60" y1="407" x2="377.3" y2="407" stroke="#EFF0F1" stroke-width="1"/>
+<text x="60" y="431" font-size="14" fill="#646A73">适用定位</text>
+<text x="377.3" y="431" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">对精度宽容的低成本粗筛</text>
+<rect x="421.3" y="128" width="357.3" height="333" rx="12" fill="#F0F4FF" stroke="#C9CDD4" stroke-width="1.5" data-role="card"/>
+<rect x="433.3" y="127" width="333.3" height="3" rx="1.5" fill="#3370FF" data-role="colorline"/>
+<circle cx="452.3" cy="157" r="11" fill="#FFFFFF" stroke="#3370FF" stroke-width="2" data-role="card-id"/>
+<text x="452.3" y="162" font-size="13" fill="#245BDB" font-weight="bold" text-anchor="middle">②</text>
+<text x="471.3" y="168.5" font-size="20" fill="#245BDB" font-weight="bold" data-role="card-title">✓ HNSW（含 SQ8）</text>
+<rect x="471.3" y="181" width="168.2" height="24" rx="12" fill="#E1EAFF" stroke="#82A7FC" stroke-width="1" data-role="pill"/>
+<text x="555.4" y="197.2" font-size="12" fill="#245BDB" text-anchor="middle" data-role="pill">高 QPS 亚毫秒低延迟首选</text>
+<text x="471.3" y="223.6" font-size="13" fill="#646A73">跳表式多层可导航小世界图</text>
+<line x1="441.3" y1="245" x2="758.7" y2="245" stroke="#EFF0F1" stroke-width="1"/>
+<text x="441.3" y="279" font-size="14" fill="#646A73">内存占比</text>
+<text x="758.7" y="279" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">FP32 ＞ 1.05x / SQ8 0.27x</text>
+<line x1="441.3" y1="293" x2="758.7" y2="293" stroke="#EFF0F1" stroke-width="1"/>
+<text x="441.3" y="317" font-size="14" fill="#646A73">Recall@10</text>
+<text x="758.7" y="317" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">0.98+（SQ8 重排保真）</text>
+<line x1="441.3" y1="331" x2="758.7" y2="331" stroke="#EFF0F1" stroke-width="1"/>
+<text x="441.3" y="355" font-size="14" fill="#646A73">点查 p99</text>
+<text x="758.7" y="355" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">0.8–3.0 ms</text>
+<line x1="441.3" y1="369" x2="758.7" y2="369" stroke="#EFF0F1" stroke-width="1"/>
+<text x="441.3" y="393" font-size="14" fill="#646A73">闪存依赖</text>
+<text x="758.7" y="393" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">无（须防缺页抖动）</text>
+<line x1="441.3" y1="407" x2="758.7" y2="407" stroke="#EFF0F1" stroke-width="1"/>
+<text x="441.3" y="431" font-size="14" fill="#646A73">适用定位</text>
+<text x="758.7" y="431" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">千万至亿级核心在线检索</text>
+<rect x="802.7" y="128" width="357.3" height="333" rx="12" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1.5" data-role="card"/>
+<circle cx="833.7" cy="157" r="11" fill="#FFFFFF" stroke="#BBBFC4" stroke-width="2" data-role="card-id"/>
+<text x="833.7" y="162" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">③</text>
+<text x="852.7" y="168.5" font-size="20" fill="#646A73" font-weight="bold" data-role="card-title">✓ DiskANN Vamana</text>
+<rect x="852.7" y="181" width="174.6" height="24" rx="12" fill="#F5F6F7" stroke="#DEE0E3" stroke-width="1" data-role="pill"/>
+<text x="940" y="197.2" font-size="12" fill="#646A73" text-anchor="middle" data-role="pill">十亿级规模单机低成本方案</text>
+<text x="852.7" y="223.6" font-size="13" fill="#646A73">内存 PQ 导航 + SSD 同页共置</text>
+<line x1="822.7" y1="245" x2="1140" y2="245" stroke="#EFF0F1" stroke-width="1"/>
+<text x="822.7" y="279" font-size="14" fill="#646A73">内存占比</text>
+<text x="1140" y="279" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">原向量的 2%–4%</text>
+<line x1="822.7" y1="293" x2="1140" y2="293" stroke="#EFF0F1" stroke-width="1"/>
+<text x="822.7" y="317" font-size="14" fill="#646A73">Recall@10</text>
+<text x="1140" y="317" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">0.95+（4 KiB 扇区精排）</text>
+<line x1="822.7" y1="331" x2="1140" y2="331" stroke="#EFF0F1" stroke-width="1"/>
+<text x="822.7" y="355" font-size="14" fill="#646A73">点查 p99</text>
+<text x="1140" y="355" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">3.0–10.0 ms</text>
+<line x1="822.7" y1="369" x2="1140" y2="369" stroke="#EFF0F1" stroke-width="1"/>
+<text x="822.7" y="393" font-size="14" fill="#646A73">闪存依赖</text>
+<text x="1140" y="393" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">高（单查 24–32 次跳读）</text>
+<line x1="822.7" y1="407" x2="1140" y2="407" stroke="#EFF0F1" stroke-width="1"/>
+<text x="822.7" y="431" font-size="14" fill="#646A73">适用定位</text>
+<text x="1140" y="431" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">本地 NVMe 十亿级知识库</text>
+<text x="40" y="501" font-size="12" fill="#646A73" data-role="source">来源：Faiss (IEEE TBD 2019)、HNSW (TPAMI 2020) 与 DiskANN 论文</text>
+</svg>

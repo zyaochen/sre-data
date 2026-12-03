@@ -1,0 +1,86 @@
+{
+  "type": "graph",
+  "title": "etcd 写请求须串行穿越多数派 WAL 落盘与 bbolt 提交",
+  "subtitle": "从 API Server 发起 Put/Txn 到客户端收到成功响应，磁盘 fsync 与 mmap 页分裂直接决定控制面延迟",
+  "stages": [
+    {
+      "name": "控制面入口",
+      "nodes": [
+        {
+          "id": "apiserver",
+          "title": "kube-apiserver",
+          "sub": "gRPC Put / Txn 写入",
+          "tone": "base"
+        },
+        {
+          "id": "watchers",
+          "title": "Watch 订阅池",
+          "sub": "长连接流式接收增量变更",
+          "tone": "base"
+        }
+      ]
+    },
+    {
+      "name": "Raft 共识落盘",
+      "nodes": [
+        {
+          "id": "wal",
+          "title": "Leader WAL",
+          "sub": "顺序追加日志并 fdatasync",
+          "tone": "main",
+          "emph": true
+        },
+        {
+          "id": "quorum",
+          "title": "Follower 多数派",
+          "sub": "网络复制并各自 WAL 落盘",
+          "tone": "contrast"
+        }
+      ]
+    },
+    {
+      "name": "MVCC 与索引",
+      "nodes": [
+        {
+          "id": "treeindex",
+          "title": "内存 treeIndex",
+          "sub": "多数派确认后映射 revision",
+          "tone": "main"
+        },
+        {
+          "id": "watchhub",
+          "title": "watchableStore",
+          "sub": "匹配 synced / unsynced 流",
+          "tone": "good"
+        }
+      ]
+    },
+    {
+      "name": "bbolt 后端引擎",
+      "nodes": [
+        {
+          "id": "bbolt",
+          "title": "CoW B+Tree",
+          "sub": "批量提交脏页，默认配额 2 GiB",
+          "tone": "risk",
+          "emph": true
+        }
+      ]
+    }
+  ],
+  "edges": [
+    { "from": "apiserver", "to": "wal", "label": "提议" },
+    { "from": "wal", "to": "quorum", "label": "广播" },
+    { "from": "wal", "to": "treeindex", "label": "提交" },
+    { "from": "quorum", "to": "treeindex", "label": "多数派" },
+    { "from": "treeindex", "to": "bbolt", "label": "写页" },
+    { "from": "treeindex", "to": "watchhub", "label": "分发" },
+    { "from": "watchhub", "to": "watchers", "label": "推送", "dashed": true }
+  ],
+  "callout": {
+    "label": "性能死穴",
+    "text": "WAL fsync p99 须 < 10 ms、bbolt backend commit p99 须 < 25 ms；混用慢盘会导致心跳超时与频繁切主",
+    "tone": "risk"
+  },
+  "source": "来源：etcd v3 Documentation (Learning / Data model & Hardware recommendations)"
+}

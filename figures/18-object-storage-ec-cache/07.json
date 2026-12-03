@@ -1,0 +1,42 @@
+{
+  "type": "line",
+  "title": "14 TiB 训练集塞进 10 TiB 缓存池触发循环驱逐，次轮命中率跌至 0%",
+  "subtitle": "顺序/伪随机全量扫描超出 LRU 缓存容量时发生经典扫描颠簸；锁死热子集或扩池至 >= 1.2x 数据集方可收敛",
+  "x": {
+    "labels": ["Warmup", "Epoch 1 中", "Epoch 1 末", "Epoch 2 中", "Epoch 2 末", "Epoch 3", "Epoch 4"],
+    "title": "多轮训练进度"
+  },
+  "y": {
+    "title": "本地 NVMe 块缓存命中率",
+    "min": 0,
+    "max": 105,
+    "unit": "%"
+  },
+  "series": [
+    {
+      "name": "8.0 TiB 数据集（<= 10.0 TiB 缓存池）",
+      "values": [99, 99, 99, 99, 99, 99, 99],
+      "tone": "good",
+      "labels": true
+    },
+    {
+      "name": "14.0 TiB 数据集开启 70% 静态分片锁驻",
+      "values": [71, 71, 71, 71, 71, 71, 71],
+      "tone": "main"
+    },
+    {
+      "name": "14.0 TiB 数据集走纯 LRU（次轮跌至 0%）",
+      "values": [71, 45, 5, 0, 0, 0, 0],
+      "tone": "risk"
+    }
+  ],
+  "notes": [
+    { "series": 2, "index": 3, "text": "LRU 循环驱逐：命中率跌至 0%" }
+  ],
+  "callout": {
+    "label": "防颠簸铁律",
+    "text": "当数据集大于单机本地盘时，须用分布式一致性哈希缓存环（Alluxio / JuiceFS 分布式缓存组）聚合成百 TiB 共享池，切忌每台 GPU 各自独立缓存整份全集",
+    "tone": "main"
+  },
+  "source": "来源：LRU Cyclic Scan 退化模型与分布式训练缓存调优实践"
+}

@@ -1,0 +1,52 @@
+{
+  "type": "table",
+  "title": "PostgreSQL 五档 synchronous_commit 切分延迟与 RPO",
+  "subtitle": "支持在会话或单事务级别 SET LOCAL 动态切换：核心资金流开 remote_apply，高频日志流降为 local",
+  "source": "来源：PostgreSQL 17 Documentation §19.5 Write-Ahead Log & Replication",
+  "columns": [
+    "配置档位",
+    "主库返回客户端前的等待边界",
+    "典型提交延迟",
+    "主库崩溃 RPO",
+    "切读从库立即可见"
+  ],
+  "highlight_row": 4,
+  "tone": "main",
+  "rows": [
+    [
+      "off",
+      "仅写主库 WAL 内存缓冲，wal_writer 周期刷盘",
+      "< 0.1 ms",
+      { "text": "最多丢 3×wal_writer_delay（约 600 ms）", "tone": "risk" },
+      "否（异步滞后）"
+    ],
+    [
+      "local",
+      "主库本地 WAL 完成 fsync 落盘，不等从库",
+      "0.5–2.0 ms",
+      { "text": "主盘损毁丢未传日志（RPO > 0）", "tone": "contrast" },
+      "否（异步滞后）"
+    ],
+    [
+      "remote_write",
+      "主库落盘 + 从库调 write() 进 OS 页缓存",
+      "1.0–3.0 ms",
+      "双机同时掉电才丢数据",
+      "否（尚未回放）"
+    ],
+    [
+      "on（默认）",
+      "主库落盘 + 同步从库 WAL 完成 fsync 落盘",
+      "1.5–5.0 ms",
+      { "text": "单机故障 RPO = 0", "tone": "good", "bold": true },
+      "否（等回放线程）"
+    ],
+    [
+      "remote_apply",
+      "主从 WAL 均落盘 + 从库回放完毕对读快照可见",
+      "2.0–8.0 ms",
+      { "text": "RPO = 0 且强一致读", "tone": "good", "bold": true },
+      { "text": "是（零读延迟）", "tone": "good", "bold": true }
+    ]
+  ]
+}

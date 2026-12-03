@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 420" width="1200" height="420">
+<rect x="0" y="0" width="1200" height="420" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">两阶段分片索引将 10 亿键元数据常驻内存从 1.38 GiB 压至百 MiB</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">对比全量单体加载、放入块缓存不锁顶层与分片索引锁顶层三种 RocksDB 元数据管理模式</text>
+<rect x="40" y="151.2" width="1120" height="170" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="table"/>
+<rect x="41" y="152.2" width="1118" height="43" rx="11" fill="#F5F6F7"/>
+<rect x="41" y="183.2" width="1118" height="12" fill="#F5F6F7"/>
+<rect x="41" y="279.2" width="1118" height="41" rx="11" fill="#F0FBEF"/>
+<rect x="41" y="279.2" width="11" height="11" fill="#F0FBEF"/>
+<rect x="1148" y="279.2" width="11" height="11" fill="#F0FBEF"/>
+<line x1="40" y1="195.2" x2="1160" y2="195.2" stroke="#DEE0E3" stroke-width="1"/>
+<line x1="41" y1="237.2" x2="1159" y2="237.2" stroke="#EFF0F1" stroke-width="1"/>
+<line x1="41" y1="279.2" x2="1159" y2="279.2" stroke="#EFF0F1" stroke-width="1"/>
+<line x1="41" y1="279.2" x2="1159" y2="279.2" stroke="#8EE085" stroke-width="1"/>
+<rect x="40" y="151.2" width="1120" height="170" rx="12" fill="none" stroke="#DEE0E3" stroke-width="1"/>
+<text x="58" y="178.2" font-size="14" fill="#1F2329" font-weight="bold">配置模式</text>
+<text x="367" y="178.2" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">1 亿键 Bloom</text>
+<text x="473.1" y="178.2" font-size="14" fill="#1F2329" font-weight="bold">10 亿键总元数据</text>
+<text x="718.8" y="178.2" font-size="14" fill="#1F2329" font-weight="bold">常驻锁定内存</text>
+<text x="935.7" y="178.2" font-size="14" fill="#1F2329" font-weight="bold">打开新 SST 毛刺</text>
+<text x="58" y="221.1" font-size="14" fill="#1F2329">单体加载并全量常驻</text>
+<text x="367" y="221.1" font-size="14" fill="#1F2329" text-anchor="middle">114.3 MiB</text>
+<text x="473.1" y="221.1" font-size="14" fill="#D83931" font-weight="bold">1.38 GiB</text>
+<text x="718.8" y="221.1" font-size="14" fill="#D83931" font-weight="bold">1.38 GiB 易 OOM</text>
+<text x="935.7" y="221.1" font-size="14" fill="#1F2329">集中加载数 MiB 卡顿</text>
+<text x="58" y="263.1" font-size="14" fill="#1F2329">单体进缓存且不锁驻</text>
+<text x="367" y="263.1" font-size="14" fill="#1F2329" text-anchor="middle">114.3 MiB</text>
+<text x="473.1" y="263.1" font-size="14" fill="#1F2329">1.38 GiB</text>
+<text x="718.8" y="263.1" font-size="14" fill="#1F2329">0 MiB (全靠竞争)</text>
+<text x="935.7" y="263.1" font-size="14" fill="#D46B08" font-weight="bold">大块驱逐致读 p99 跳变</text>
+<text x="58" y="305.1" font-size="14" fill="#2EA121" font-weight="bold">分片索引 + 锁顶层目录</text>
+<text x="367" y="305.1" font-size="14" fill="#2EA121" font-weight="bold" text-anchor="middle">114.3 MiB</text>
+<text x="473.1" y="305.1" font-size="14" fill="#2EA121" font-weight="bold">1.38 GiB (切 4 KiB 块)</text>
+<text x="718.8" y="305.1" font-size="14" fill="#2EA121" font-weight="bold">＜ 64 MiB 顶层常驻</text>
+<text x="935.7" y="305.1" font-size="14" fill="#2EA121" font-weight="bold">按需读 4 KiB 无毛刺</text>
+<text x="40" y="396" font-size="12" fill="#646A73" data-role="source">来源：RocksDB Partitioned Index/Filters 文档与 tools/arith.py bloom 复算</text>
+</svg>

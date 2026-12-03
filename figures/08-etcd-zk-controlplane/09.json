@@ -1,0 +1,49 @@
+{
+  "type": "tree",
+  "title": "元数据控制面异常按配额锁死、落盘毛刺、查询内存、会话闪断四路定界",
+  "subtitle": "遇到 K8s API 超时、etcd 拒绝写入或 ZooKeeper 临时节点集体掉线时的五分钟应急定位树",
+  "source": "来源：本文第 6 章 12 步量化排障 Runbook 汇总",
+  "root": {
+    "label": "控制面超时 / 不可写",
+    "sub": "etcd / ZooKeeper 告警",
+    "tone": "main",
+    "children": [
+      {
+        "label": "报 mvcc: database space exceeded",
+        "sub": "触发 NOSPACE 只读保护",
+        "tone": "risk",
+        "children": [
+          { "label": "立即 Compact 压缩", "sub": "清理历史 revision" },
+          { "label": "先从后主 Defrag + Disarm", "sub": "回收空洞并解除告警" }
+        ]
+      },
+      {
+        "label": "频繁切主 / 请求慢",
+        "sub": "核查磁盘与同城网络",
+        "tone": "contrast",
+        "children": [
+          { "label": "wal_fsync p99 > 10 ms", "sub": "迁独占本地 NVMe 盘" },
+          { "label": "Peer RTT > 50 ms", "sub": "调高 heartbeat / election" }
+        ]
+      },
+      {
+        "label": "RSS 暴涨与 OOM",
+        "sub": "审计 LIST 与 Watch 流",
+        "tone": "base",
+        "children": [
+          { "label": "绕过缓存全量 LIST", "sub": "改 resourceVersion=0 + 分页" },
+          { "label": "APF 限流未拦截慢查", "sub": "收紧并发席位隔离烂请求" }
+        ]
+      },
+      {
+        "label": "ZK 节点集体闪断",
+        "sub": "排查 GC 与惊群放大",
+        "tone": "base",
+        "children": [
+          { "label": "JVM STW GC 超越会话", "sub": "切 ZGC/G1 并放宽 Timeout" },
+          { "label": "千端 getChildren 惊群", "sub": "拆分子目录并加 Observer" }
+        ]
+      }
+    ]
+  }
+}

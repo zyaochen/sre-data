@@ -1,0 +1,40 @@
+{
+  "type": "line",
+  "title": "谓词选择率跌破 1% 时，传统前后置过滤召回双双跳水",
+  "subtitle": "固定 M=16、候选池 k'=100 的示意基准：ACORN 与租户子图跨越全选择率区间守住 94%+ 召回率",
+  "source": "来源：ACORN (SIGMOD 2024) 过滤退化规律与本文第 2.1 节算例",
+  "x": {
+    "labels": ["50%", "20%", "10%", "5%", "1%", "0.2%", "0.05%"],
+    "title": "标量过滤谓词选择率 s（从高到低）"
+  },
+  "y": {
+    "title": "Recall@10",
+    "min": 0,
+    "max": 105,
+    "unit": "%"
+  },
+  "series": [
+    {
+      "name": "ACORN / Partition Key 子图",
+      "values": [98, 98, 97, 97, 96, 95, 94],
+      "tone": "good",
+      "labels": true
+    },
+    {
+      "name": "朴素前置过滤（图断连）",
+      "values": [98, 96, 91, 78, 49, 24, 11],
+      "tone": "contrast",
+      "labels": false
+    },
+    {
+      "name": "后置过滤（Top-100 截断）",
+      "values": [98, 97, 95, 86, 42, 8, 2],
+      "tone": "risk",
+      "labels": false
+    }
+  ],
+  "notes": [
+    { "series": 2, "index": 5, "text": "s=0.2% 召回仅 8%" },
+    { "series": 1, "index": 4, "text": "s=1% 召回 49%" }
+  ]
+}

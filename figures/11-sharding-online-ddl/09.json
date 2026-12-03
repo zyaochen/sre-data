@@ -1,0 +1,49 @@
+{
+  "type": "tree",
+  "title": "分片与在线 DDL 异常按倾斜、迁移、锁队、延迟四路收敛",
+  "subtitle": "线上遇到单库打满、切流对账不一致或表变更阻塞全站连接时，按四条定界路径秒级止血",
+  "source": "来源：DATA-11 第 6 章 12 步排障清单汇总",
+  "root": {
+    "label": "分片与变更线上告警",
+    "sub": "5 分钟止血定界",
+    "tone": "main",
+    "children": [
+      {
+        "label": "单分片吞吐冲顶",
+        "sub": "倾斜度 > 3.0x",
+        "tone": "base",
+        "children": [
+          { "label": "查 Top 大租户热键", "sub": "加随机盐拆桶或独立片" },
+          { "label": "查无分片键扇出 SQL", "sub": "熔断广播查询补映射表" }
+        ]
+      },
+      {
+        "label": "拆片迁移对账漂移",
+        "sub": "延迟或校验异常",
+        "tone": "base",
+        "children": [
+          { "label": "核对 GTID / LSN 水位", "sub": "延迟 > 1 s 禁执行切流" },
+          { "label": "切换后异常秒级回退", "sub": "启用 72 h 反向复制流" }
+        ]
+      },
+      {
+        "label": "MDL 锁打满连接池",
+        "sub": "Waiting for MDL",
+        "tone": "risk",
+        "children": [
+          { "label": "优先杀阻塞队列 DDL", "sub": "秒级放行后续读写请求" },
+          { "label": "再清理未提交长事务", "sub": "补 lock_wait_timeout=2" }
+        ]
+      },
+      {
+        "label": "gh-ost 追平卡死或满盘",
+        "sub": "延迟抖动 / 空间告警",
+        "tone": "contrast",
+        "children": [
+          { "label": "Socket 调大休眠节流", "sub": "保从库延迟 < 1000 ms" },
+          { "label": "预留 > 2.2x 表空间", "sub": "满盘风险写 panic-flag" }
+        ]
+      }
+    ]
+  }
+}

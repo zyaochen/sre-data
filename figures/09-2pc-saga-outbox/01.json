@@ -1,0 +1,68 @@
+{
+  "type": "layers",
+  "title": "跨服务一致性靠五层防线收敛，单靠协议无法兜底",
+  "subtitle": "从入口去重、状态机编排、同库原子事件、顺序流投递到流批双路对账，逐层闭合丢单与重扣缺口",
+  "source": "来源：Kleppmann DDIA、Debezium 与 Stripe 幂等架构整理",
+  "layers": [
+    {
+      "name": "入口幂等层",
+      "note": "防重试重扣",
+      "tone": "main",
+      "items": [
+        { "label": "Idempotency-Key", "sub": "24 h 窗口去重" },
+        { "label": "SHA-256 指纹", "sub": "拦截篡改复用" },
+        { "label": "唯一索引抢占", "sub": "并发返回 409" }
+      ]
+    },
+    {
+      "name": "业务编排层",
+      "note": "拆跨网长锁",
+      "tone": "base",
+      "items": [
+        { "label": "Saga 编排器", "sub": "正向重试+补偿" },
+        { "label": "PENDING 语义锁", "sub": "隔离中间脏态" },
+        { "label": "TCC 状态防线", "sub": "防空回滚与悬挂" }
+      ]
+    },
+    {
+      "name": "原子发件层",
+      "note": "消灭双写窗",
+      "tone": "base",
+      "items": [
+        { "label": "业务表本地写", "sub": "4.00 ms 短事务" },
+        { "label": "Outbox 事件表", "sub": "共享同库 WAL" },
+        { "label": "Debezium CDC", "sub": "尾随日志解析" }
+      ]
+    },
+    {
+      "name": "可靠投递层",
+      "note": "至少一次达",
+      "tone": "base",
+      "items": [
+        { "label": "Kafka 分区保序", "sub": "acks=all 落盘" },
+        { "label": "消费端判重表", "sub": "event_id 唯一键" },
+        { "label": "死信隔离队列", "sub": "超限熔断告警" }
+      ]
+    },
+    {
+      "name": "实时对账层",
+      "note": "终极核对网",
+      "tone": "good",
+      "items": [
+        { "label": "T+0 流式对账", "sub": "120 s 窗口核对" },
+        { "label": "T+1 全量对账", "sub": "100% 流水覆盖" },
+        { "label": "差错自动冻结", "sub": "容忍度 0 单" }
+      ]
+    }
+  ],
+  "side": {
+    "title": "四个数据维度",
+    "tone": "contrast",
+    "items": [
+      "持久与事务",
+      "复制与共识",
+      "吞吐与放大",
+      "分片与恢复"
+    ]
+  }
+}

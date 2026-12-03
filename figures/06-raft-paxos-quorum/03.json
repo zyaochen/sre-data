@@ -1,0 +1,35 @@
+{
+  "type": "graph",
+  "title": "跨 2 机房 2-1 摆位必败于大机房断电，3 机房 2-2-1 靠次近区定延迟",
+  "subtitle": "上方双机房死于多数派同军覆没；下方跨三地 5 副本以 35 ms 次近机房达成法定人数并容忍任一机房全灭",
+  "source": "来源：CockroachDB 与 Spanner 多地域多数派拓扑规范",
+  "stages": [
+    {
+      "name": "主力写入机房",
+      "nodes": [
+        { "id": "az2_a", "title": "双机房 AZ1", "sub": "部署 2 副本（含主）", "tone": "risk" },
+        { "id": "reg3_w", "title": "美西 Region1", "sub": "2 副本（含主，2 ms）", "tone": "main" }
+      ]
+    },
+    {
+      "name": "次近协同机房",
+      "nodes": [
+        { "id": "az2_b", "title": "双机房 AZ2", "sub": "仅剩 1 副本 (< 2)", "tone": "risk" },
+        { "id": "reg3_c", "title": "美中 Region2", "sub": "2 副本（RTT 35 ms）", "tone": "main" }
+      ]
+    },
+    {
+      "name": "远端仲裁与故障结局",
+      "nodes": [
+        { "id": "out_dead", "title": "AZ1 断电即停摆", "sub": "1/3 凑不够多数派", "tone": "risk", "emph": true },
+        { "id": "reg3_e", "title": "美东 1 副本 (70 ms)", "sub": "提交 35 ms，任挂一区仍活", "tone": "good", "emph": true }
+      ]
+    }
+  ],
+  "edges": [
+    { "from": "az2_a", "to": "az2_b", "label": "AZ1 整区故障" },
+    { "from": "az2_b", "to": "out_dead", "label": "自动切主失败" },
+    { "from": "reg3_w", "to": "reg3_c", "label": "凑齐 3/5 即提交" },
+    { "from": "reg3_c", "to": "reg3_e", "label": "美西挂剩 2+1=3" }
+  ]
+}

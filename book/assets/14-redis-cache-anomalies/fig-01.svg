@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 462.1" width="1200" height="462.1">
+<rect x="0" y="0" width="1200" height="462.1" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">Redis I/O 多线程仅卸载收发包，命令执行一旦阻塞仍卡死全核</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">Redis 6.0+ / Valkey 多线程读写 Socket，但内存状态机修改在主事件循环严格串行</text>
+<text x="144" y="143" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">并发连接接入</text>
+<text x="448" y="143" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">I/O 读写线程池</text>
+<text x="752" y="143" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">单线程串行咽喉</text>
+<text x="1056" y="143" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">bio 异步卸载池</text>
+<polyline points="252,190.5 330,190.5" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="330,184.5 340,190.5 330,196.5" fill="#8F959E"/>
+<polyline points="556,190.5 634,190.5" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="634,184.5 644,190.5 634,196.5" fill="#8F959E"/>
+<polyline points="860,190.5 938,190.5" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="938,184.5 948,190.5 938,196.5" fill="#8F959E"/>
+<polyline points="714.6,227 714.6,370.1 485.4,370.1 485.4,358.1" fill="none" stroke="#8F959E" stroke-width="2" stroke-dasharray="6 4"/>
+<polygon points="479.4,358.1 485.4,348.1 491.4,358.1" fill="#8F959E"/>
+<polyline points="752,227 752,265" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="746,265 752,275 758,265" fill="#8F959E"/>
+<rect x="40" y="158" width="208" height="65" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="node"/>
+<text x="144" y="185.9" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">万级客户端</text>
+<text x="144" y="205.7" font-size="12" fill="#646A73" text-anchor="middle">epoll_wait 多路复用</text>
+<rect x="344" y="158" width="208" height="65" rx="8" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="node"/>
+<text x="448" y="185.9" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">并行读与解析</text>
+<text x="448" y="205.7" font-size="12" fill="#646A73" text-anchor="middle">io-threads 4 拆请求</text>
+<rect x="344" y="279.1" width="208" height="65" rx="8" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="node"/>
+<text x="448" y="307" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">并行写回包</text>
+<text x="448" y="326.8" font-size="12" fill="#646A73" text-anchor="middle">分担大流量 Socket 写</text>
+<rect x="648" y="158" width="208" height="65" rx="8" fill="#FEF1F1" stroke="#F54A45" stroke-width="2" data-role="node"/>
+<text x="752" y="185.9" font-size="14" fill="#D83931" font-weight="bold" text-anchor="middle">主线程执行器</text>
+<text x="752" y="205.7" font-size="12" fill="#646A73" text-anchor="middle">O(N) 慢命令 / Lua / DEL</text>
+<rect x="648" y="279" width="208" height="65" rx="8" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1.5" data-role="node"/>
+<text x="752" y="306.9" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">系统调用阻塞</text>
+<text x="752" y="326.7" font-size="12" fill="#646A73" text-anchor="middle">fork 拷页表 / 慢盘 write</text>
+<rect x="952" y="158" width="208" height="65" rx="8" fill="#F0FBEF" stroke="#8EE085" stroke-width="1.5" data-role="node"/>
+<text x="1056" y="185.9" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">lazyfree 与刷盘</text>
+<text x="1056" y="205.7" font-size="12" fill="#646A73" text-anchor="middle">UNLINK / everysec fsync</text>
+<text x="291" y="181.5" font-size="12" fill="#646A73" text-anchor="middle">RESP 请求</text>
+<text x="595" y="181.5" font-size="12" fill="#646A73" text-anchor="middle">命令队列</text>
+<text x="600" y="361.1" font-size="12" fill="#646A73" text-anchor="middle">写缓冲区</text>
+<text x="760" y="250" font-size="12" fill="#646A73">同步陷阱</text>
+<text x="899" y="181.5" font-size="12" fill="#646A73" text-anchor="middle">异步摘除</text>
+<text x="40" y="438.1" font-size="12" fill="#646A73" data-role="source">来源：Redis 7.2 / Valkey 8.0 事件循环与 bio 后台线程源码架构</text>
+</svg>

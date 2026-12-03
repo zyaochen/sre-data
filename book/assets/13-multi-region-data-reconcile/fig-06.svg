@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 526" width="1200" height="526">
+<rect x="0" y="0" width="1200" height="526" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">按业务代数属性选型多活冲突合并策略，禁对余额套用 LWW</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">五类跨地域多写与容灾状态同步机制的一致性前提、元数据开销与适用边界对比</text>
+<rect x="40" y="128" width="1120" height="334" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="table"/>
+<rect x="41" y="129" width="1118" height="43" rx="11" fill="#F5F6F7"/>
+<rect x="41" y="160" width="1118" height="12" fill="#F5F6F7"/>
+<rect x="41" y="172" width="1118" height="42" fill="#F0F4FF"/>
+<line x1="40" y1="172" x2="1160" y2="172" stroke="#DEE0E3" stroke-width="1"/>
+<line x1="41" y1="214" x2="1159" y2="214" stroke="#EFF0F1" stroke-width="1"/>
+<line x1="41" y1="276" x2="1159" y2="276" stroke="#EFF0F1" stroke-width="1"/>
+<line x1="41" y1="338" x2="1159" y2="338" stroke="#EFF0F1" stroke-width="1"/>
+<line x1="41" y1="400" x2="1159" y2="400" stroke="#EFF0F1" stroke-width="1"/>
+<line x1="41" y1="172" x2="1159" y2="172" stroke="#82A7FC" stroke-width="1"/>
+<line x1="41" y1="214" x2="1159" y2="214" stroke="#82A7FC" stroke-width="1"/>
+<rect x="40" y="128" width="1120" height="334" rx="12" fill="none" stroke="#DEE0E3" stroke-width="1"/>
+<text x="58" y="155" font-size="14" fill="#1F2329" font-weight="bold">合并与路由机制</text>
+<text x="242.2" y="155" font-size="14" fill="#1F2329" font-weight="bold">核心依赖前提</text>
+<text x="447" y="155" font-size="14" fill="#1F2329" font-weight="bold">双区并发写行为</text>
+<text x="749.4" y="155" font-size="14" fill="#1F2329" font-weight="bold">附加存储开销</text>
+<text x="938.7" y="155" font-size="14" fill="#1F2329" font-weight="bold">典型适用业务</text>
+<text x="58" y="197.9" font-size="14" fill="#245BDB" font-weight="bold">单元独占单写</text>
+<text x="242.2" y="197.9" font-size="14" fill="#245BDB" font-weight="bold">uid 归属表 + epoch</text>
+<text x="447" y="197.9" font-size="14" fill="#245BDB" font-weight="bold">网关收敛至单区，零并发写冲突</text>
+<text x="749.4" y="197.9" font-size="14" fill="#245BDB" font-weight="bold">路由版本号 8 B</text>
+<text x="938.7" y="197.9" font-size="14" fill="#245BDB" font-weight="bold">核心订单、支付余额</text>
+<text x="58" y="249.9" font-size="14" fill="#1F2329">LWW 最后写胜出</text>
+<text x="242.2" y="238.9" font-size="14" fill="#1F2329">NTP / PTP 物理</text>
+<text x="242.2" y="260.9" font-size="14" fill="#1F2329">时钟</text>
+<text x="447" y="249.9" font-size="14" fill="#1F2329">按时间戳覆盖，时钟偏斜静默丢写</text>
+<text x="749.4" y="249.9" font-size="14" fill="#1F2329">每行 8 B 时间戳</text>
+<text x="938.7" y="249.9" font-size="14" fill="#1F2329">幂等个人资料、状态快照</text>
+<text x="58" y="300.9" font-size="14" fill="#1F2329">PN-Counter</text>
+<text x="58" y="322.9" font-size="14" fill="#1F2329">计数</text>
+<text x="242.2" y="311.9" font-size="14" fill="#1F2329">加减满足结合交换律</text>
+<text x="447" y="300.9" font-size="14" fill="#1F2329">分 Region 独立累加 P/N 槽零</text>
+<text x="447" y="322.9" font-size="14" fill="#1F2329">丢写</text>
+<text x="749.4" y="311.9" font-size="14" fill="#1F2329">2×N 个 64-bit 槽</text>
+<text x="938.7" y="300.9" font-size="14" fill="#1F2329">点赞数、阅读量、配额</text>
+<text x="938.7" y="322.9" font-size="14" fill="#1F2329">统计</text>
+<text x="58" y="373.9" font-size="14" fill="#1F2329">OR-Set 集合</text>
+<text x="242.2" y="373.9" font-size="14" fill="#1F2329">全局唯一写入 Tag</text>
+<text x="447" y="373.9" font-size="14" fill="#1F2329">并发增删按 Add-Wins 确定收敛</text>
+<text x="749.4" y="373.9" font-size="14" fill="#1F2329">元素附带唯一 Tag</text>
+<text x="938.7" y="362.9" font-size="14" fill="#1F2329">购物车、收藏夹、群成</text>
+<text x="938.7" y="384.9" font-size="14" fill="#1F2329">员表</text>
+<text x="58" y="435.9" font-size="14" fill="#1F2329">Saga / TCC 补偿</text>
+<text x="242.2" y="435.9" font-size="14" fill="#1F2329">幂等键 + 冲正接口</text>
+<text x="447" y="435.9" font-size="14" fill="#1F2329">本地预扣额度，失败异步回滚冲正</text>
+<text x="749.4" y="424.9" font-size="14" fill="#1F2329">独立事务状态日</text>
+<text x="749.4" y="446.9" font-size="14" fill="#1F2329">志表</text>
+<text x="938.7" y="424.9" font-size="14" fill="#1F2329">跨单元转账、全局库存</text>
+<text x="938.7" y="446.9" font-size="14" fill="#1F2329">扣减</text>
+<text x="40" y="502" font-size="12" fill="#646A73" data-role="source">来源：Shapiro et al. (2011) CRDT 综述与分布式事务工程实践</text>
+</svg>

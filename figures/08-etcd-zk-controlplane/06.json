@@ -1,0 +1,39 @@
+{
+  "type": "compare",
+  "title": "etcd 与 ZooKeeper 在存储引擎、观察机制与容量边界上的取舍",
+  "subtitle": "理解两者底层架构差异，避免把内存目录树用法搬进 MVCC 磁盘引擎，或忽略一次性 Watch 盲区",
+  "cards": [
+    {
+      "id": "①",
+      "icon": "✓",
+      "title": "etcd v3（Raft + MVCC bbolt）",
+      "subtitle": "Kubernetes 与现代云原生控制面事实标准底座",
+      "tone": "main",
+      "primary": true,
+      "verdict": "流式历史版本订阅，严守 8 GiB 配额",
+      "rows": [
+        ["存储模型", "扁平有序键空间 + mmap bbolt B+Tree 持久化"],
+        ["全局版本", "64 位单调 revision（支持历史快照回溯）"],
+        ["订阅语义", "gRPC 持久流，按指定 revision 续订不漏事件"],
+        ["容量上限", "默认配额 2 GiB（上限 8 GiB），单请求 1.5 MiB"],
+        ["读扩展", "API Server Watch Cache 卸载 / Learner 同步"]
+      ]
+    },
+    {
+      "id": "②",
+      "icon": "✓",
+      "title": "ZooKeeper（ZAB + 内存 DataTree）",
+      "subtitle": "Kafka 早期版本、Hadoop/HBase/ClickHouse 经典协调器",
+      "tone": "base",
+      "verdict": "常驻 JVM 堆内存，警惕 GC 与一次性通知",
+      "rows": [
+        ["存储模型", "层级目录 znode 全量驻留 JVM 堆 + 磁盘事务日志"],
+        ["全局版本", "64 位 zxid（高 32 位 epoch + 低 32 位计数器）"],
+        ["订阅语义", "一次性触发（One-shot），重注册前有事件空窗"],
+        ["容量上限", "受 JVM 堆制约，jute.maxbuffer 默认硬卡 1 MiB"],
+        ["读扩展", "Observer 无投票权节点水平扩展本地读与监听"]
+      ]
+    }
+  ],
+  "source": "来源：etcd v3 vs ZooKeeper Architecture Documentation 整理"
+}

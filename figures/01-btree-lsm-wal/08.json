@@ -1,0 +1,39 @@
+{
+  "type": "table",
+  "title": "O_DIRECT 自管缓冲池规避双重缓存与 mmap 缺页失控陷阱",
+  "subtitle": "数据库访问底层文件的三种内核路径对比；绿色列为生产自管内存引擎标准做法",
+  "source": "来源：Crotty, Leis & Pavlo（CIDR 2022）与 Linux VFS 文档",
+  "columns": [
+    "评估维度",
+    "Buffered I/O",
+    "mmap 内存映射",
+    "O_DIRECT + 自管缓冲池"
+  ],
+  "rows": [
+    [
+      "内存双重缓存",
+      { "text": "2x 重复驻留", "tone": "risk" },
+      "共享页表无拷贝",
+      { "text": "0 内核数据页缓存", "tone": "good" }
+    ],
+    [
+      "WAL 先行落盘契约",
+      "依赖引擎显式 fsync",
+      { "text": "OS 随时偷刷脏页破契约", "tone": "risk" },
+      { "text": "引擎按 LSN 严控刷脏", "tone": "good" }
+    ],
+    [
+      "介质 I/O 报错处理",
+      { "text": "旧内核重调 fsync 吞 EIO", "tone": "risk" },
+      { "text": "缺页抛 SIGBUS 杀进程", "tone": "risk" },
+      "读写调用即时返回错误码"
+    ],
+    [
+      "超内存随机读吞吐",
+      "受 dirty_ratio 回写阻塞",
+      { "text": "TLB Shootdown 跌至 1/10", "tone": "risk" },
+      { "text": "异步队列稳定可预期", "tone": "good" }
+    ]
+  ],
+  "highlight_col": 3
+}

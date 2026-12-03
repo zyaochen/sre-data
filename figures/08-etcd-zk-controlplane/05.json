@@ -1,0 +1,26 @@
+{
+  "type": "sequence",
+  "title": "JVM 15 s Full GC 超越会话阈值会引爆千级客户端惊群风暴",
+  "subtitle": "ZooKeeper 一次性 Watcher 叠加临时节点闪断，将单机 GC 毛刺放大为 O(N²) 级别的全网流量洪峰",
+  "actors": [
+    { "name": "服务节点 A", "sub": "发生 15 s GC", "tone": "risk" },
+    { "name": "ZK Leader", "sub": "Timeout = 10 s", "tone": "main" },
+    { "name": "临时节点树", "sub": "/svc/node-A", "tone": "contrast" },
+    { "name": "1000 订阅端", "sub": "注册 getChildren", "tone": "base" }
+  ],
+  "messages": [
+    { "from": "服务节点 A", "to": "服务节点 A", "text": "陷入 15 s JVM STW Full GC，心跳中断" },
+    { "from": "ZK Leader", "to": "临时节点树", "text": "t = 10 s 判定过期，提议删除 /svc/node-A" },
+    { "from": "临时节点树", "to": "1000 订阅端", "text": "广播 1000 条 NodeChildrenChanged 通知" },
+    { "from": "1000 订阅端", "to": "ZK Leader", "text": "1000 客户端同时调 getChildren 并重绑 Watch！" },
+    { "from": "ZK Leader", "to": "1000 订阅端", "text": "全量返回剩余 999 个节点列表（带宽激增）", "reply": true },
+    { "from": "服务节点 A", "to": "ZK Leader", "text": "t = 15 s GC 结束，收到 SessionExpired" },
+    { "from": "服务节点 A", "to": "临时节点树", "text": "重建会话并重新注册 /svc/node-A" },
+    { "from": "临时节点树", "to": "1000 订阅端", "text": "再次触发 1000 路通知与第二轮全量拉取！" }
+  ],
+  "sections": [
+    { "at": 1, "label": "第一波冲击：会话超时删临时节点引发千端并发拉取" },
+    { "at": 5, "label": "第二波冲击：节点苏醒重注册在数秒内二次引爆惊群" }
+  ],
+  "source": "来源：Apache ZooKeeper Internals (Watches & Sessions) 与生产惊群效应分析"
+}

@@ -1,0 +1,49 @@
+{
+  "type": "tree",
+  "title": "存储引擎写停顿、丢数与坏页告警的四路定界树",
+  "subtitle": "值班遇提交毛刺、崩溃损坏或磁盘写穿时，按持久契约、B+Tree、LSM 与 I/O 路径逐项收敛",
+  "source": "来源：DATA-01 第 6 章 12 步排障清单汇总",
+  "root": {
+    "label": "存储引擎告警",
+    "sub": "停顿 / 坏页 / 丢单",
+    "tone": "main",
+    "children": [
+      {
+        "label": "持久化与崩溃丢数",
+        "sub": "WAL / fsync 契约",
+        "tone": "risk",
+        "children": [
+          { "label": "核查双 1 与同步提交", "sub": "trx_commit=1 · sync_binlog=1" },
+          { "label": "查 EIO 与数据校验和", "sub": "data_checksums · PANIC" }
+        ]
+      },
+      {
+        "label": "B+Tree 随机写抖动",
+        "sub": "页分裂与半页防护",
+        "tone": "base",
+        "children": [
+          { "label": "治理无序 UUID 主键", "sub": "改 UUIDv7 降 50% 分裂" },
+          { "label": "核查双写与全页写", "sub": "禁关 dblwr / full_page_writes" }
+        ]
+      },
+      {
+        "label": "LSM 停顿与空读",
+        "sub": "Flush / Compaction",
+        "tone": "base",
+        "children": [
+          { "label": "查 L0 文件堆积阈值", "sub": "L0 >= 20 触发减速与停写" },
+          { "label": "配齐 10 bits Bloom", "sub": "省掉 99% 不存在键读盘" }
+        ]
+      },
+      {
+        "label": "内核 I/O 路径失配",
+        "sub": "O_DIRECT 与 mmap",
+        "tone": "base",
+        "children": [
+          { "label": "开 O_DIRECT 限脏页", "sub": "禁双重缓存与回写冻结" },
+          { "label": "规避超内存 mmap", "sub": "防 TLB 风暴与 SIGBUS" }
+        ]
+      }
+    ]
+  }
+}

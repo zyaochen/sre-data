@@ -1,0 +1,39 @@
+{
+  "type": "table",
+  "title": "四种分布式时间与定序方案在硬件依赖与尾延迟上的取舍",
+  "subtitle": "没有免费的全序时钟：省掉原子钟硬件，就必须在跨区读重启（Read Restart）或网络交互上付代价",
+  "columns": ["定序方案", "典型时钟误差界", "专有硬件依赖", "读写延迟代价", "越界保护护栏"],
+  "rows": [
+    [
+      "NTP + 墙上时钟 LWW",
+      { "text": "10–100 ms（公网更高）", "tone": "risk" },
+      "无（通用服务器）",
+      "零额外等待",
+      { "text": "无！时钟偏快方静默吞噬新写", "tone": "risk", "bold": true }
+    ],
+    [
+      "Raft ReadIndex / Lease",
+      "单调钟频偏 ≤ 500 ppm",
+      "无（依赖多数派或租约）",
+      "ReadIndex 需 1 次心跳 RTT",
+      "CheckQuorum + 单调时钟检查"
+    ],
+    [
+      "Spanner TrueTime",
+      { "text": "ε = 1–7 ms（PTP 亚毫秒）", "tone": "good" },
+      "机房 GPS 天线 + 铷原子钟",
+      "写提交强制等待 2ε（2–14 ms）",
+      "本机失步 ε 飙升自动摘除节点"
+    ],
+    [
+      "混合逻辑时钟（HLC）",
+      "max_offset = 250–500 ms",
+      "无（通用 NTP/chrony）",
+      "不确定窗内触发 Read Restart",
+      { "text": "偏移超 max_offset 进程自杀防脏读", "tone": "main", "bold": true }
+    ]
+  ],
+  "highlight_row": 3,
+  "tone": "main",
+  "source": "来源：Spanner (OSDI 2012)、Kulkarni HLC (2014) 与 CockroachDB 架构文档"
+}

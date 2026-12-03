@@ -1,0 +1,26 @@
+{
+  "type": "sequence",
+  "title": "只设客户端超时不杀服务端查询，重试会让库内并发成倍叠加",
+  "subtitle": "上半段展示缺失服务端超时导致的幽灵查询堆积；下半段展示服务端 800 ms 硬超时与代理熔断",
+  "source": "来源：PostgreSQL statement_timeout / MySQL max_execution_time 与重试雪崩机理",
+  "actors": [
+    { "name": "上游调用方", "sub": "超时 1000 ms 重试", "tone": "base" },
+    { "name": "连接代理层", "sub": "ProxySQL / PgBouncer", "tone": "main" },
+    { "name": "数据库引擎", "sub": "执行线程与锁", "tone": "risk" }
+  ],
+  "sections": [
+    { "at": 0, "label": "反例：无服务端超时，客户端 1000 ms 断开重发致 3 倍并发堆积" },
+    { "at": 5, "label": "正例：服务端 800 ms 硬斩尾 + 指纹熔断，秒级释放连接池" }
+  ],
+  "messages": [
+    { "from": "上游调用方", "to": "连接代理层", "text": "t=0 ms 发起慢查询 #1" },
+    { "from": "连接代理层", "to": "数据库引擎", "text": "占用连接 #1 (需跑 3000 ms)" },
+    { "from": "上游调用方", "to": "连接代理层", "text": "t=1000 ms 客户端超时，立刻发重试 #2" },
+    { "from": "连接代理层", "to": "数据库引擎", "text": "旧 #1 未停，叠加 #2 与 t=2000 ms #3 跑满 CPU" },
+    { "from": "数据库引擎", "to": "连接代理层", "text": "t=3000 ms 算完 #1 结果已无人接收 (纯废功)", "reply": true },
+    { "from": "上游调用方", "to": "连接代理层", "text": "t=0 ms 发起同类异常慢查询" },
+    { "from": "连接代理层", "to": "数据库引擎", "text": "带 max_execution_time=800 ms 执行" },
+    { "from": "数据库引擎", "to": "连接代理层", "text": "t=800 ms 主动中止查询并释放锁与连接", "reply": true },
+    { "from": "连接代理层", "to": "上游调用方", "text": "触发规则熔断快速报错，保护正常快查询", "reply": true }
+  ]
+}

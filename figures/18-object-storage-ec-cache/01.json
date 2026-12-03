@@ -1,0 +1,65 @@
+{
+  "type": "layers",
+  "title": "超大规模对象存储拆分强一致元数据与不可变纠删码数据面",
+  "subtitle": "从上到下依次为万卡并行负载、分布式 NVMe 缓存层、前缀限流网关、强一致元数据分片与跨机架纠删码块池",
+  "source": "来源：Bornholt et al. (SOSP 2023 AWS S3 ShardStore) 与 JuiceFS 架构文档",
+  "layers": [
+    {
+      "name": "计算负载层",
+      "note": "4,096 卡并发",
+      "tone": "base",
+      "items": [
+        { "label": "Checkpoint 并发写", "sub": "数百 GB 至数 TB 状态秒级落盘" },
+        { "label": "多轮 Epoch 样本读", "sub": "高并发随机切片与顺序流" }
+      ]
+    },
+    {
+      "name": "NVMe 缓存层",
+      "note": "吸收重复读",
+      "tone": "good",
+      "items": [
+        { "label": "JuiceFS / Alluxio", "sub": "64 MiB Chunk / 4 MiB Block" },
+        { "label": "本地 NVMe RAID0", "sub": "warmup 预热消除首轮冷抖动" },
+        { "label": "Mountpoint for S3", "sub": "顺序流直通免双份页缓存" }
+      ]
+    },
+    {
+      "name": "路由限流层",
+      "note": "按前缀分区",
+      "tone": "contrast",
+      "items": [
+        { "label": "单前缀速率阈值", "sub": "3,500 PUT/s · 5,500 GET/s" },
+        { "label": "超限保护响应", "sub": "HTTP 503 SlowDown 退避" },
+        { "label": "分段并发传输", "sub": "8–16 MiB Range 并行拉取" }
+      ]
+    },
+    {
+      "name": "元数据索引层",
+      "note": "Raft 强一致",
+      "tone": "main",
+      "items": [
+        { "label": "键范围分片 KV", "sub": "ShardStore LSM 引擎" },
+        { "label": "写后读强一致", "sub": "Complete 原子切换条带指针" }
+      ]
+    },
+    {
+      "name": "纠删数据层",
+      "note": "不可变追加",
+      "tone": "base",
+      "items": [
+        { "label": "RS(8+4) / RS(12+4)", "sub": "1.33x–1.50x 冗余跨架打散" },
+        { "label": "后台巡检与重建", "sub": "端到端 CRC 校验与限速修复" }
+      ]
+    }
+  ],
+  "side": {
+    "title": "四个数据维度",
+    "tone": "main",
+    "items": [
+      "持久与事务",
+      "复制与共识",
+      "吞吐与放大",
+      "分片与恢复"
+    ]
+  }
+}

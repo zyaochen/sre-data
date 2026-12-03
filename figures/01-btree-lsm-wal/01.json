@@ -1,0 +1,65 @@
+{
+  "type": "layers",
+  "title": "单机存储引擎横跨缓冲、日志与文件三道刷盘关卡",
+  "subtitle": "从上往下是一次写入穿过内存结构、预写日志与磁盘布局的路径；右侧对应全书四个数据维度",
+  "source": "来源：MySQL 8.4 / PostgreSQL 17 / RocksDB 架构文档整理",
+  "arrows": true,
+  "layers": [
+    {
+      "name": "事务与接口",
+      "note": "SQL / KV API",
+      "tone": "base",
+      "items": [
+        { "label": "SQL 执行器", "sub": "点查 / 范围扫 / DML" },
+        { "label": "KV 读写接口", "sub": "Put / Delete / Iterator" }
+      ]
+    },
+    {
+      "name": "内存写缓冲",
+      "note": "纳秒级修改",
+      "tone": "main",
+      "items": [
+        { "label": "InnoDB Buffer Pool", "sub": "16 KiB 页原地标脏" },
+        { "label": "PG Shared Buffers", "sub": "8 KiB 堆页版本追加" },
+        { "label": "RocksDB MemTable", "sub": "64 MiB SkipList 写入" }
+      ]
+    },
+    {
+      "name": "预写日志层",
+      "note": "提交持久边界",
+      "tone": "contrast",
+      "items": [
+        { "label": "Redo / XLOG / WAL", "sub": "顺序追加 LSN 推进" },
+        { "label": "Binlog 组提交", "sub": "Flush / Sync / Commit" }
+      ]
+    },
+    {
+      "name": "数据文件层",
+      "note": "异步后台落盘",
+      "tone": "base",
+      "items": [
+        { "label": "B+Tree 槽位页", "sub": "页分裂 + Doublewrite" },
+        { "label": "LSM SSTable 树", "sub": "L0 Flush + L1–L4 归并" }
+      ]
+    },
+    {
+      "name": "内核与块层",
+      "note": "4 KiB 原子块",
+      "tone": "base",
+      "items": [
+        { "label": "O_DIRECT 直通", "sub": "绕过内核双重页缓存" },
+        { "label": "fdatasync 屏障", "sub": "穿透 SSD 易失写缓存" }
+      ]
+    }
+  ],
+  "side": {
+    "title": "四个数据维度",
+    "tone": "contrast",
+    "items": [
+      "持久与事务",
+      "复制与共识",
+      "吞吐与放大",
+      "分片与恢复"
+    ]
+  }
+}

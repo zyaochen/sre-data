@@ -1,0 +1,38 @@
+{
+  "type": "graph",
+  "title": "不对称分区 A 通 B、B 通 C、A 断 C 会触发连环抢主活锁",
+  "subtitle": "A 与 C 断连却都能经桥接节点 B 凑够 2/3 多数派，未加租约护栏时会乒乓抢夺主权",
+  "source": "来源：Alquraan et al. USENIX OSDI 2018 与 Ongaro 博士论文 §6.2",
+  "stages": [
+    {
+      "name": "桥接拓扑故障",
+      "nodes": [
+        { "id": "na", "title": "节点 A（原主）", "sub": "A 与 C 链路全断", "tone": "main" },
+        { "id": "nb", "title": "桥接节点 B", "sub": "双向连通 A 与 C", "tone": "contrast" },
+        { "id": "nc", "title": "节点 C（挑战者）", "sub": "收不到 A 的心跳", "tone": "risk" }
+      ]
+    },
+    {
+      "name": "乒乓抢主活锁",
+      "nodes": [
+        { "id": "a_win", "title": "A 超时反抢 B", "sub": "A 升 Term 夺回主权", "tone": "risk" },
+        { "id": "c_win", "title": "C 拉走 B 选票", "sub": "无租约时抢主成功", "tone": "risk" }
+      ]
+    },
+    {
+      "name": "破局护栏机制",
+      "nodes": [
+        { "id": "guard_p2p", "title": "主动让位桥接点", "sub": "禅让全连通节点 B", "tone": "good" },
+        { "id": "guard_pv", "title": "Pre-Vote 租约拒票", "sub": "B 见主存活拒投 C", "tone": "good", "emph": true }
+      ]
+    }
+  ],
+  "edges": [
+    { "from": "na", "to": "a_win" },
+    { "from": "nb", "to": "a_win" },
+    { "from": "nb", "to": "c_win" },
+    { "from": "nc", "to": "c_win" },
+    { "from": "a_win", "to": "guard_p2p" },
+    { "from": "c_win", "to": "guard_pv" }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "type": "tree",
+  "title": "分布式 SQL 尾延迟按写热点、锁冲突、调度限速、存储写停顿四路排查",
+  "subtitle": "遇到 P99 飙升或 Server Is Busy 告警时，先切分是单分片过载、未决锁阻塞还是底层 LSM 写停顿",
+  "source": "来源：DATA-12 第 6 章 12 步排障清单汇总",
+  "root": {
+    "label": "分布式 SQL 尾延迟飙升",
+    "sub": "四层逐级定界",
+    "tone": "main",
+    "children": [
+      {
+        "label": "单分片热点打满",
+        "sub": "Raftstore CPU > 85%",
+        "tone": "risk",
+        "children": [
+          { "label": "查热力图右偏斜线", "sub": "改 AUTO_RANDOM 与预分裂" },
+          { "label": "查热点只读大表", "sub": "开 Follower / Stale Read" }
+        ]
+      },
+      {
+        "label": "2PC 锁等待堆积",
+        "sub": "Lock Wait / Intent",
+        "tone": "contrast",
+        "children": [
+          { "label": "查协调者崩溃残留锁", "sub": "核查 ResolveLock 清理率" },
+          { "label": "查高频行悲观锁争用", "sub": "缩减事务跨度设锁超时" }
+        ]
+      },
+      {
+        "label": "PD 调度与快照风暴",
+        "sub": "扩缩容 / 坏节点下线",
+        "tone": "base",
+        "children": [
+          { "label": "查并发搬迁 Snapshot", "sub": "收紧 store-balance-rate" },
+          { "label": "查时钟偏移与 TSO", "sub": "严控时钟漂移 < 100 ms" }
+        ]
+      },
+      {
+        "label": "底层 LSM 与大查询",
+        "sub": "Write Stall / OOM",
+        "tone": "base",
+        "children": [
+          { "label": "查 L0 文件与待合并量", "sub": "扩容 IOPS 防写停顿" },
+          { "label": "查全表扫冲垮行缓存", "sub": "路由 TiFlash 加资源组" }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "type": "milestones",
+  "title": "四起公开时钟与停顿事故印证单调钟与误差熔断的必要性",
+  "subtitle": "从内核闰秒活锁、负耗时崩溃到云上时钟失步自杀，每一次时间假设破产都直击生产可用性",
+  "items": [
+    {
+      "when": "2012-06",
+      "title": "Reddit / Qantas 闰秒活锁",
+      "lines": [
+        "UTC 插入正闰秒未同步更新 hrtimer 基线",
+        "Linux futex 提前唤醒打满 100% CPU 拖垮 Cassandra"
+      ],
+      "tone": "risk"
+    },
+    {
+      "when": "2016-02",
+      "title": "Kleppmann 剖析 Redlock 盲区",
+      "lines": [
+        "系统证明无 Fencing Token 的时钟锁无法抵御 GC 停顿",
+        "推动工业界在 Go/Java 客户端与存储层补齐单调校验"
+      ],
+      "tone": "main"
+    },
+    {
+      "when": "2017-01",
+      "title": "Cloudflare RRDNS 闰秒崩溃",
+      "lines": [
+        "Go 1.7 time.Now() 遇闰秒回拨算出负耗时传给 Rand",
+        "峰值丢弃 0.2% DNS 查询，直接催生 Go 1.9 单调时钟"
+      ],
+      "tone": "risk"
+    },
+    {
+      "when": "2020–2023",
+      "title": "云原生 HLC 失步熔断与 PTP 普及",
+      "lines": [
+        "VM 热迁移跳变超 500 ms 触发 CockroachDB 节点自杀保护",
+        "AWS Time Sync / Sundial 将云内误差压入微秒至百微秒级"
+      ],
+      "tone": "good",
+      "now": true
+    }
+  ],
+  "source": "来源：Cloudflare Postmortem (2017)、Kleppmann (2016) 与 CockroachDB 官方文档"
+}

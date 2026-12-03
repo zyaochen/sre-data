@@ -1,0 +1,18 @@
+{
+  "type": "bars",
+  "title": "20000 个碎分片吃掉 78.12 GiB 堆内存，按 30 GiB 归并仅需 60 个",
+  "subtitle": "基于 1800 GiB 总数据量与每分片 4.0 MiB 常驻元数据核算不同分片规模的 JVM 堆占用",
+  "unit": " GiB",
+  "rows": [
+    { "label": "20,000 分片（平均 0.09 GiB/片，极端膨胀）", "value": 78.12, "tone": "risk", "note": "161.3 片/GiB 堆" },
+    { "label": "3,600 分片（平均 0.50 GiB/片，按天建碎索引）", "value": 14.06, "tone": "contrast", "note": "56.2 片/GiB 堆" },
+    { "label": "300 分片（平均 6.00 GiB/片，轻度偏碎）", "value": 1.17, "tone": "base", "note": "可控区间" },
+    { "label": "60 分片（平均 30.00 GiB/片，ILM 推荐水位）", "value": 0.23, "tone": "good", "note": "仅占 0.23 GiB" }
+  ],
+  "callout": {
+    "label": "官方红线",
+    "text": "Elasticsearch 建议单分片控制在 10–50 GiB（目标 30 GiB），单节点每 GiB JVM 堆承载分片数严格 < 20",
+    "tone": "main"
+  },
+  "source": "来源：tools/arith.py es_shards 复算与 Elastic Sizing 官方指南"
+}

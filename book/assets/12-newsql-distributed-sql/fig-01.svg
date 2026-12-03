@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 628" width="1200" height="628">
+<rect x="0" y="0" width="1200" height="628" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">分布式 SQL 用四层解耦把单机引擎扩展为强一致弹性集群</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">计算无状态化便于秒级扩缩容，状态面沉入多组共识分片与本地 LSM 引擎并按范围自动分裂</text>
+<rect x="40" y="128" width="926.4" height="88" rx="12" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="168.8" font-size="18" fill="#245BDB" font-weight="bold">无状态 SQL 层</text>
+<text x="60" y="190.2" font-size="12" fill="#646A73">水平扩缩容</text>
+<rect x="234.8" y="144" width="230.5" height="56" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="layer-chip"/>
+<text x="350" y="167" font-size="14" fill="#1F2329" text-anchor="middle">语法解析与鉴权</text>
+<text x="350" y="187" font-size="12" fill="#646A73" text-anchor="middle">兼容 PG / MySQL 协议</text>
+<rect x="477.3" y="144" width="230.5" height="56" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="layer-chip"/>
+<text x="592.6" y="167" font-size="14" fill="#1F2329" text-anchor="middle">代价优化器 CBO</text>
+<text x="592.6" y="187" font-size="12" fill="#646A73" text-anchor="middle">选索引或列存下推</text>
+<rect x="719.9" y="144" width="230.5" height="56" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="layer-chip"/>
+<text x="835.1" y="167" font-size="14" fill="#1F2329" text-anchor="middle">分片路由缓存</text>
+<text x="835.1" y="187" font-size="12" fill="#646A73" text-anchor="middle">Region / Range 寻址</text>
+<polyline points="503.2,219 503.2,231" fill="none" stroke="#8F959E" stroke-width="1.5"/>
+<polygon points="497.2,231 503.2,241 509.2,231" fill="#8F959E"/>
+<rect x="40" y="244" width="926.4" height="88" rx="12" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="284.8" font-size="18" fill="#D46B08" font-weight="bold">分布式事务层</text>
+<text x="60" y="306.2" font-size="12" fill="#646A73">MVCC + 2PC</text>
+<rect x="234.8" y="260" width="230.5" height="56" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="layer-chip"/>
+<text x="350" y="283" font-size="14" fill="#1F2329" text-anchor="middle">两阶段提交协调</text>
+<text x="350" y="303" font-size="12" fill="#646A73" text-anchor="middle">Percolator / 并行提交</text>
+<rect x="477.3" y="260" width="230.5" height="56" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="layer-chip"/>
+<text x="592.6" y="283" font-size="14" fill="#1F2329" text-anchor="middle">混合与中心授时</text>
+<text x="592.6" y="303" font-size="12" fill="#646A73" text-anchor="middle">TrueTime / TSO / HLC</text>
+<rect x="719.9" y="260" width="230.5" height="56" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="layer-chip"/>
+<text x="835.1" y="283" font-size="14" fill="#1F2329" text-anchor="middle">锁探测与清理</text>
+<text x="835.1" y="303" font-size="12" fill="#646A73" text-anchor="middle">ResolveLock 防阻塞</text>
+<polyline points="503.2,335 503.2,347" fill="none" stroke="#8F959E" stroke-width="1.5"/>
+<polygon points="497.2,347 503.2,357 509.2,347" fill="#8F959E"/>
+<rect x="40" y="360" width="926.4" height="88" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="400.8" font-size="18" fill="#646A73" font-weight="bold">多组共识层</text>
+<text x="60" y="422.2" font-size="12" fill="#646A73">Multi-Raft</text>
+<rect x="234.8" y="376" width="230.5" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="350" y="399" font-size="14" fill="#1F2329" text-anchor="middle">动态范围分片</text>
+<text x="350" y="419" font-size="12" fill="#646A73" text-anchor="middle">96 MiB / 512 MiB 分裂</text>
+<rect x="477.3" y="376" width="230.5" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="592.6" y="399" font-size="14" fill="#1F2329" text-anchor="middle">多数派日志复制</text>
+<text x="592.6" y="419" font-size="12" fill="#646A73" text-anchor="middle">3 副本或 5 副本跨区</text>
+<rect x="719.9" y="376" width="230.5" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="835.1" y="399" font-size="14" fill="#1F2329" text-anchor="middle">全局放置调度器</text>
+<text x="835.1" y="419" font-size="12" fill="#646A73" text-anchor="middle">PD 均衡容量与热点</text>
+<polyline points="503.2,451 503.2,463" fill="none" stroke="#8F959E" stroke-width="1.5"/>
+<polygon points="497.2,463 503.2,473 509.2,463" fill="#8F959E"/>
+<rect x="40" y="476" width="926.4" height="88" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="516.8" font-size="18" fill="#646A73" font-weight="bold">本地存储层</text>
+<text x="60" y="538.2" font-size="12" fill="#646A73">有序 KV 底座</text>
+<rect x="234.8" y="492" width="230.5" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="350" y="515" font-size="14" fill="#1F2329" text-anchor="middle">LSM-Tree 引擎</text>
+<text x="350" y="535" font-size="12" fill="#646A73" text-anchor="middle">RocksDB / Pebble</text>
+<rect x="477.3" y="492" width="230.5" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="592.6" y="515" font-size="14" fill="#1F2329" text-anchor="middle">多列族物理隔离</text>
+<text x="592.6" y="535" font-size="12" fill="#646A73" text-anchor="middle">Lock / Data / Write</text>
+<rect x="719.9" y="492" width="230.5" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="835.1" y="515" font-size="14" fill="#1F2329" text-anchor="middle">异构列存副本</text>
+<text x="835.1" y="535" font-size="12" fill="#646A73" text-anchor="middle">TiFlash DeltaTree</text>
+<rect x="978.4" y="128" width="181.6" height="436" rx="12" fill="#F6F1FE" stroke="#AD82F7" stroke-width="1.5" data-role="side"/>
+<text x="1069.2" y="162" font-size="18" fill="#6425D0" font-weight="bold" text-anchor="middle">四个数据维度</text>
+<rect x="994.4" y="184" width="149.6" height="44" rx="8" fill="#FFFFFF" stroke="#AD82F7" stroke-width="1"/>
+<text x="1069.2" y="211" font-size="14" fill="#1F2329" text-anchor="middle">持久与事务</text>
+<rect x="994.4" y="238" width="149.6" height="44" rx="8" fill="#FFFFFF" stroke="#AD82F7" stroke-width="1"/>
+<text x="1069.2" y="265" font-size="14" fill="#1F2329" text-anchor="middle">复制与共识</text>
+<rect x="994.4" y="292" width="149.6" height="44" rx="8" fill="#FFFFFF" stroke="#AD82F7" stroke-width="1"/>
+<text x="1069.2" y="319" font-size="14" fill="#1F2329" text-anchor="middle">吞吐与放大</text>
+<rect x="994.4" y="346" width="149.6" height="44" rx="8" fill="#FFFFFF" stroke="#AD82F7" stroke-width="1"/>
+<text x="1069.2" y="373" font-size="14" fill="#1F2329" text-anchor="middle">分片与恢复</text>
+<text x="40" y="604" font-size="12" fill="#646A73" data-role="source">来源：Spanner (OSDI 2012)、CockroachDB 与 TiDB 官方架构文档</text>
+</svg>

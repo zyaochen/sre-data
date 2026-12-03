@@ -1,0 +1,21 @@
+{
+  "type": "sequence",
+  "title": "延迟备库卡住 3600 秒时间窗，把整库恢复缩短为精准截停",
+  "subtitle": "同城高可用从库在 10 ms 内同步执行误删 DDL，唯有 SQL 回放延迟备库能停在灾难事务前一刻",
+  "source": "来源：MySQL 8.0 SOURCE_DELAY 与 PostgreSQL recovery_min_apply_delay 机制",
+  "actors": [
+    { "name": "变更端 / DBA", "sub": "误操作与止血" },
+    { "name": "主库 Primary", "sub": "GTID 写入源", "tone": "main" },
+    { "name": "同城 HA 从库", "sub": "实时同步 < 10 ms", "tone": "risk" },
+    { "name": "延迟备库", "sub": "滞后 3600 s", "tone": "good" }
+  ],
+  "messages": [
+    { "from": "变更端 / DBA", "to": "主库 Primary", "text": "t=0 s 误敲 DROP TABLE orders (GTID :900)" },
+    { "from": "主库 Primary", "to": "同城 HA 从库", "text": "10 ms 内复制并立即删除 orders 表" },
+    { "from": "主库 Primary", "to": "延迟备库", "text": "I/O 线程落盘 Relay Log，SQL 线程挂起等待" },
+    { "from": "变更端 / DBA", "to": "延迟备库", "text": "t=180 s 告警触发，执行 STOP REPLICA SQL_THREAD" },
+    { "from": "延迟备库", "to": "变更端 / DBA", "text": "确认剩余缓冲窗 3420 s，orders 表完好", "reply": true },
+    { "from": "变更端 / DBA", "to": "延迟备库", "text": "START REPLICA UNTIL SQL_BEFORE_GTIDS='...:900'" },
+    { "from": "延迟备库", "to": "主库 Primary", "text": "追齐至 :899 停机，物理表空间传输回灌主库", "reply": true }
+  ]
+}

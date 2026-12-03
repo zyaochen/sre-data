@@ -1,0 +1,45 @@
+{
+  "type": "table",
+  "title": "四类执行计划跳变根因对应不同统计修复与计划固化手段",
+  "subtitle": "在线止血优先补齐直方图与多列统计，顽固场景辅以 Hints 与执行计划基线（SPM）兜底",
+  "source": "来源：PostgreSQL 17 Planner Statistics 与 MySQL 8.0 Optimizer Hints 官方文档",
+  "columns": [
+    "跳变诱因",
+    "优化器误判公式",
+    "典型恶化幅度",
+    "PostgreSQL 治理方案",
+    "MySQL 8.0 治理方案"
+  ],
+  "rows": [
+    [
+      "列值严重幂律倾斜",
+      "等频桶外按均值平坦分摊",
+      "5 ms → 12 s",
+      "ALTER COLUMN SET STATISTICS 1000",
+      "ANALYZE TABLE UPDATE HISTOGRAM"
+    ],
+    [
+      "多列谓词强相关",
+      "P(A∧B) 误按 P(A)×P(B) 相乘",
+      "8 ms → 35 s",
+      { "text": "CREATE STATISTICS (dependencies, mcv)", "tone": "good", "bold": true },
+      "建立联合索引提供精确前缀基数"
+    ],
+    [
+      "空表或分区刚灌入",
+      "reltuples=0 致全走 Nested Loop",
+      "2 ms → 60 s+",
+      "灌数后立即显式执行 ANALYZE",
+      "调低统计重算阈值 + 显式 ANALYZE"
+    ],
+    [
+      "绑定变量首参倾斜",
+      "前 5 次后锁死通用/定制计划",
+      "3 ms → 45 s",
+      { "text": "plan_cache_mode = force_custom_plan", "tone": "main" },
+      "/*+ JOIN_ORDER() USE_INDEX() */"
+    ]
+  ],
+  "highlight_row": 1,
+  "tone": "good"
+}

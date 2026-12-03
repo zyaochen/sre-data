@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 568" width="1200" height="568">
+<rect x="0" y="0" width="1200" height="568" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">并发绕过缓存全量 LIST 会将控制面内存瞬间推爆数十 GiB</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">设 5,000 节点集群 Pod 原始状态为 200 MiB，对比穿透 etcd（2.5x 序列化放大）与命中 API Server Watch Cache 的内存占用</text>
+<text x="40" y="140" font-size="12" fill="#646A73">瞬时序列化缓冲内存（GiB）</text>
+<line x1="79.6" y1="452" x2="741.7" y2="452" stroke="#C9CDD4" stroke-width="1"/>
+<text x="69.6" y="456" font-size="12" fill="#646A73" text-anchor="end">0</text>
+<line x1="79.6" y1="352" x2="741.7" y2="352" stroke="#EFF0F1" stroke-width="1"/>
+<text x="69.6" y="356" font-size="12" fill="#646A73" text-anchor="end">100</text>
+<line x1="79.6" y1="252" x2="741.7" y2="252" stroke="#EFF0F1" stroke-width="1"/>
+<text x="69.6" y="256" font-size="12" fill="#646A73" text-anchor="end">200</text>
+<line x1="79.6" y1="152" x2="741.7" y2="152" stroke="#EFF0F1" stroke-width="1"/>
+<text x="69.6" y="156" font-size="12" fill="#646A73" text-anchor="end">300</text>
+<text x="79.6" y="474" font-size="12" fill="#646A73" text-anchor="middle">1</text>
+<text x="212" y="474" font-size="12" fill="#646A73" text-anchor="middle">10</text>
+<text x="344.5" y="474" font-size="12" fill="#646A73" text-anchor="middle">50</text>
+<text x="476.9" y="474" font-size="12" fill="#646A73" text-anchor="middle">100</text>
+<text x="609.3" y="474" font-size="12" fill="#646A73" text-anchor="middle">250</text>
+<text x="741.7" y="474" font-size="12" fill="#646A73" text-anchor="middle">500</text>
+<text x="410.7" y="498" font-size="12" fill="#646A73" text-anchor="middle">并发全量 LIST 客户端数（DaemonSet 重启风暴）</text>
+<polyline points="79.6,451.5 212,447.1 344.5,427.6 476.9,403.2 609.3,329.9 741.7,207.9" fill="none" stroke="#F54A45" stroke-width="2.5"/>
+<circle cx="79.6" cy="451.5" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="87.6" y="441.5" font-size="12" fill="#D83931" font-weight="bold">0.49GiB</text>
+<circle cx="212" cy="447.1" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="212" y="435.1" font-size="12" fill="#D83931" font-weight="bold" text-anchor="middle">4.88GiB</text>
+<circle cx="344.5" cy="427.6" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="336.5" y="417.6" font-size="12" fill="#D83931" font-weight="bold" text-anchor="end">24.41GiB</text>
+<circle cx="476.9" cy="403.2" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="476.9" y="425.2" font-size="12" fill="#D83931" font-weight="bold" text-anchor="middle">48.83GiB</text>
+<circle cx="609.3" cy="329.9" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="617.3" y="349.9" font-size="12" fill="#D83931" font-weight="bold">122.07GiB</text>
+<circle cx="741.7" cy="207.9" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<polyline points="79.6,451.6 212,451.2 344.5,449.8 476.9,448.1 609.3,443.5 741.7,436" fill="none" stroke="#34C724" stroke-width="2.5"/>
+<circle cx="79.6" cy="451.6" r="4" fill="#FFFFFF" stroke="#34C724" stroke-width="2" data-role="series-point"/>
+<circle cx="212" cy="451.2" r="4" fill="#FFFFFF" stroke="#34C724" stroke-width="2" data-role="series-point"/>
+<circle cx="344.5" cy="449.8" r="4" fill="#FFFFFF" stroke="#34C724" stroke-width="2" data-role="series-point"/>
+<circle cx="476.9" cy="448.1" r="4" fill="#FFFFFF" stroke="#34C724" stroke-width="2" data-role="series-point"/>
+<text x="484.9" y="438.1" font-size="12" fill="#2EA121" font-weight="bold">3.9GiB</text>
+<circle cx="609.3" cy="443.5" r="4" fill="#FFFFFF" stroke="#34C724" stroke-width="2" data-role="series-point"/>
+<text x="609.3" y="431.5" font-size="12" fill="#2EA121" font-weight="bold" text-anchor="middle">8.5GiB</text>
+<circle cx="741.7" cy="436" r="4" fill="#FFFFFF" stroke="#34C724" stroke-width="2" data-role="series-point"/>
+<text x="753.7" y="208.9" font-size="13" fill="#D83931" font-weight="bold">resourceVersion="" 直穿 etcd (单路约 500 MiB)</text>
+<text x="753.7" y="224.9" font-size="12" fill="#D83931">244.14GiB</text>
+<text x="753.7" y="437" font-size="13" fill="#2EA121" font-weight="bold">resourceVersion="0" 走 Watch Cache 零拷贝复用</text>
+<text x="753.7" y="453" font-size="12" fill="#2EA121">16GiB</text>
+<text x="468.9" y="393.2" font-size="13" fill="#D83931" font-weight="bold" text-anchor="end">100 并发即冲破 48.83 GiB 触发 etcd OOM</text>
+<text x="40" y="544" font-size="12" fill="#646A73" data-role="source">来源：Kubernetes API Priority and Fairness / Large Cluster Scalability 模型复算</text>
+</svg>

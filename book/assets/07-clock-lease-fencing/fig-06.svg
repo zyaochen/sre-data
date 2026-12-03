@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 466" width="1200" height="466">
+<rect x="0" y="0" width="1200" height="466" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">Spanner 提交等待 2ε 使时间戳顺序严格对齐真实先后</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">设时钟误差界 ε = 7 ms：事务 T1 选定 s1 = latest 后强制等待 2ε = 14 ms 才释放锁并对外可见</text>
+<rect x="40" y="129" width="14" height="14" rx="3" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="62" y="141" font-size="13" fill="#646A73">TrueTime 误差窗 2ε</text>
+<rect x="222.1" y="129" width="14" height="14" rx="3" fill="#E1EAFF" stroke="#82A7FC" stroke-width="1.5"/>
+<text x="244.1" y="141" font-size="13" fill="#646A73">Commit-Wait 阻塞期</text>
+<rect x="414.2" y="129" width="14" height="14" rx="3" fill="#E4FAE1" stroke="#8EE085" stroke-width="1.5"/>
+<text x="436.2" y="141" font-size="13" fill="#646A73">后继事务执行窗</text>
+<line x1="585.6" y1="186" x2="585.6" y2="366" stroke="#3370FF" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="585.6" y="180" font-size="12" fill="#245BDB" font-weight="bold" text-anchor="middle">s1 = 14 ms</text>
+<line x1="780.1" y1="186" x2="780.1" y2="366" stroke="#34C724" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="780.1" y="180" font-size="12" fill="#2EA121" font-weight="bold" text-anchor="middle">TT.after(14) 解锁点</text>
+<text x="182.5" y="214" font-size="14" fill="#1F2329" text-anchor="end">T1 误差区间 [0, 14]</text>
+<rect x="197.5" y="192" width="387.1" height="34" rx="6" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" stroke-dasharray="6 4" data-role="span"/>
+<text x="391" y="213.5" font-size="13" fill="#646A73" text-anchor="middle">TT.now() = [0, 14]，取 s1 = 14 ms</text>
+<text x="182.5" y="258" font-size="14" fill="#1F2329" text-anchor="end">T1 Commit-Wait</text>
+<rect x="392" y="236" width="387.1" height="34" rx="6" fill="#E1EAFF" stroke="#3370FF" stroke-width="2" data-role="span"/>
+<text x="585.6" y="257.5" font-size="13" fill="#245BDB" text-anchor="middle">物理 7 ms 发起提交，死等 2ε = 14 ms 至 TT.after(14)</text>
+<text x="182.5" y="302" font-size="14" fill="#1F2329" text-anchor="end">T2 晚于 T1 启动</text>
+<rect x="781.1" y="280" width="192.5" height="34" rx="6" fill="#E4FAE1" stroke="#8EE085" stroke-width="1.5" data-role="span"/>
+<text x="877.4" y="301.5" font-size="13" fill="#2EA121" text-anchor="middle">T1 提交后 T2 才开始执行</text>
+<text x="182.5" y="346" font-size="14" fill="#1F2329" text-anchor="end">T2 时间戳选取</text>
+<rect x="781.1" y="324" width="303.7" height="34" rx="6" fill="#FFF1E0" stroke="#FFBA6B" stroke-width="1.5" data-role="span"/>
+<text x="933" y="345.5" font-size="12" fill="#D46B08" text-anchor="middle">TT.now() latest ＞= 21 ms，必有 s2 ＞ s1 = 14 ms</text>
+<polyline points="196.5,376 1103.8,376" fill="none" stroke="#8F959E" stroke-width="1.5"/>
+<polygon points="1103.8,370 1113.8,376 1103.8,382" fill="#8F959E"/>
+<line x1="196.5" y1="372" x2="196.5" y2="376" stroke="#8F959E" stroke-width="1.5"/>
+<text x="196.5" y="396" font-size="12" fill="#646A73" text-anchor="middle">0</text>
+<line x1="391" y1="372" x2="391" y2="376" stroke="#8F959E" stroke-width="1.5"/>
+<text x="391" y="396" font-size="12" fill="#646A73" text-anchor="middle">7</text>
+<line x1="585.6" y1="372" x2="585.6" y2="376" stroke="#8F959E" stroke-width="1.5"/>
+<text x="585.6" y="396" font-size="12" fill="#646A73" text-anchor="middle">14</text>
+<line x1="780.1" y1="372" x2="780.1" y2="376" stroke="#8F959E" stroke-width="1.5"/>
+<text x="780.1" y="396" font-size="12" fill="#646A73" text-anchor="middle">21</text>
+<line x1="974.6" y1="372" x2="974.6" y2="376" stroke="#8F959E" stroke-width="1.5"/>
+<text x="974.6" y="396" font-size="12" fill="#646A73" text-anchor="middle">28</text>
+<line x1="1085.8" y1="372" x2="1085.8" y2="376" stroke="#8F959E" stroke-width="1.5"/>
+<text x="1085.8" y="396" font-size="12" fill="#646A73" text-anchor="middle">32</text>
+<text x="1121.8" y="380.5" font-size="12" fill="#646A73"> ms</text>
+<text x="40" y="442" font-size="12" fill="#646A73" data-role="source">来源：Corbett et al., Spanner: Google's Globally-Distributed Database (OSDI 2012)</text>
+</svg>

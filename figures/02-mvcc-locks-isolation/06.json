@@ -1,0 +1,25 @@
+{
+  "type": "sequence",
+  "title": "两笔事务对不存在键先查后插，因间隙锁兼容而升级成死锁",
+  "subtitle": "表已存在主键 10 与 20，RR 隔离下并发执行 SELECT FOR UPDATE 再 INSERT 触发 ERROR 1213",
+  "source": "来源：MySQL 8.4 InnoDB Deadlock Example 与 SHOW ENGINE INNODB STATUS",
+  "actors": [
+    { "name": "事务 T1", "sub": "写 id = 15" },
+    { "name": "InnoDB 锁表", "sub": "区间 (10, 20)", "tone": "risk" },
+    { "name": "事务 T2", "sub": "写 id = 16" }
+  ],
+  "messages": [
+    { "from": "事务 T1", "to": "InnoDB 锁表", "text": "SELECT id=15 FOR UPDATE（未命中）" },
+    { "from": "InnoDB 锁表", "to": "事务 T1", "text": "授予 Gap X 锁 (10, 20)", "reply": true },
+    { "from": "事务 T2", "to": "InnoDB 锁表", "text": "SELECT id=16 FOR UPDATE（未命中）" },
+    { "from": "InnoDB 锁表", "to": "事务 T2", "text": "Gap 锁兼容！同授 (10, 20)", "reply": true },
+    { "from": "事务 T1", "to": "InnoDB 锁表", "text": "INSERT id=15（申请插入意向锁，等 T2）" },
+    { "from": "事务 T2", "to": "InnoDB 锁表", "text": "INSERT id=16（申请插入意向锁，等 T1）" },
+    { "from": "InnoDB 锁表", "to": "事务 T2", "text": "检出等待环 T1↔T2，回滚报 1213", "reply": true },
+    { "from": "InnoDB 锁表", "to": "事务 T1", "text": "唤醒 T1 完成插入并提交", "reply": true }
+  ],
+  "sections": [
+    { "at": 0, "label": "阶段一：双方顺利拿到兼容的 Gap Lock" },
+    { "at": 4, "label": "阶段二：并发插入申请 Insert Intention 形成死锁环" }
+  ]
+}

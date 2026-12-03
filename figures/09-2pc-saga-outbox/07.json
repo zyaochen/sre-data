@@ -1,0 +1,48 @@
+{
+  "type": "timeline",
+  "title": "TCC 网络乱序诱发空回滚与晚到悬挂两条致命交错",
+  "subtitle": "500 ms 超时触发 Cancel 抢先抵达，680 ms 晚到的 Try 若无墓碑记录拦截将永久冻结资源",
+  "source": "来源：TCC 分布式事务防护规范与 Seata 防悬挂状态机模型",
+  "axis": {
+    "min": 0,
+    "max": 800,
+    "ticks": [0, 100, 300, 500, 680, 800],
+    "unit": " ms"
+  },
+  "markers": [
+    { "at": 500, "label": "500 ms RPC 超时阈值", "tone": "risk" }
+  ],
+  "lanes": [
+    {
+      "label": "协调器视角",
+      "spans": [
+        { "start": 0, "end": 500, "text": "等待 Try 响应（500 ms 超时）", "tone": "base" },
+        { "start": 500, "end": 560, "text": "判定失败发 Cancel", "tone": "contrast" }
+      ]
+    },
+    {
+      "label": "网络慢包 Try",
+      "spans": [
+        { "start": 20, "end": 680, "text": "Full GC / 重传致 680 ms 才抵达", "tone": "risk", "dashed": true }
+      ]
+    },
+    {
+      "label": "参与者 Cancel",
+      "spans": [
+        { "start": 520, "end": 550, "text": "空回滚：写 CANCELLED 墓碑行", "tone": "main", "emph": true }
+      ]
+    },
+    {
+      "label": "防悬挂守卫",
+      "spans": [
+        { "start": 680, "end": 740, "text": "撞见 CANCELLED 墓碑，拒绝冻结", "tone": "good" }
+      ]
+    }
+  ],
+  "legend": [
+    { "label": "正常等待", "tone": "base" },
+    { "label": "墓碑占位", "tone": "main" },
+    { "label": "乱序慢包", "tone": "risk", "style": "dashed" },
+    { "label": "安全拦截", "tone": "good" }
+  ]
+}

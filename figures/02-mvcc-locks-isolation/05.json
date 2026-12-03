@@ -1,0 +1,43 @@
+{
+  "type": "layers",
+  "title": "InnoDB RR 把索引轴切成左开右闭 Next-Key 锁区间拦截幻影插入",
+  "subtitle": "假设二级索引已有键值 10、20、30，从表级意向锁到底层插入意向锁的四层锁粒度矩阵",
+  "source": "来源：MySQL 8.4 InnoDB Locking（Record / Gap / Next-Key / Insert Intention）",
+  "layers": [
+    {
+      "name": "表级意向锁",
+      "note": "O(1) 判冲突",
+      "tone": "base",
+      "items": [
+        { "label": "意向共享 IS / 排他 IX", "sub": "加行锁前先打表级标记，防全表 MDL 误入" }
+      ]
+    },
+    {
+      "name": "Next-Key 锁",
+      "note": "RR 默认左开右闭",
+      "tone": "main",
+      "items": [
+        { "label": "(-∞, 10] 与 (10, 20]", "sub": "同时锁住记录本身与前序开区间" },
+        { "label": "(20, 30] 与 (30, +∞)", "sub": "封死 supremum 伪记录防尾部幻读" }
+      ]
+    },
+    {
+      "name": "唯一索引退化",
+      "note": "精准缩窄锁范围",
+      "tone": "good",
+      "items": [
+        { "label": "等值命中存在键 id=20", "sub": "退化为单点 Record Lock [20]" },
+        { "label": "等值未命中 id=15", "sub": "退化为开区间 Gap Lock (10, 20)" }
+      ]
+    },
+    {
+      "name": "插入意向锁",
+      "note": "死锁高发触发点",
+      "tone": "risk",
+      "items": [
+        { "label": "Gap Lock 之间互相兼容", "sub": "多会话可同时持有同一 (10, 20) 间隙锁" },
+        { "label": "Insert Intention 被 Gap 阻塞", "sub": "双方先持 Gap 再并发 INSERT 必成环死锁" }
+      ]
+    }
+  ]
+}

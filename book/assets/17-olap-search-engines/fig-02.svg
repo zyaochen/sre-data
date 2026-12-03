@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 538.5" width="1200" height="538.5">
+<rect x="0" y="0" width="1200" height="538.5" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">稀疏主键索引常驻内存，按 8192 行颗粒裁剪无关压缩块</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">primary.idx 二分定位颗粒区间，再经 mrk2/mrk3 偏移直跳压缩块，避免全表解压</text>
+<rect x="40" y="128" width="1120" height="46" rx="8" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1" data-role="callout"/>
+<rect x="40" y="128" width="4" height="46" rx="2" fill="#3370FF"/>
+<text x="60" y="155.9" font-size="14" fill="#245BDB" font-weight="bold">设计代价：</text>
+<text x="148" y="155.9" font-size="14" fill="#1F2329">稀疏索引不支持 OLTP 单行原地更新，每次 INSERT 都会生成独立目录 Part，依赖后台合并维持大颗粒连续布局</text>
+<text x="180" y="213" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">内存二分裁剪</text>
+<text x="600" y="213" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">标记地址映射</text>
+<text x="1020" y="213" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">按列解压扫描</text>
+<polyline points="294,381.5 356.5,381.5 356.5,260.5 476,260.5" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="476,254.5 486,260.5 476,266.5" fill="#8F959E"/>
+<polyline points="294,260.5 417.5,260.5 417.5,381.5 476,381.5" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="476,375.5 486,381.5 476,387.5" fill="#8F959E"/>
+<polyline points="714,381.5 807,381.5 807,321 896,321" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="896,315 906,321 896,327" fill="#8F959E"/>
+<polyline points="714,260.5 807,260.5 807,321 896,321" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="896,315 906,321 896,327" fill="#8F959E"/>
+<polyline points="180,297 180,335" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="174,335 180,345 186,335" fill="#8F959E"/>
+<polyline points="1020,357.5 1020,395.5" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="1014,395.5 1020,405.5 1026,395.5" fill="#8F959E"/>
+<rect x="70" y="228" width="220" height="65" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="node"/>
+<text x="180" y="255.9" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">WHERE 过滤条件</text>
+<text x="180" y="275.7" font-size="12" fill="#646A73" text-anchor="middle">命中排序键前缀</text>
+<rect x="70" y="349" width="220" height="65" rx="8" fill="#E1EAFF" stroke="#3370FF" stroke-width="2" data-role="node"/>
+<text x="180" y="376.9" font-size="14" fill="#245BDB" font-weight="bold" text-anchor="middle">primary.idx</text>
+<text x="180" y="396.7" font-size="12" fill="#646A73" text-anchor="middle">每 8192 行存 1 个键值</text>
+<rect x="490" y="228" width="220" height="65" rx="8" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1.5" data-role="node"/>
+<text x="600" y="255.9" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">列标记 .mrk2</text>
+<text x="600" y="275.7" font-size="12" fill="#646A73" text-anchor="middle">块文件偏移 + 解压内偏移</text>
+<rect x="490" y="349" width="220" height="65" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="node"/>
+<text x="600" y="376.9" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">跳数索引裁剪</text>
+<text x="600" y="396.7" font-size="12" fill="#646A73" text-anchor="middle">minmax / bloom_filter</text>
+<rect x="910" y="288.5" width="220" height="65" rx="8" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="node"/>
+<text x="1020" y="316.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">列数据 .bin</text>
+<text x="1020" y="336.2" font-size="12" fill="#646A73" text-anchor="middle">64 KiB–1 MiB 压缩块</text>
+<rect x="910" y="409.5" width="220" height="65" rx="8" fill="#E4FAE1" stroke="#34C724" stroke-width="2" data-role="node"/>
+<text x="1020" y="437.4" font-size="14" fill="#2EA121" font-weight="bold" text-anchor="middle">SIMD 向量算子</text>
+<text x="1020" y="457.2" font-size="12" fill="#646A73" text-anchor="middle">仅解压目标列命中的块</text>
+<text x="188" y="320" font-size="12" fill="#646A73">二分查找</text>
+<text x="348.5" y="325" font-size="12" fill="#646A73" text-anchor="end">命中颗粒号</text>
+<text x="355.8" y="251.5" font-size="12" fill="#646A73" text-anchor="middle">非前缀过滤</text>
+<text x="760.5" y="372.5" font-size="12" fill="#646A73" text-anchor="middle">跳过无关块</text>
+<text x="760.5" y="251.5" font-size="12" fill="#646A73" text-anchor="middle">定位块偏移</text>
+<text x="1028" y="380.5" font-size="12" fill="#646A73">LZ4 / ZSTD 解压</text>
+<text x="40" y="514.5" font-size="12" fill="#646A73" data-role="source">来源：ClickHouse MergeTree Primary Indexes 官方文档</text>
+</svg>

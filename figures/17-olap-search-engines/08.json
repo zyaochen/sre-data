@@ -1,0 +1,20 @@
+{
+  "type": "table",
+  "title": "四级冷热分层把 90 天以上历史数据单位成本压降 80%",
+  "subtitle": "结合 Elasticsearch ILM 与 ClickHouse Storage Policy，按时间窗口自动下沉数据并收敛段结构",
+  "columns": ["存储层级", "典型窗口", "底层存储介质", "段与副本收敛动作", "查询 p99 量级"],
+  "rows": [
+    ["Hot 热层", "0–3 天", "本地高速 NVMe SSD", "承接实时写入，30 GiB 滚动切分", "20–150 ms"],
+    ["Warm 温层", "3–14 天", "高密 SATA/NVMe SSD", "禁写并执行 forcemerge(max_num_segments=1)", "100–500 ms"],
+    ["Cold 冷层", "14–90 天", "大容量 HDD 或 S3 零拷贝盘", "ClickHouse TTL 迁 s3_cold，ES 裁减冗余副本", "0.5–3.0 s"],
+    ["Frozen 冰层", "90–365 天", "对象存储可搜索快照", "仅驻留元数据，查询按需 Range 拉取缓存块", "2.0–15.0 s"]
+  ],
+  "highlight_row": 3,
+  "tone": "main",
+  "callout": {
+    "label": "避坑要点",
+    "text": "ClickHouse 多副本挂载对象存储避免启用旧式 zero-copy 共享锁元数据，23.8+ 推荐优先采用原生 S3-backed MergeTree 独立元数据模式",
+    "tone": "contrast"
+  },
+  "source": "来源：Elastic ILM Searchable Snapshots 与 ClickHouse Tiered Storage 文档"
+}

@@ -1,0 +1,36 @@
+{
+  "type": "flow",
+  "title": "gh-ost 借无触发器影子表与行日志合并消除主库写放大",
+  "subtitle": "把传统触发器的事务内同步双写剥离为伪从库异步拉流，并在单工作连接内完成冲突仲裁",
+  "source": "来源：GitHub Engineering gh-ost 架构设计文档",
+  "numbered": true,
+  "per_row": 5,
+  "steps": [
+    {
+      "title": "建影子表与心跳表",
+      "lines": ["建新结构 _gho 空表", "建 _ghc 记录位点心跳"],
+      "tone": "base"
+    },
+    {
+      "title": "伪装从库拉取日志",
+      "lines": ["订阅主库或从库流", "解析完整 ROW 镜像"],
+      "tone": "main"
+    },
+    {
+      "title": "分块低优扫描旧表",
+      "lines": ["按主键每次拷 1000 行", "INSERT IGNORE 落影子"],
+      "tone": "base"
+    },
+    {
+      "title": "串行仲裁增量冲突",
+      "lines": ["同连接串行应用增量", "REPLACE INTO 覆盖旧值"],
+      "tone": "contrast"
+    },
+    {
+      "title": "双连接原子切换",
+      "lines": ["锁超时 3 s 安全护栏", "原子 RENAME 瞬时换表"],
+      "tone": "good",
+      "emph": true
+    }
+  ]
+}

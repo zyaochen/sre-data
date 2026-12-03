@@ -1,0 +1,43 @@
+{
+  "type": "timeline",
+  "title": "32K 上下文 RDMA 拉取 KV 比全量重算省 78% 首字延迟",
+  "subtitle": "单位 ms（30K 命中 = 3.66 GiB / 3.93 GB 载荷）：高速 RDMA 大幅削峰，拥塞 TCP 则出现负收益倒挂",
+  "source": "来源：本文第 3.3 节 KV 传输盈亏平衡算例",
+  "axis": {
+    "min": 0,
+    "max": 2000,
+    "ticks": [0, 250, 500, 1000, 1150, 1500, 1920],
+    "unit": " ms"
+  },
+  "lanes": [
+    {
+      "label": "无缓存全量重算",
+      "spans": [
+        { "start": 0, "end": 1150, "text": "GPU 全量 Prefill 32K（1,150 ms）", "tone": "contrast" }
+      ]
+    },
+    {
+      "label": "200G RDMA 命中池",
+      "spans": [
+        { "start": 0, "end": 180, "text": "拉取 180 ms", "tone": "main", "emph": true },
+        { "start": 180, "end": 250, "text": "算 2K", "tone": "good" }
+      ]
+    },
+    {
+      "label": "25G 拥塞 TCP 倒挂",
+      "spans": [
+        { "start": 0, "end": 1850, "text": "TCP 拷贝重传 1,850 ms（慢于重算！）", "tone": "risk" },
+        { "start": 1850, "end": 1920, "text": "70 ms", "tone": "base" }
+      ]
+    }
+  ],
+  "markers": [
+    { "at": 250, "label": "RDMA TTFT 250 ms（省 78%）", "tone": "good" },
+    { "at": 1150, "label": "重算盈亏平衡线 1,150 ms", "tone": "risk" }
+  ],
+  "legend": [
+    { "label": "RDMA 零拷贝拉取", "tone": "main", "style": "solid" },
+    { "label": "增量 GPU 计算", "tone": "good", "style": "solid" },
+    { "label": "网络拥塞负收益", "tone": "risk", "style": "solid" }
+  ]
+}

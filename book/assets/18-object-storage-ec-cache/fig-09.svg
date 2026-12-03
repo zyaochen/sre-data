@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 748" width="1200" height="748">
+<rect x="0" y="0" width="1200" height="748" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="27" fill="#1F2329" font-weight="bold" data-role="title">对象存储与缓存异常按前缀限流、重建拥塞、元数据热点、缓存颠簸四路收敛</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">万卡 Checkpoint 卡死、训练吞吐掉零或坏盘修复打爆网卡时，按四条路径逐项排查量化指标</text>
+<rect x="103.7" y="376.5" width="240" height="59" rx="8" fill="#F5F6F7" stroke="#BBBFC4" stroke-width="2" data-role="node"/>
+<text x="223.7" y="401.4" font-size="14" fill="#646A73" font-weight="bold" text-anchor="middle">对象存储 / 缓存层线上告警</text>
+<text x="223.7" y="421.2" font-size="12" fill="#646A73" text-anchor="middle">区分服务端限流、后台修复与客户端缓存</text>
+<polyline points="343.7,406 423.7,406" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="423.7,193 423.7,619" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="423.7,193 503.7,193" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="503.7" y="163.5" width="200" height="59" rx="8" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1" data-role="node"/>
+<text x="603.7" y="188.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">1. 503 前缀限流</text>
+<text x="603.7" y="208.2" font-size="12" fill="#646A73" text-anchor="middle">SlowDown / 速率审计</text>
+<polyline points="703.7,193 783.7,193" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="783.7,157.5 783.7,228.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="783.7,157.5 863.7,157.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="863.7" y="128" width="232.5" height="59" rx="8" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="node"/>
+<text x="980" y="152.9" font-size="14" fill="#1F2329" text-anchor="middle">单前缀超 3500 PUT/s</text>
+<text x="980" y="172.7" font-size="12" fill="#646A73" text-anchor="middle">首层加 2 位十六进制哈希散列</text>
+<polyline points="783.7,228.5 863.7,228.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="863.7" y="199" width="232.5" height="59" rx="8" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="node"/>
+<text x="980" y="223.9" font-size="14" fill="#1F2329" text-anchor="middle">高频 LIST 扫全目录</text>
+<text x="980" y="243.7" font-size="12" fill="#646A73" text-anchor="middle">改写 _SUCCESS 单键点查</text>
+<polyline points="423.7,335 503.7,335" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="503.7" y="305.5" width="200" height="59" rx="8" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1" data-role="node"/>
+<text x="603.7" y="330.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">2. 纠删重建拥塞</text>
+<text x="603.7" y="350.2" font-size="12" fill="#646A73" text-anchor="middle">ceph -s / 跨架带宽</text>
+<polyline points="703.7,335 783.7,335" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="783.7,299.5 783.7,370.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="783.7,299.5 863.7,299.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="863.7" y="270" width="232.5" height="59" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="node"/>
+<text x="980" y="294.9" font-size="14" fill="#1F2329" text-anchor="middle">修复流超 25 Gbps 红线</text>
+<text x="980" y="314.7" font-size="12" fill="#646A73" text-anchor="middle">拉长修复窗至 12–24h 限速</text>
+<polyline points="783.7,370.5 863.7,370.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="863.7" y="341" width="232.5" height="59" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="node"/>
+<text x="980" y="365.9" font-size="14" fill="#1F2329" text-anchor="middle">静默位衰减 CRC 报错</text>
+<text x="980" y="385.7" font-size="12" fill="#646A73" text-anchor="middle">隔离坏盘触发后台 Scrub 修复</text>
+<polyline points="423.7,477 503.7,477" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="503.7" y="447.5" width="200" height="59" rx="8" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1" data-role="node"/>
+<text x="603.7" y="472.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">3. 元数据引擎卡顿</text>
+<text x="603.7" y="492.2" font-size="12" fill="#646A73" text-anchor="middle">JuiceFS / Alluxio</text>
+<polyline points="703.7,477 783.7,477" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="783.7,441.5 783.7,512.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="783.7,441.5 863.7,441.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="863.7" y="412" width="232.5" height="59" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="node"/>
+<text x="980" y="436.9" font-size="14" fill="#1F2329" text-anchor="middle">千万小文件撑爆内存</text>
+<text x="980" y="456.7" font-size="12" fill="#646A73" text-anchor="middle">归档为 WebDataset / Lance 大包</text>
+<polyline points="783.7,512.5 863.7,512.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="863.7" y="483" width="232.5" height="59" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="node"/>
+<text x="980" y="507.9" font-size="14" fill="#1F2329" text-anchor="middle">元数据事务 p99 ＞ 10 ms</text>
+<text x="980" y="527.7" font-size="12" fill="#646A73" text-anchor="middle">Redis 拆迁多分区 TiKV 引擎</text>
+<polyline points="423.7,619 503.7,619" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="503.7" y="589.5" width="200" height="59" rx="8" fill="#F0FBEF" stroke="#8EE085" stroke-width="1" data-role="node"/>
+<text x="603.7" y="614.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">4. 本地缓存颠簸</text>
+<text x="603.7" y="634.2" font-size="12" fill="#646A73" text-anchor="middle">命中率 / FUSE RSS</text>
+<polyline points="703.7,619 783.7,619" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="783.7,583.5 783.7,654.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="783.7,583.5 863.7,583.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="863.7" y="554" width="232.5" height="59" rx="8" fill="#FFFFFF" stroke="#8EE085" stroke-width="1" data-role="node"/>
+<text x="980" y="578.9" font-size="14" fill="#1F2329" text-anchor="middle">次轮命中率跌近 0%</text>
+<text x="980" y="598.7" font-size="12" fill="#646A73" text-anchor="middle">组分布式缓存池保证容量 ＞= 1.2x</text>
+<polyline points="783.7,654.5 863.7,654.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="863.7" y="625" width="232.5" height="59" rx="8" fill="#FFFFFF" stroke="#8EE085" stroke-width="1" data-role="node"/>
+<text x="980" y="649.9" font-size="14" fill="#1F2329" text-anchor="middle">FUSE 进程 OOM 断挂</text>
+<text x="980" y="669.7" font-size="12" fill="#646A73" text-anchor="middle">调高容器内存上限并限并发预读</text>
+<text x="40" y="724" font-size="12" fill="#646A73" data-role="source">来源：本文第 6 章对象存储与训练缓存排障 Runbook</text>
+</svg>

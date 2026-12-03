@@ -1,0 +1,51 @@
+{
+  "type": "matrix",
+  "title": "按行竞争强度与不变量跨行范围选定 OLTP 并发防护原语",
+  "subtitle": "横轴为热点键并发争用度，纵轴为业务不变量横跨单行还是多行；切忌裸靠 RR 快照读扣款",
+  "source": "来源：DATA-02 第 3–4 章工程选型矩阵",
+  "x": {
+    "label": "同键并发争用度",
+    "low": "低争用",
+    "high": "高争用热点"
+  },
+  "y": {
+    "label": "不变量跨度",
+    "low": "单行约束",
+    "high": "跨行多表"
+  },
+  "quadrants": [
+    {
+      "title": "PG/CRDB SSI + 40001 重试",
+      "tone": "good",
+      "highlight": true,
+      "items": [
+        "免手写显式锁，自动拦截写偏序",
+        "客户端捕获 SQLSTATE 40001 退避重试"
+      ]
+    },
+    {
+      "title": "物化父行悲观锁 + RC 隔离",
+      "tone": "contrast",
+      "items": [
+        "在额度汇总父行 SELECT FOR UPDATE",
+        "将跨行写偏序收敛为单点行锁串行化"
+      ]
+    },
+    {
+      "title": "RC + 乐观版本号 CAS",
+      "tone": "main",
+      "items": [
+        "UPDATE ... WHERE id=? AND ver=?",
+        "零读锁开销，判断 affected_rows == 1"
+      ]
+    },
+    {
+      "title": "RC + 单条原子条件 UPDATE",
+      "tone": "main",
+      "items": [
+        "SET bal = bal - ? WHERE bal >= ?",
+        "持锁窗口缩至微秒级，杜绝间隙锁死锁"
+      ]
+    }
+  ]
+}

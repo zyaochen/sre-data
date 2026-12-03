@@ -1,0 +1,41 @@
+{
+  "type": "tree",
+  "title": "时钟漂移与脑裂排障按本机时钟、租约余量、存储令牌三路定界",
+  "subtitle": "线上出现疑似双主脏写、证书突发性失效或分布式数据库节点自杀时的五分钟定位树",
+  "source": "来源：本文第 6 章 12 步量化排障 Runbook 汇总",
+  "root": {
+    "label": "疑似时钟 / 租约异常",
+    "sub": "双主写入 / 节点自杀 / 负延迟",
+    "tone": "main",
+    "children": [
+      {
+        "label": "本机时钟源跳变",
+        "sub": "chronyc tracking 核查",
+        "tone": "base",
+        "children": [
+          { "label": "NTP Step 或混用源", "sub": "统一 chrony Slew 抹平源" },
+          { "label": "TSC 退化为 hpet", "sub": "核查 clocksource 硬件绑定" },
+          { "label": "VM 热迁移与 Steal", "sub": "%st > 5% 隔离超卖宿主机" }
+        ]
+      },
+      {
+        "label": "租约窗口被击穿",
+        "sub": "arith.py raft_lease 复算",
+        "tone": "contrast",
+        "children": [
+          { "label": "STW GC 超越 TTL", "sub": "切 ReadIndex 或压低 GC p999" },
+          { "label": "跨区 RTT 突发抖动", "sub": "拉长 ElectionTimeout >= 10x RTT" }
+        ]
+      },
+      {
+        "label": "排他写发生覆盖",
+        "sub": "审计锁与存储层协议",
+        "tone": "risk",
+        "children": [
+          { "label": "无 Fencing Token", "sub": "接入 etcd ModRevision / zxid" },
+          { "label": "HLC 越界自杀退出", "sub": "偏移 > 500 ms 先修 NTP 再拉起" }
+        ]
+      }
+    ]
+  }
+}

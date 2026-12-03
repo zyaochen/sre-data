@@ -1,0 +1,24 @@
+{
+  "type": "sequence",
+  "title": "单向断连节点未开 Pre-Vote 会空刷 Term 并在恢复时逼退现主",
+  "subtitle": "上方标准选主让孤岛节点把任期刷至 104 造成无谓断流；下方 Pre-Vote 在涨 Term 前先验租约与日志",
+  "source": "来源：Ongaro 博士论文 §9.6 与 Cloudflare 2020 etcd 故障复盘",
+  "actors": [
+    { "name": "Leader S1", "sub": "健康主 (Term 4)", "tone": "main" },
+    { "name": "Follower S2", "sub": "健康从 (Term 4)" },
+    { "name": "孤岛节点 S3", "sub": "收不到主心跳", "tone": "risk" }
+  ],
+  "sections": [
+    { "at": 0, "label": "未开 Pre-Vote：孤岛超时空转百次，网络恢复瞬间打断现主" },
+    { "at": 4, "label": "开启 Pre-Vote + CheckQuorum：先探路不涨 Term，愈合零抖动" }
+  ],
+  "messages": [
+    { "from": "Leader S1", "to": "Follower S2", "text": "正常复制与心跳 (Term 4)，S3 入向丢包" },
+    { "from": "孤岛节点 S3", "to": "孤岛节点 S3", "text": "连续选主超时 100 次，本地 Term 自增飙至 104" },
+    { "from": "孤岛节点 S3", "to": "Leader S1", "text": "分区愈合：发出 RequestVote(Term=104)" },
+    { "from": "Leader S1", "to": "Leader S1", "text": "见 104 > 4 强制退位成 Follower，全站写中断！" },
+    { "from": "孤岛节点 S3", "to": "Follower S2", "text": "Pre-Vote 模式：发 MsgPreVote(nextTerm=5)，本地仍为 4" },
+    { "from": "Follower S2", "to": "孤岛节点 S3", "text": "距上次主心跳 < electionTimeout，直接拒投预选票", "reply": true },
+    { "from": "Leader S1", "to": "孤岛节点 S3", "text": "分区愈合：Term 4 心跳送达，S3 平滑追平日志零切主" }
+  ]
+}

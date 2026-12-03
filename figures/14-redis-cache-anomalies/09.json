@@ -1,0 +1,49 @@
+{
+  "type": "tree",
+  "title": "Redis 尾延迟毛刺与内存暴涨按单核、倾斜、穿透雪崩、持久化四路定界",
+  "subtitle": "5 分钟区分慢命令阻塞、单分片热点打满、缓存失效回源风暴与 fork CoW 内存溢出",
+  "source": "来源：DATA-14 第 6 章 12 项缓存高可用排障 Runbook",
+  "root": {
+    "label": "Redis 高可用异常",
+    "sub": "12 项量化检查单",
+    "tone": "main",
+    "children": [
+      {
+        "label": "单线程延迟毛刺",
+        "sub": "p99 飙至百毫秒",
+        "tone": "base",
+        "children": [
+          { "label": "SLOWLOG 慢指令", "sub": "封禁 KEYS * 与全量读" },
+          { "label": "AOF 刷盘拖慢", "sub": "查 aof_delayed_fsync" }
+        ]
+      },
+      {
+        "label": "单分片被打满",
+        "sub": "其余 99 分片仅 5%",
+        "tone": "contrast",
+        "children": [
+          { "label": "5 MiB 大键占带宽", "sub": "拆桶 + UNLINK 异步删" },
+          { "label": "500,000 QPS 热键", "sub": "加盐副本 + 客户端 L1" }
+        ]
+      },
+      {
+        "label": "源库被打穿雪崩",
+        "sub": "回源流量暴涨十倍",
+        "tone": "risk",
+        "children": [
+          { "label": "随机空键穿透", "sub": "布隆过滤 + 空值短缓存" },
+          { "label": "击穿与集中过期", "sub": "Singleflight + 随机 TTL" }
+        ]
+      },
+      {
+        "label": "快照 OOM 与迁槽",
+        "sub": "持久化与集群扩缩",
+        "tone": "good",
+        "children": [
+          { "label": "fork CoW 翻倍", "sub": "禁 THP + 留足 35% 内存" },
+          { "label": "MIGRATE 超时断联", "sub": "迁槽前清理大键或快照扩" }
+        ]
+      }
+    ]
+  }
+}

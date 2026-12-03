@@ -1,0 +1,41 @@
+{
+  "type": "flow",
+  "title": "Transactional Outbox 借同库 WAL 把双写收敛为单写",
+  "subtitle": "业务状态与待发事件在同一个本地 ACID 事务内原子落盘，再由 Debezium 流式读取日志异步投递",
+  "source": "来源：Debezium Outbox Event Router 官方架构文档",
+  "numbered": true,
+  "per_row": 3,
+  "steps": [
+    {
+      "title": "同库原子写入",
+      "lines": ["写 orders 业务表", "写 outbox 事件表"],
+      "metric": "4.00 ms",
+      "tone": "main",
+      "emph": true
+    },
+    {
+      "title": "单次 WAL 刷盘",
+      "lines": ["Redo / WAL 一次落盘", "同事务同生共死"],
+      "metric": "RPO = 0",
+      "tone": "base"
+    },
+    {
+      "title": "CDC 日志捕获",
+      "lines": ["Debezium 读日志", "免轮询零读放大"],
+      "metric": "< 50 ms",
+      "tone": "base"
+    },
+    {
+      "title": "分区保序投递",
+      "lines": ["按聚合根 ID 分区", "Kafka acks=all"],
+      "metric": "至少一次",
+      "tone": "base"
+    },
+    {
+      "title": "消费幂等落库",
+      "lines": ["查插 inbox 去重表", "更新下游业务表"],
+      "metric": "精确一次",
+      "tone": "good"
+    }
+  ]
+}

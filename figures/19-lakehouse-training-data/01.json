@@ -1,0 +1,58 @@
+{
+  "type": "layers",
+  "title": "从对象存储块到确定性批次，四层关卡决定训练供给",
+  "subtitle": "自底向上依次解决随机点查读放大、流式小文件元数据膨胀、百 TB 去重倾斜与断点续训样本对齐",
+  "source": "来源：Apache Parquet / Iceberg / Ray Data 架构与本文整理",
+  "layers": [
+    {
+      "name": "训练消费层",
+      "note": "Stateful 游标",
+      "tone": "main",
+      "items": [
+        { "label": "全局种子置换", "sub": "O(1) 算术定位分片" },
+        { "label": "预取队列隔离", "sub": "仅提交已消费步数" },
+        { "label": "原子断点快照", "sub": "step=42,000 零重漏" }
+      ]
+    },
+    {
+      "name": "分布式清洗层",
+      "note": "百 TB Shuffle",
+      "tone": "base",
+      "items": [
+        { "label": "MinHash LSH", "sub": "128 维签名近似去重" },
+        { "label": "远端 Shuffle", "sub": "Celeborn 推式合并" },
+        { "label": "流式背压调度", "sub": "Ray Data 内存硬限" }
+      ]
+    },
+    {
+      "name": "湖仓元数据层",
+      "note": "快照与清单",
+      "tone": "base",
+      "items": [
+        { "label": "原子快照指针", "sub": "metadata.json CAS" },
+        { "label": "Manifest 裁剪", "sub": "分区与列级上下界" },
+        { "label": "小文件合并", "sub": "512 MiB 目标重写" }
+      ]
+    },
+    {
+      "name": "物理文件层",
+      "note": "列存与归档",
+      "tone": "base",
+      "items": [
+        { "label": "Parquet 列块", "sub": "128 MiB 行组扫描" },
+        { "label": "WebDataset", "sub": "1 GB TAR 顺序流" },
+        { "label": "Lance / MDS", "sub": "偏移直跳 1.0x 点查" }
+      ]
+    }
+  ],
+  "side": {
+    "title": "四个数据维度",
+    "tone": "contrast",
+    "items": [
+      "持久与事务",
+      "复制与共识",
+      "吞吐与放大",
+      "分片与恢复"
+    ]
+  }
+}

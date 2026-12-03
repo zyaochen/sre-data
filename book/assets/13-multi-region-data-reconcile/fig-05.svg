@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 420" width="1200" height="420">
+<rect x="0" y="0" width="1200" height="420" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">双向复制靠 ClusterID 破除死循环但 LWW 在时钟偏斜下静默丢写</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">双活双向 CDC 必须先过滤本区起源标记，再区分物理时间戳覆盖与因果无冲突合并</text>
+<text x="180" y="162.2" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">双地域并发写</text>
+<text x="600" y="162.2" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">CDC 回环过滤</text>
+<text x="1020" y="162.2" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">并发冲突裁决</text>
+<polyline points="294,209.7 476,209.7" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="476,203.7 486,209.7 476,215.7" fill="#8F959E"/>
+<polyline points="294,294.7 476,294.7" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="476,288.7 486,294.7 476,300.7" fill="#8F959E"/>
+<polyline points="714,209.7 896,209.7" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="896,203.7 906,209.7 896,215.7" fill="#8F959E"/>
+<polyline points="714,294.7 776.5,294.7 776.5,209.7 896,209.7" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="896,203.7 906,209.7 896,215.7" fill="#8F959E"/>
+<polyline points="714,209.7 837.5,209.7 837.5,294.7 896,294.7" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="896,288.7 906,294.7 896,300.7" fill="#8F959E"/>
+<polyline points="714,294.7 896,294.7" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="896,288.7 906,294.7 896,300.7" fill="#8F959E"/>
+<rect x="70" y="177.2" width="220" height="65" rx="8" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="node"/>
+<text x="180" y="205.1" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">Region A 库</text>
+<text x="180" y="224.9" font-size="12" fill="#646A73" text-anchor="middle">先写 v=100, cid=A</text>
+<rect x="70" y="262.2" width="220" height="65" rx="8" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="node"/>
+<text x="180" y="290.1" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">Region B 库</text>
+<text x="180" y="309.9" font-size="12" fill="#646A73" text-anchor="middle">后写 v=200, cid=B</text>
+<rect x="490" y="177.2" width="220" height="65" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="node"/>
+<text x="600" y="205.1" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">A→B 过滤网关</text>
+<text x="600" y="224.9" font-size="12" fill="#646A73" text-anchor="middle">丢弃 cid == B 事件</text>
+<rect x="490" y="262.2" width="220" height="65" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="node"/>
+<text x="600" y="290.1" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">B→A 过滤网关</text>
+<text x="600" y="309.9" font-size="12" fill="#646A73" text-anchor="middle">丢弃 cid == A 事件</text>
+<rect x="910" y="177.2" width="220" height="65" rx="8" fill="#FEF1F1" stroke="#F54A45" stroke-width="2" data-role="node"/>
+<text x="1020" y="205.1" font-size="14" fill="#D83931" font-weight="bold" text-anchor="middle">LWW 时间戳</text>
+<text x="1020" y="224.9" font-size="12" fill="#646A73" text-anchor="middle">A 钟快 80 ms 误盖 v=200</text>
+<rect x="910" y="262.2" width="220" height="65" rx="8" fill="#F0FBEF" stroke="#8EE085" stroke-width="1.5" data-role="node"/>
+<text x="1020" y="290.1" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">CRDT 合并器</text>
+<text x="1020" y="309.9" font-size="12" fill="#646A73" text-anchor="middle">PN-Counter / OR-Set 收敛</text>
+<text x="385" y="200.7" font-size="12" fill="#646A73" text-anchor="middle">Binlog</text>
+<text x="385" y="285.7" font-size="12" fill="#646A73" text-anchor="middle">Binlog</text>
+<text x="805" y="200.7" font-size="12" fill="#646A73" text-anchor="middle">携带 ts_A</text>
+<text x="768.5" y="256.2" font-size="12" fill="#646A73" text-anchor="end">携带 ts_B</text>
+<text x="845.5" y="256.2" font-size="12" fill="#646A73">状态向量</text>
+<text x="805" y="312.7" font-size="12" fill="#646A73" text-anchor="middle">因果 Tag</text>
+<text x="40" y="396" font-size="12" fill="#646A73" data-role="source">来源：MySQL GTID 复制规范与 Shapiro et al. CRDT 论文整理</text>
+</svg>

@@ -1,0 +1,37 @@
+{
+  "type": "graph",
+  "title": "双向复制靠 ClusterID 破除死循环但 LWW 在时钟偏斜下静默丢写",
+  "subtitle": "双活双向 CDC 必须先过滤本区起源标记，再区分物理时间戳覆盖与因果无冲突合并",
+  "source": "来源：MySQL GTID 复制规范与 Shapiro et al. CRDT 论文整理",
+  "stages": [
+    {
+      "name": "双地域并发写",
+      "nodes": [
+        { "id": "ra", "title": "Region A 库", "sub": "先写 v=100, cid=A", "tone": "main" },
+        { "id": "rb", "title": "Region B 库", "sub": "后写 v=200, cid=B", "tone": "main" }
+      ]
+    },
+    {
+      "name": "CDC 回环过滤",
+      "nodes": [
+        { "id": "fa", "title": "A→B 过滤网关", "sub": "丢弃 cid == B 事件", "tone": "base" },
+        { "id": "fb", "title": "B→A 过滤网关", "sub": "丢弃 cid == A 事件", "tone": "base" }
+      ]
+    },
+    {
+      "name": "并发冲突裁决",
+      "nodes": [
+        { "id": "lww", "title": "LWW 时间戳", "sub": "A 钟快 80 ms 误盖 v=200", "tone": "risk", "emph": true },
+        { "id": "crdt", "title": "CRDT 合并器", "sub": "PN-Counter / OR-Set 收敛", "tone": "good" }
+      ]
+    }
+  ],
+  "edges": [
+    { "from": "ra", "to": "fa", "label": "Binlog" },
+    { "from": "rb", "to": "fb", "label": "Binlog" },
+    { "from": "fa", "to": "lww", "label": "携带 ts_A" },
+    { "from": "fb", "to": "lww", "label": "携带 ts_B" },
+    { "from": "fa", "to": "crdt", "label": "状态向量" },
+    { "from": "fb", "to": "crdt", "label": "因果 Tag" }
+  ]
+}

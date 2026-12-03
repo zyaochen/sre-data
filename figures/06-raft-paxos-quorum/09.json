@@ -1,0 +1,40 @@
+{
+  "type": "tree",
+  "title": "按选主风暴、提交停滞与读路径异常三路收敛 Raft 排障",
+  "subtitle": "先看 Term 变化率与 WAL fsync p99，再定位多数派连通性、复制流控或 ReadIndex 阻塞点",
+  "source": "来源：本书第 6 章多数派共识线上排障 Runbook 汇总",
+  "root": {
+    "label": "Raft 共识组告警",
+    "sub": "查 has_leader 与 term 增速",
+    "tone": "main",
+    "children": [
+      {
+        "label": "Term 飙升切主风暴",
+        "sub": "leader_changes > 1 次/h",
+        "tone": "risk",
+        "children": [
+          { "label": "WAL 刷盘卡住心跳", "sub": "fsync p99 > 20 ms 需拆盘" },
+          { "label": "单向丢包刷高任期", "sub": "核查 PreVote 与 CheckQuorum" }
+        ]
+      },
+      {
+        "label": "写超时提交停滞",
+        "sub": "proposals_pending 堆积",
+        "tone": "contrast",
+        "children": [
+          { "label": "存活副本跌破法定数", "sub": "N=3 挂 2 台或 2-1 主机房断" },
+          { "label": "快照流打满网卡带宽", "sub": "限速 Snapshot 优先保心跳" }
+        ]
+      },
+      {
+        "label": "强一致读慢或脏读",
+        "sub": "ReadIndex 尾延迟或旧值",
+        "tone": "base",
+        "children": [
+          { "label": "状态机 Apply 滞后", "sub": "committed - applied > 5000" },
+          { "label": "LeaseRead 越安全界", "sub": "GC/漂移超限必改 ReadIndex" }
+        ]
+      }
+    ]
+  }
+}

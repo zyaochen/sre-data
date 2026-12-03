@@ -1,0 +1,47 @@
+{
+  "type": "timeline",
+  "title": "SILK 按前台负载削峰填谷，消除 L0→L1 合并引发的尾延迟尖峰",
+  "subtitle": "横轴为 0–60 s 流量周期：0–30 s 业务高峰压低高层合并配额保 p99，30–60 s 波谷全速偿还积压",
+  "source": "来源：Balmau et al. SILK: Preventing Latency Spikes in Log-Structured Merge Key-Value Stores (USENIX ATC 2019)",
+  "axis": { "min": 0, "max": 60, "ticks": [0, 15, 30, 45, 60], "unit": "s" },
+  "lanes": [
+    {
+      "label": "前台业务写入",
+      "spans": [
+        { "start": 0, "end": 30, "text": "高峰 350 MB/s · p99 < 5 ms", "tone": "main", "emph": true },
+        { "start": 30, "end": 60, "text": "低谷 50 MB/s", "tone": "base" }
+      ]
+    },
+    {
+      "label": "MemTable Flush",
+      "spans": [
+        { "start": 2, "end": 12, "text": "最高优免限流", "tone": "good" },
+        { "start": 18, "end": 27, "text": "最高优排空内存", "tone": "good" },
+        { "start": 40, "end": 46, "text": "常规刷盘", "tone": "good" }
+      ]
+    },
+    {
+      "label": "L0→L1 合并",
+      "spans": [
+        { "start": 8, "end": 26, "text": "次高优控 L0 < 20", "tone": "contrast" },
+        { "start": 31, "end": 44, "text": "波谷加速合入 L1", "tone": "contrast" }
+      ]
+    },
+    {
+      "label": "L2→Ln 深层合并",
+      "spans": [
+        { "start": 0, "end": 30, "text": "限速至 20 MB/s 挂起让路", "tone": "risk", "dashed": true },
+        { "start": 30, "end": 60, "text": "释放 450 MB/s 全速清债", "tone": "main" }
+      ]
+    }
+  ],
+  "markers": [
+    { "at": 30, "label": "流量波峰转波谷 (30 s)", "tone": "contrast" }
+  ],
+  "legend": [
+    { "label": "前台与波谷全速合并", "tone": "main", "style": "solid" },
+    { "label": "高优 Flush 保内存", "tone": "good", "style": "solid" },
+    { "label": "L0→L1 防停写合并", "tone": "contrast", "style": "solid" },
+    { "label": "高峰主动节流挂起", "tone": "risk", "style": "dashed" }
+  ]
+}

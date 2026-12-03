@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 564" width="1200" height="564">
+<rect x="0" y="0" width="1200" height="564" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">前 60 秒敲完 6 组只读探针，零写副作用完成四维分流</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">严禁未定界即切主、清缓存或强杀进程，60 秒内锁定四维主矛盾</text>
+<rect x="40" y="128" width="336" height="158" rx="12" fill="#E1EAFF" stroke="#3370FF" stroke-width="2" data-role="step"/>
+<circle cx="352" cy="154" r="13" fill="#E1EAFF" stroke="#3370FF" stroke-width="2"/>
+<text x="352" y="158.5" font-size="13" fill="#245BDB" font-weight="bold" text-anchor="middle">1</text>
+<text x="60" y="168.3" font-size="18" fill="#1F2329" font-weight="bold">连接与存活池</text>
+<text x="60" y="205.1" font-size="26" fill="#245BDB" font-weight="bold">0-10 s</text>
+<text x="60" y="237.9" font-size="14" fill="#646A73">查活跃连接与排队等待</text>
+<text x="60" y="259.9" font-size="14" fill="#646A73">核对池饱和度 ＞ 80%</text>
+<rect x="432" y="128" width="336" height="158" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="step"/>
+<circle cx="744" cy="154" r="13" fill="#F5F6F7" stroke="#BBBFC4" stroke-width="2"/>
+<text x="744" y="158.5" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">2</text>
+<text x="452" y="168.3" font-size="18" fill="#1F2329" font-weight="bold">锁树与快照年龄</text>
+<text x="452" y="205.1" font-size="26" fill="#646A73" font-weight="bold">10-20 s</text>
+<text x="452" y="237.9" font-size="14" fill="#646A73">抓 Root Blocker 根会话</text>
+<text x="452" y="259.9" font-size="14" fill="#646A73">核 XID 年龄与最老快照</text>
+<rect x="824" y="128" width="336" height="158" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="step"/>
+<circle cx="1136" cy="154" r="13" fill="#F5F6F7" stroke="#BBBFC4" stroke-width="2"/>
+<text x="1136" y="158.5" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">3</text>
+<text x="844" y="168.3" font-size="18" fill="#1F2329" font-weight="bold">复制与法定人数</text>
+<text x="844" y="205.1" font-size="26" fill="#646A73" font-weight="bold">20-30 s</text>
+<text x="844" y="237.9" font-size="14" fill="#646A73">查 GTID / LSN 延迟秒数</text>
+<text x="844" y="259.9" font-size="14" fill="#646A73">核 Raft Term 与 ISR 水位</text>
+<rect x="40" y="342" width="336" height="158" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="step"/>
+<circle cx="352" cy="368" r="13" fill="#F5F6F7" stroke="#BBBFC4" stroke-width="2"/>
+<text x="352" y="372.5" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">4</text>
+<text x="60" y="382.3" font-size="18" fill="#1F2329" font-weight="bold">刷盘与合并停顿</text>
+<text x="60" y="419.1" font-size="26" fill="#646A73" font-weight="bold">30-40 s</text>
+<text x="60" y="451.9" font-size="14" fill="#646A73">核 WAL fsync p99 延迟</text>
+<text x="60" y="473.9" font-size="14" fill="#646A73">查 L0 ＞= 20 与脏页墙</text>
+<rect x="432" y="342" width="336" height="158" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="step"/>
+<circle cx="744" cy="368" r="13" fill="#F5F6F7" stroke="#BBBFC4" stroke-width="2"/>
+<text x="744" y="372.5" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">5</text>
+<text x="452" y="382.3" font-size="18" fill="#1F2329" font-weight="bold">缓存与消费积压</text>
+<text x="452" y="419.1" font-size="26" fill="#646A73" font-weight="bold">40-50 s</text>
+<text x="452" y="451.9" font-size="14" fill="#646A73">核命中率跌破 95% 穿透</text>
+<text x="452" y="473.9" font-size="14" fill="#646A73">查 Kafka 积压与冷盘读</text>
+<rect x="824" y="342" width="336" height="158" rx="12" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1.5" data-role="step"/>
+<circle cx="1136" cy="368" r="13" fill="#FEF1F1" stroke="#F54A45" stroke-width="2"/>
+<text x="1136" y="372.5" font-size="13" fill="#D83931" font-weight="bold" text-anchor="middle">6</text>
+<text x="844" y="382.3" font-size="18" fill="#1F2329" font-weight="bold">坏块与配额告警</text>
+<text x="844" y="419.1" font-size="26" fill="#D83931" font-weight="bold">50-60 s</text>
+<text x="844" y="451.9" font-size="14" fill="#646A73">抓 checksum 失败与 503</text>
+<text x="844" y="473.9" font-size="14" fill="#646A73">查 etcd NOSPACE 锁死</text>
+<polyline points="382,207 416,207" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="416,201 426,207 416,213" fill="#8F959E"/>
+<polyline points="774,207 808,207" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="808,201 818,207 808,213" fill="#8F959E"/>
+<polyline points="992,290 992,314 208,314 208,328" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="202,328 208,338 214,328" fill="#8F959E"/>
+<polyline points="382,421 416,421" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="416,415 426,421 416,427" fill="#8F959E"/>
+<polyline points="774,421 808,421" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="808,415 818,421 808,427" fill="#8F959E"/>
+<text x="40" y="540" font-size="12" fill="#646A73" data-role="source">来源：PostgreSQL / MySQL / etcd / Redis / Kafka 官方监控视图与值班规范</text>
+</svg>

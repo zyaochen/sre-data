@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 748" width="1200" height="748">
+<rect x="0" y="0" width="1200" height="748" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">有状态数据底座换了五轮，SRE 始终死守四个数据维度</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">从下往上是从单机存储引擎到百 PB 级 AI 数据底座的五层演进；右侧是贯穿全书的四个排障与架构维度</text>
+<rect x="40" y="128" width="926.4" height="88" rx="12" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="168.8" font-size="18" fill="#245BDB" font-weight="bold">AI 数据底座</text>
+<text x="60" y="190.2" font-size="12" fill="#646A73">18–20 · 3 篇</text>
+<rect x="217.6" y="144" width="236.3" height="56" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="layer-chip"/>
+<text x="335.7" y="167" font-size="14" fill="#1F2329" text-anchor="middle">对象存储与缓存</text>
+<text x="335.7" y="187" font-size="12" fill="#646A73" text-anchor="middle">纠删码 / 预热加速</text>
+<rect x="465.9" y="144" width="236.3" height="56" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="layer-chip"/>
+<text x="584" y="167" font-size="14" fill="#1F2329" text-anchor="middle">湖仓与训练语料</text>
+<text x="584" y="187" font-size="12" fill="#646A73" text-anchor="middle">Lance / Iceberg</text>
+<rect x="714.1" y="144" width="236.3" height="56" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="layer-chip"/>
+<text x="832.3" y="167" font-size="14" fill="#1F2329" text-anchor="middle">向量与推理 KV</text>
+<text x="832.3" y="187" font-size="12" fill="#646A73" text-anchor="middle">HNSW / 分布式 KV 池</text>
+<rect x="40" y="228" width="926.4" height="88" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="268.8" font-size="18" fill="#646A73" font-weight="bold">缓存与流存储</text>
+<text x="60" y="290.2" font-size="12" fill="#646A73">14–17 · 4 篇</text>
+<rect x="217.6" y="244" width="174.2" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="304.7" y="267" font-size="14" fill="#1F2329" text-anchor="middle">Redis 高可用</text>
+<text x="304.7" y="287" font-size="12" fill="#646A73" text-anchor="middle">大热 Key / fork CoW</text>
+<rect x="403.8" y="244" width="174.2" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="490.9" y="267" font-size="14" fill="#1F2329" text-anchor="middle">缓存数据库一致</text>
+<text x="490.9" y="287" font-size="12" fill="#646A73" text-anchor="middle">CDC 失效 / 租约护栏</text>
+<rect x="590" y="244" width="174.2" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="677.1" y="267" font-size="14" fill="#1F2329" text-anchor="middle">消息与流存储</text>
+<text x="677.1" y="287" font-size="12" fill="#646A73" text-anchor="middle">Kafka ISR / 页缓存</text>
+<rect x="776.2" y="244" width="174.2" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="863.3" y="267" font-size="14" fill="#1F2329" text-anchor="middle">列式与检索运维</text>
+<text x="863.3" y="287" font-size="12" fill="#646A73" text-anchor="middle">ClickHouse / ES 分片</text>
+<rect x="40" y="328" width="926.4" height="88" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="368.8" font-size="18" fill="#646A73" font-weight="bold">数据库与多活</text>
+<text x="60" y="390.2" font-size="12" fill="#646A73">10–13 · 4 篇</text>
+<rect x="217.6" y="344" width="174.2" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="304.7" y="367" font-size="14" fill="#1F2329" text-anchor="middle">主从复制与切换</text>
+<text x="304.7" y="387" font-size="12" fill="#646A73" text-anchor="middle">半同步 / GTID 选主</text>
+<rect x="403.8" y="344" width="174.2" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="490.9" y="367" font-size="14" fill="#1F2329" text-anchor="middle">分片与无锁变更</text>
+<text x="490.9" y="387" font-size="12" fill="#646A73" text-anchor="middle">双写迁移 / gh-ost</text>
+<rect x="590" y="344" width="174.2" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="677.1" y="367" font-size="14" fill="#1F2329" text-anchor="middle">分布式 SQL</text>
+<text x="677.1" y="387" font-size="12" fill="#646A73" text-anchor="middle">分片分裂 / 2PC 尾延迟</text>
+<rect x="776.2" y="344" width="174.2" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="863.3" y="367" font-size="14" fill="#1F2329" text-anchor="middle">异地多活数据面</text>
+<text x="863.3" y="387" font-size="12" fill="#646A73" text-anchor="middle">单元路由 / 跨区对账</text>
+<rect x="40" y="428" width="926.4" height="88" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="468.8" font-size="18" fill="#646A73" font-weight="bold">共识与协调</text>
+<text x="60" y="490.2" font-size="12" fill="#646A73">06–09 · 4 篇</text>
+<rect x="217.6" y="444" width="174.2" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="304.7" y="467" font-size="14" fill="#1F2329" text-anchor="middle">多数派共识算术</text>
+<text x="304.7" y="487" font-size="12" fill="#646A73" text-anchor="middle">Raft 选主 / ReadIndex</text>
+<rect x="403.8" y="444" width="174.2" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="490.9" y="467" font-size="14" fill="#1F2329" text-anchor="middle">时钟租约防脑裂</text>
+<text x="490.9" y="487" font-size="12" fill="#646A73" text-anchor="middle">Fencing / TrueTime</text>
+<rect x="590" y="444" width="174.2" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="677.1" y="467" font-size="14" fill="#1F2329" text-anchor="middle">元数据控制面</text>
+<text x="677.1" y="487" font-size="12" fill="#646A73" text-anchor="middle">etcd 配额 / ZK 会话</text>
+<rect x="776.2" y="444" width="174.2" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="863.3" y="467" font-size="14" fill="#1F2329" text-anchor="middle">跨服务一致性</text>
+<text x="863.3" y="487" font-size="12" fill="#646A73" text-anchor="middle">Outbox / Saga / 对账</text>
+<rect x="40" y="528" width="926.4" height="156" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="602.8" font-size="18" fill="#646A73" font-weight="bold">存储引擎层</text>
+<text x="60" y="624.2" font-size="12" fill="#646A73">01–05 · 5 篇</text>
+<rect x="217.6" y="544" width="174.2" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="304.7" y="567" font-size="14" fill="#1F2329" text-anchor="middle">B+Tree 与 LSM</text>
+<text x="304.7" y="587" font-size="12" fill="#646A73" text-anchor="middle">页分裂 / WAL / 写放大</text>
+<rect x="403.8" y="544" width="174.2" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="490.9" y="567" font-size="14" fill="#1F2329" text-anchor="middle">MVCC 与锁隔离</text>
+<text x="490.9" y="587" font-size="12" fill="#646A73" text-anchor="middle">间隙锁 / 长事务膨胀</text>
+<rect x="590" y="544" width="174.2" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="677.1" y="567" font-size="14" fill="#1F2329" text-anchor="middle">后台回收雪崩</text>
+<text x="677.1" y="587" font-size="12" fill="#646A73" text-anchor="middle">Compaction / XID 回卷</text>
+<rect x="776.2" y="544" width="174.2" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="863.3" y="567" font-size="14" fill="#1F2329" text-anchor="middle">连接池与慢查询</text>
+<text x="863.3" y="587" font-size="12" fill="#646A73" text-anchor="middle">Little 定律 / SQL 熔断</text>
+<rect x="217.6" y="612" width="732.8" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="584" y="635" font-size="14" fill="#1F2329" text-anchor="middle">损坏与 PITR</text>
+<text x="584" y="655" font-size="12" fill="#646A73" text-anchor="middle">校验和 / 快照回放</text>
+<rect x="978.4" y="128" width="181.6" height="556" rx="12" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1.5" data-role="side"/>
+<text x="1069.2" y="162" font-size="18" fill="#D46B08" font-weight="bold" text-anchor="middle">四个数据维度</text>
+<rect x="994.4" y="184" width="149.6" height="44" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1"/>
+<text x="1069.2" y="211" font-size="14" fill="#1F2329" text-anchor="middle">持久与事务</text>
+<rect x="994.4" y="238" width="149.6" height="44" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1"/>
+<text x="1069.2" y="265" font-size="14" fill="#1F2329" text-anchor="middle">复制与共识</text>
+<rect x="994.4" y="292" width="149.6" height="44" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1"/>
+<text x="1069.2" y="319" font-size="14" fill="#1F2329" text-anchor="middle">吞吐与放大</text>
+<rect x="994.4" y="346" width="149.6" height="44" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1"/>
+<text x="1069.2" y="373" font-size="14" fill="#1F2329" text-anchor="middle">分片与恢复</text>
+<text x="40" y="724" font-size="12" fill="#646A73" data-role="source">来源：SRE-Data 全书 22 篇结构整理</text>
+</svg>

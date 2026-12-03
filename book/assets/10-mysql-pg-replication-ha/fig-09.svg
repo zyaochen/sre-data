@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 748" width="1200" height="748">
+<rect x="0" y="0" width="1200" height="748" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">主从复制与切换异常按写阻塞、滞后、拒切与脑裂分流</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">值班遇到主库提交毛刺、复制延迟破百秒或切换告警时，按四路诊断树快速止损</text>
+<rect x="118.1" y="376.5" width="204" height="59" rx="8" fill="#E1EAFF" stroke="#3370FF" stroke-width="2" data-role="node"/>
+<text x="220.1" y="401.4" font-size="14" fill="#245BDB" font-weight="bold" text-anchor="middle">主从复制与高可用告警</text>
+<text x="220.1" y="421.2" font-size="12" fill="#646A73" text-anchor="middle">严禁盲目强切丢数据</text>
+<polyline points="322.1,406 402.1,406" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="402.1,193 402.1,619" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="402.1,193 482.1,193" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="482.1" y="163.5" width="200" height="59" rx="8" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1" data-role="node"/>
+<text x="582.1" y="188.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">主库 COMMIT 尖峰</text>
+<text x="582.1" y="208.2" font-size="12" fill="#646A73" text-anchor="middle">半同步 / 同步复制等待</text>
+<polyline points="682.1,193 762.1,193" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="762.1,157.5 762.1,228.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="762.1,157.5 842.1,157.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="842.1" y="128" width="239.8" height="59" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="node"/>
+<text x="962" y="152.9" font-size="14" fill="#1F2329" text-anchor="middle">查 semi-sync 状态位</text>
+<text x="962" y="172.7" font-size="12" fill="#646A73" text-anchor="middle">核查是否卡在 10000 ms 超时窗</text>
+<polyline points="762.1,228.5 842.1,228.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="842.1" y="199" width="239.8" height="59" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="node"/>
+<text x="962" y="223.9" font-size="14" fill="#1F2329" text-anchor="middle">查同步从库 I/O 与网卡</text>
+<text x="962" y="243.7" font-size="12" fill="#646A73" text-anchor="middle">隔离慢从库防拖死主库连接池</text>
+<polyline points="402.1,335 482.1,335" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="482.1" y="305.5" width="200" height="59" rx="8" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1" data-role="node"/>
+<text x="582.1" y="330.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">从库延迟雪崩</text>
+<text x="582.1" y="350.2" font-size="12" fill="#646A73" text-anchor="middle">回放速率低于写入速率</text>
+<polyline points="682.1,335 762.1,335" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="762.1,299.5 762.1,370.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="762.1,299.5 842.1,299.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="842.1" y="270" width="239.8" height="59" rx="8" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="node"/>
+<text x="962" y="294.9" font-size="14" fill="#1F2329" text-anchor="middle">抓无主键表与大事务</text>
+<text x="962" y="314.7" font-size="12" fill="#646A73" text-anchor="middle">单次无 LIMIT 删千万行致全表扫</text>
+<polyline points="762.1,370.5 842.1,370.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="842.1" y="341" width="239.8" height="59" rx="8" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="node"/>
+<text x="962" y="365.9" font-size="14" fill="#1F2329" text-anchor="middle">开 WRITESET 并行回放</text>
+<text x="962" y="385.7" font-size="12" fill="#646A73" text-anchor="middle">调至 8–16 线程提升净追赶率</text>
+<polyline points="402.1,477 482.1,477" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="482.1" y="447.5" width="200" height="59" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="node"/>
+<text x="582.1" y="472.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">故障自动切换阻断</text>
+<text x="582.1" y="492.2" font-size="12" fill="#646A73" text-anchor="middle">控制面保护性熔断</text>
+<polyline points="682.1,477 762.1,477" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="762.1,441.5 762.1,512.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="762.1,441.5 842.1,441.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="842.1" y="412" width="239.8" height="59" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="node"/>
+<text x="962" y="436.9" font-size="14" fill="#1F2329" text-anchor="middle">查防拍打冷却锁与仲裁数</text>
+<text x="962" y="456.7" font-size="12" fill="#646A73" text-anchor="middle">跨可用区失联不得少于多数派</text>
+<polyline points="762.1,512.5 842.1,512.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="842.1" y="483" width="239.8" height="59" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="node"/>
+<text x="962" y="507.9" font-size="14" fill="#1F2329" text-anchor="middle">查候选从库延迟护栏</text>
+<text x="962" y="527.7" font-size="12" fill="#646A73" text-anchor="middle">超阈值禁自动强切，转人工核定</text>
+<polyline points="402.1,619 482.1,619" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="482.1" y="589.5" width="200" height="59" rx="8" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1" data-role="node"/>
+<text x="582.1" y="614.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">切换后报主键冲突</text>
+<text x="582.1" y="634.2" font-size="12" fill="#646A73" text-anchor="middle">双主脑裂高危信号</text>
+<polyline points="682.1,619 762.1,619" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="762.1,583.5 762.1,654.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="762.1,583.5 842.1,583.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="842.1" y="554" width="239.8" height="59" rx="8" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="node"/>
+<text x="962" y="578.9" font-size="14" fill="#1F2329" text-anchor="middle">立查旧主只读与残余连接</text>
+<text x="962" y="598.7" font-size="12" fill="#646A73" text-anchor="middle">super_read_only=ON 并 KILL 会话</text>
+<polyline points="762.1,654.5 842.1,654.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="842.1" y="625" width="239.8" height="59" rx="8" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="node"/>
+<text x="962" y="649.9" font-size="14" fill="#1F2329" text-anchor="middle">提取分叉 GTID 做对账修复</text>
+<text x="962" y="669.7" font-size="12" fill="#646A73" text-anchor="middle">严禁跳过冲突号掩盖脏数据</text>
+<text x="40" y="724" font-size="12" fill="#646A73" data-role="source">来源：本文第 6 章 12 条主从高可用排障 Runbook 归纳</text>
+</svg>

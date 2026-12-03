@@ -1,0 +1,45 @@
+{
+  "type": "timeline",
+  "title": "Eager 重平衡停顿全组 45 s，增量协同将未迁分区停顿压至 0 ms",
+  "subtitle": "12 分区消费组在 t=10 s 滚动扩容 1 台新实例时，全量吊销（Eager）与增量协同（Cooperative / KIP-848）对比",
+  "source": "来源：Apache Kafka KIP-429 (Incremental Cooperative Rebalancing) 与 KIP-848",
+  "axis": {
+    "min": 0,
+    "max": 60,
+    "ticks": [0, 10, 13, 55, 60],
+    "unit": " s"
+  },
+  "lanes": [
+    {
+      "label": "Eager 分区 0..11",
+      "spans": [
+        { "start": 0, "end": 10, "text": "正常", "tone": "good" },
+        { "start": 10, "end": 55, "text": "全量吊销 Stop-the-World 全局冻结 45 s", "tone": "risk", "emph": true },
+        { "start": 55, "end": 60, "text": "恢复", "tone": "good" }
+      ]
+    },
+    {
+      "label": "Cooperative 0..9",
+      "spans": [
+        { "start": 0, "end": 60, "text": "未迁移的 10 个分区持续消费不中断（0 ms 停顿）", "tone": "good" }
+      ]
+    },
+    {
+      "label": "Cooperative 10..11",
+      "spans": [
+        { "start": 0, "end": 10, "text": "旧实例", "tone": "good" },
+        { "start": 10, "end": 13, "text": "仅迁 2 个停 3 s", "tone": "contrast" },
+        { "start": 13, "end": 60, "text": "新实例接管消费", "tone": "main" }
+      ]
+    }
+  ],
+  "markers": [
+    { "at": 10, "label": "10 s 新实例加入", "tone": "contrast" },
+    { "at": 55, "label": "55 s Eager 才恢复", "tone": "risk" }
+  ],
+  "legend": [
+    { "label": "正常连续消费", "tone": "good", "style": "solid" },
+    { "label": "全局吊销停顿窗口", "tone": "risk", "style": "solid" },
+    { "label": "增量局部迁移与接管", "tone": "main", "style": "solid" }
+  ]
+}

@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 420" width="1200" height="420">
+<rect x="0" y="0" width="1200" height="420" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">ReadView 用四道水位比较在纳秒内裁定历史版本可见性</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">InnoDB 快照读拿到聚簇行 DB_TRX_ID 后，对照活跃事务窗口 [up_limit_id, low_limit_id) 的判定路径</text>
+<rect x="40" y="144.8" width="238" height="186" rx="12" fill="#F0FBEF" stroke="#8EE085" stroke-width="1.5" data-role="step"/>
+<circle cx="254" cy="170.8" r="13" fill="#E4FAE1" stroke="#34C724" stroke-width="2"/>
+<text x="254" y="175.3" font-size="13" fill="#2EA121" font-weight="bold" text-anchor="middle">1</text>
+<text x="60" y="185.1" font-size="18" fill="#1F2329" font-weight="bold">自改或低水位前</text>
+<text x="60" y="221.9" font-size="26" fill="#2EA121" font-weight="bold">直接可见</text>
+<text x="60" y="254.7" font-size="14" fill="#646A73">trx_id == creator_id</text>
+<text x="60" y="276.7" font-size="14" fill="#646A73">或 ＜ up_limit_id</text>
+<rect x="334" y="144.8" width="238" height="186" rx="12" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1.5" data-role="step"/>
+<circle cx="548" cy="170.8" r="13" fill="#FEF1F1" stroke="#F54A45" stroke-width="2"/>
+<text x="548" y="175.3" font-size="13" fill="#D83931" font-weight="bold" text-anchor="middle">2</text>
+<text x="354" y="185.1" font-size="18" fill="#1F2329" font-weight="bold">超越高水位线</text>
+<text x="354" y="221.9" font-size="26" fill="#D83931" font-weight="bold">不可见</text>
+<text x="354" y="254.7" font-size="14" fill="#646A73">trx_id ＞= low_limit_id</text>
+<text x="354" y="276.7" font-size="14" fill="#646A73">快照之后才开启</text>
+<rect x="628" y="144.8" width="238" height="186" rx="12" fill="#FFF1E0" stroke="#FF8800" stroke-width="2" data-role="step"/>
+<circle cx="842" cy="170.8" r="13" fill="#FFF1E0" stroke="#FF8800" stroke-width="2"/>
+<text x="842" y="175.3" font-size="13" fill="#D46B08" font-weight="bold" text-anchor="middle">3</text>
+<text x="648" y="185.1" font-size="18" fill="#1F2329" font-weight="bold">查活跃数组</text>
+<text x="648" y="213.1" font-size="18" fill="#1F2329" font-weight="bold">m_ids</text>
+<text x="648" y="249.9" font-size="26" fill="#D46B08" font-weight="bold">命中则不可见</text>
+<text x="648" y="282.7" font-size="14" fill="#646A73">落在高低水位区间内</text>
+<text x="648" y="304.7" font-size="14" fill="#646A73">二分查找是否未提交</text>
+<rect x="922" y="144.8" width="238" height="186" rx="12" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="step"/>
+<circle cx="1136" cy="170.8" r="13" fill="#E1EAFF" stroke="#3370FF" stroke-width="2"/>
+<text x="1136" y="175.3" font-size="13" fill="#245BDB" font-weight="bold" text-anchor="middle">4</text>
+<text x="942" y="185.1" font-size="18" fill="#1F2329" font-weight="bold">顺回滚指针追旧</text>
+<text x="942" y="221.9" font-size="26" fill="#245BDB" font-weight="bold">O(k) 回溯</text>
+<text x="942" y="254.7" font-size="14" fill="#646A73">读取 DB_ROLL_PTR</text>
+<text x="942" y="276.7" font-size="14" fill="#646A73">从 Undo 构造上一版重判</text>
+<polyline points="284,237.8 318,237.8" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="318,231.8 328,237.8 318,243.8" fill="#8F959E"/>
+<polyline points="578,237.8 612,237.8" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="612,231.8 622,237.8 612,243.8" fill="#8F959E"/>
+<polyline points="872,237.8 906,237.8" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="906,231.8 916,237.8 906,243.8" fill="#8F959E"/>
+<text x="40" y="396" font-size="12" fill="#646A73" data-role="source">来源：MySQL 8.4 storage/innobase/include/read0types.h 可见性源码</text>
+</svg>

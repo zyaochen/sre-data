@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 580" width="1200" height="580">
+<rect x="0" y="0" width="1200" height="580" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">端到端校验和、连续归档与对象锁闭合三类数据防线</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">从下往上逐层补齐硬件冗余漏掉的静默位衰减、逻辑误删与凭证损毁缺口</text>
+<rect x="40" y="128" width="904.8" height="88" rx="12" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="168.8" font-size="18" fill="#245BDB" font-weight="bold">防毁与演练层</text>
+<text x="60" y="190.2" font-size="12" fill="#646A73">防勒索与假备份</text>
+<rect x="217.6" y="144" width="229.1" height="56" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="layer-chip"/>
+<text x="332.1" y="167" font-size="14" fill="#1F2329" text-anchor="middle">WORM 合规锁</text>
+<text x="332.1" y="187" font-size="12" fill="#646A73" text-anchor="middle">保留期 30 天禁删</text>
+<rect x="458.7" y="144" width="229.1" height="56" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="layer-chip"/>
+<text x="573.2" y="167" font-size="14" fill="#1F2329" text-anchor="middle">跨账号隔离桶</text>
+<text x="573.2" y="187" font-size="12" fill="#646A73" text-anchor="middle">独立 KMS 密钥</text>
+<rect x="699.7" y="144" width="229.1" height="56" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="layer-chip"/>
+<text x="814.3" y="167" font-size="14" fill="#1F2329" text-anchor="middle">自动恢复沙箱</text>
+<text x="814.3" y="187" font-size="12" fill="#646A73" text-anchor="middle">周级实测 RTO 117.0 min</text>
+<rect x="40" y="228" width="904.8" height="88" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="268.8" font-size="18" fill="#646A73" font-weight="bold">连续归档层</text>
+<text x="60" y="290.2" font-size="12" fill="#646A73">防逻辑误删</text>
+<rect x="217.6" y="244" width="229.1" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="332.1" y="267" font-size="14" fill="#1F2329" text-anchor="middle">物理基线快照</text>
+<text x="332.1" y="287" font-size="12" fill="#646A73" text-anchor="middle">XtraBackup / pgBackRest</text>
+<rect x="458.7" y="244" width="229.1" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="573.2" y="267" font-size="14" fill="#1F2329" text-anchor="middle">连续日志流</text>
+<text x="573.2" y="287" font-size="12" fill="#646A73" text-anchor="middle">WAL / Binlog 秒级上传</text>
+<rect x="699.7" y="244" width="229.1" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="814.3" y="267" font-size="14" fill="#1F2329" text-anchor="middle">延迟复制备库</text>
+<text x="814.3" y="287" font-size="12" fill="#646A73" text-anchor="middle">滞后 3600 s 拦截 DROP</text>
+<rect x="40" y="328" width="904.8" height="88" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="368.8" font-size="18" fill="#646A73" font-weight="bold">引擎校验层</text>
+<text x="60" y="390.2" font-size="12" fill="#646A73">防静默损坏</text>
+<rect x="217.6" y="344" width="229.1" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="332.1" y="367" font-size="14" fill="#1F2329" text-anchor="middle">页内 CRC32C</text>
+<text x="332.1" y="387" font-size="12" fill="#646A73" text-anchor="middle">InnoDB / PG / RocksDB</text>
+<rect x="458.7" y="344" width="229.1" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="573.2" y="367" font-size="14" fill="#1F2329" text-anchor="middle">父指针哈希树</text>
+<text x="573.2" y="387" font-size="12" fill="#646A73" text-anchor="middle">ZFS 256-bit 抓丢失写</text>
+<rect x="699.7" y="344" width="229.1" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="814.3" y="367" font-size="14" fill="#1F2329" text-anchor="middle">后台巡检 Scrub</text>
+<text x="814.3" y="387" font-size="12" fill="#646A73" text-anchor="middle">周期全盘校验修复</text>
+<rect x="40" y="428" width="904.8" height="88" rx="12" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="468.8" font-size="18" fill="#D83931" font-weight="bold">硬件冗余层</text>
+<text x="60" y="490.2" font-size="12" fill="#646A73">仅防整盘离线</text>
+<rect x="217.6" y="444" width="349.6" height="56" rx="8" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="layer-chip"/>
+<text x="392.4" y="467" font-size="14" fill="#1F2329" text-anchor="middle">RAID 阵列重建</text>
+<text x="392.4" y="487" font-size="12" fill="#646A73" text-anchor="middle">48 TB 扫盘遇 URE 97.85%</text>
+<rect x="579.2" y="444" width="349.6" height="56" rx="8" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="layer-chip"/>
+<text x="754" y="467" font-size="14" fill="#1F2329" text-anchor="middle">主从实时复制</text>
+<text x="754" y="487" font-size="12" fill="#646A73" text-anchor="middle">10 ms 内同步 DROP TABLE</text>
+<rect x="956.8" y="128" width="203.2" height="388" rx="12" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1.5" data-role="side"/>
+<text x="1058.4" y="162" font-size="18" fill="#D46B08" font-weight="bold" text-anchor="middle">覆盖的四类灾难</text>
+<rect x="972.8" y="184" width="171.2" height="44" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1"/>
+<text x="1058.4" y="211" font-size="14" fill="#1F2329" text-anchor="middle">整盘断电暴毙</text>
+<rect x="972.8" y="238" width="171.2" height="44" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1"/>
+<text x="1058.4" y="265" font-size="14" fill="#1F2329" text-anchor="middle">静默位衰减与丢失写</text>
+<rect x="972.8" y="292" width="171.2" height="44" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1"/>
+<text x="1058.4" y="319" font-size="14" fill="#1F2329" text-anchor="middle">人为逻辑误删表</text>
+<rect x="972.8" y="346" width="171.2" height="44" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1"/>
+<text x="1058.4" y="373" font-size="14" fill="#1F2329" text-anchor="middle">凭证泄露与勒索清库</text>
+<text x="40" y="556" font-size="12" fill="#646A73" data-role="source">来源：Bairavasundaram FAST 2008、PostgreSQL 17 与 AWS S3 Object Lock 文档</text>
+</svg>

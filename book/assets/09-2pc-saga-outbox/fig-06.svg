@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 547" width="1200" height="547">
+<rect x="0" y="0" width="1200" height="547" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">跨服务协调选型：编排式 Saga 兼顾锁隔离与可观测</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">对比经典 XA 两阶段提交、事件编舞 Saga 与中心状态机编排 Saga 的生产运维特征</text>
+<rect x="40" y="128" width="357.3" height="355" rx="12" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1.5" data-role="card"/>
+<circle cx="71" cy="157" r="11" fill="#FFFFFF" stroke="#BBBFC4" stroke-width="2" data-role="card-id"/>
+<text x="71" y="162" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">①</text>
+<text x="90" y="168.5" font-size="20" fill="#646A73" font-weight="bold" data-role="card-title">✗ XA / 2PC 两阶段提交</text>
+<rect x="90" y="181" width="138.4" height="24" rx="12" fill="#F5F6F7" stroke="#DEE0E3" stroke-width="1" data-role="pill"/>
+<text x="159.2" y="197.2" font-size="12" fill="#646A73" text-anchor="middle" data-role="pill">吞吐受限 · 跨网持锁</text>
+<text x="90" y="223.6" font-size="13" fill="#646A73">强同步数据库层跨节点锁协议</text>
+<line x1="60" y1="276" x2="377.3" y2="276" stroke="#EFF0F1" stroke-width="1"/>
+<text x="60" y="310" font-size="14" fill="#646A73">持锁范围</text>
+<text x="377.3" y="310" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">跨网 RTT（45.0 ms）</text>
+<line x1="60" y1="324" x2="377.3" y2="324" stroke="#EFF0F1" stroke-width="1"/>
+<text x="60" y="348" font-size="14" fill="#646A73">热行上限</text>
+<text x="377.3" y="348" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">25.0 TPS（降 20 倍）</text>
+<line x1="60" y1="362" x2="377.3" y2="362" stroke="#EFF0F1" stroke-width="1"/>
+<text x="60" y="386" font-size="14" fill="#646A73">隔离能力</text>
+<text x="377.3" y="386" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">原生 ACID 强隔离</text>
+<line x1="60" y1="400" x2="377.3" y2="400" stroke="#EFF0F1" stroke-width="1"/>
+<text x="60" y="424" font-size="14" fill="#646A73">排障难度</text>
+<text x="377.3" y="424" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">协调者挂则全局阻塞</text>
+<text x="60" y="461.7" font-size="12" fill="#646A73">仅适合低频同机房异构库迁移</text>
+<rect x="421.3" y="128" width="357.3" height="355" rx="12" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1.5" data-role="card"/>
+<circle cx="452.3" cy="157" r="11" fill="#FFFFFF" stroke="#BBBFC4" stroke-width="2" data-role="card-id"/>
+<text x="452.3" y="162" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">②</text>
+<text x="471.3" y="168.5" font-size="20" fill="#646A73" font-weight="bold" data-role="card-title">△ 事件编舞</text>
+<text x="471.3" y="199.5" font-size="20" fill="#646A73" font-weight="bold" data-role="card-title">Choreography</text>
+<rect x="471.3" y="212" width="138.2" height="24" rx="12" fill="#F5F6F7" stroke="#DEE0E3" stroke-width="1" data-role="pill"/>
+<text x="540.4" y="228.2" font-size="12" fill="#646A73" text-anchor="middle" data-role="pill">超 3 跳易成事件环路</text>
+<text x="471.3" y="254.6" font-size="13" fill="#646A73">无中心节点，服务互订事件触发</text>
+<line x1="441.3" y1="276" x2="758.7" y2="276" stroke="#EFF0F1" stroke-width="1"/>
+<text x="441.3" y="310" font-size="14" fill="#646A73">持锁范围</text>
+<text x="758.7" y="310" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">本地短事务（4.00 ms）</text>
+<line x1="441.3" y1="324" x2="758.7" y2="324" stroke="#EFF0F1" stroke-width="1"/>
+<text x="441.3" y="348" font-size="14" fill="#646A73">热行上限</text>
+<text x="758.7" y="348" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">500.0 TPS（刷盘界）</text>
+<line x1="441.3" y1="362" x2="758.7" y2="362" stroke="#EFF0F1" stroke-width="1"/>
+<text x="441.3" y="386" font-size="14" fill="#646A73">隔离能力</text>
+<text x="758.7" y="386" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">无隔离，需补语义锁</text>
+<line x1="441.3" y1="400" x2="758.7" y2="400" stroke="#EFF0F1" stroke-width="1"/>
+<text x="441.3" y="424" font-size="14" fill="#646A73">排障难度</text>
+<text x="758.7" y="424" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">状态散落，超时难追</text>
+<text x="441.3" y="461.7" font-size="12" fill="#646A73">适合 2–3 个松耦合服务的简单通知</text>
+<rect x="802.7" y="128" width="357.3" height="355" rx="12" fill="#F0F4FF" stroke="#C9CDD4" stroke-width="1.5" data-role="card"/>
+<rect x="814.7" y="127" width="333.3" height="3" rx="1.5" fill="#3370FF" data-role="colorline"/>
+<circle cx="833.7" cy="157" r="11" fill="#FFFFFF" stroke="#3370FF" stroke-width="2" data-role="card-id"/>
+<text x="833.7" y="162" font-size="13" fill="#245BDB" font-weight="bold" text-anchor="middle">③</text>
+<text x="852.7" y="168.5" font-size="20" fill="#245BDB" font-weight="bold" data-role="card-title">✓ 状态机编排</text>
+<text x="852.7" y="199.5" font-size="20" fill="#245BDB" font-weight="bold" data-role="card-title">Orchestration</text>
+<rect x="852.7" y="212" width="163.8" height="24" rx="12" fill="#E1EAFF" stroke="#82A7FC" stroke-width="1" data-role="pill"/>
+<text x="934.6" y="228.2" font-size="12" fill="#245BDB" text-anchor="middle" data-role="pill">核心交易首选 · 状态收敛</text>
+<text x="852.7" y="254.6" font-size="13" fill="#646A73">持久化编排器驱动正向与补偿步</text>
+<line x1="822.7" y1="276" x2="1140" y2="276" stroke="#EFF0F1" stroke-width="1"/>
+<text x="822.7" y="310" font-size="14" fill="#646A73">持锁范围</text>
+<text x="1140" y="310" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">4.00 ms + PENDING 态</text>
+<line x1="822.7" y1="324" x2="1140" y2="324" stroke="#EFF0F1" stroke-width="1"/>
+<text x="822.7" y="348" font-size="14" fill="#646A73">热行上限</text>
+<text x="1140" y="348" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">500.0 TPS（可批合并）</text>
+<line x1="822.7" y1="362" x2="1140" y2="362" stroke="#EFF0F1" stroke-width="1"/>
+<text x="822.7" y="386" font-size="14" fill="#646A73">隔离能力</text>
+<text x="1140" y="386" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">PENDING 态显式防脏读</text>
+<line x1="822.7" y1="400" x2="1140" y2="400" stroke="#EFF0F1" stroke-width="1"/>
+<text x="822.7" y="424" font-size="14" fill="#646A73">排障难度</text>
+<text x="1140" y="424" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">单表聚合全链路进度</text>
+<text x="822.7" y="461.7" font-size="12" fill="#646A73">适合 4 跳以上支付、履约与跨区转账</text>
+<text x="40" y="523" font-size="12" fill="#646A73" data-role="source">来源：Garcia-Molina Saga 论文（1987）与 Kleppmann DDIA 综合对比</text>
+</svg>

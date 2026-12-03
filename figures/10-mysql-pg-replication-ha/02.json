@@ -1,0 +1,29 @@
+{
+  "type": "sequence",
+  "title": "AFTER_SYNC 在引擎提交前等从库确认，消除幻读",
+  "subtitle": "AFTER_COMMIT 先开放主库可见性再等网络确认；AFTER_SYNC 将等待点前移至存储引擎提交之前",
+  "source": "来源：MySQL 8.0 Semisynchronous Replication 官方手册",
+  "actors": [
+    { "name": "业务客户端", "sub": "写与并发读", "tone": "base" },
+    { "name": "主库 Primary", "sub": "Binlog + InnoDB", "tone": "main" },
+    { "name": "从库 Replica", "sub": "I/O 写 Relay Log", "tone": "good" }
+  ],
+  "sections": [
+    { "at": 0, "label": "旧模式 AFTER_COMMIT：主库其他会话提前读到未复制脏结果" },
+    { "at": 4, "label": "默认模式 AFTER_SYNC（无损半同步）：主库未拿到 ACK 前对所有会话不可见" }
+  ],
+  "messages": [
+    { "from": "业务客户端", "to": "主库 Primary", "text": "COMMIT（刷 Binlog + InnoDB 提交）" },
+    { "from": "主库 Primary", "to": "业务客户端", "text": "其他会话此刻已可读到新数据", "reply": true },
+    { "from": "主库 Primary", "to": "从库 Replica", "text": "传 Binlog 前主库断电宕机" },
+    { "from": "从库 Replica", "to": "从库 Replica", "text": "晋升新主：此前已读到的数据消失" },
+    { "from": "业务客户端", "to": "主库 Primary", "text": "COMMIT（刷 Binlog，InnoDB 未提交）" },
+    { "from": "主库 Primary", "to": "从库 Replica", "text": "发送 Binlog 并等待落盘 Relay Log" },
+    { "from": "从库 Replica", "to": "主库 Primary", "text": "返回 Semi-Sync ACK", "reply": true },
+    { "from": "主库 Primary", "to": "业务客户端", "text": "执行 InnoDB 提交并返回 OK", "reply": true }
+  ],
+  "callout": {
+    "text": "注意：一旦等待超过 rpl_semi_sync_master_timeout（如 10000 ms），半同步将退化为异步，RPO 重新大于 0",
+    "tone": "risk"
+  }
+}

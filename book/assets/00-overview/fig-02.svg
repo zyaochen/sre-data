@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 748" width="1200" height="748">
+<rect x="0" y="0" width="1200" height="748" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">按线上数据面症状五分钟定位到对应篇目与排障清单</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">先分清是单机引擎卡顿、选主与控制面锁死、主从与多活倾斜，还是缓存流存储与 AI 数据供给异常</text>
+<rect x="140" y="376.5" width="200" height="59" rx="8" fill="#E1EAFF" stroke="#3370FF" stroke-width="2" data-role="node"/>
+<text x="240" y="401.4" font-size="14" fill="#245BDB" font-weight="bold" text-anchor="middle">线上数据面症状</text>
+<text x="240" y="421.2" font-size="12" fill="#646A73" text-anchor="middle">22 篇 · 5 层定位</text>
+<polyline points="340,406 420,406" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="420,193 420,619" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="420,193 500,193" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="500" y="163.5" width="200" height="59" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="node"/>
+<text x="600" y="188.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">写停顿 / 池打满</text>
+<text x="600" y="208.2" font-size="12" fill="#646A73" text-anchor="middle">存储引擎与吞吐</text>
+<polyline points="700,193 780,193" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="780,157.5 780,228.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="780,157.5 860,157.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="860" y="128" width="200" height="59" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="node"/>
+<text x="960" y="152.9" font-size="14" fill="#1F2329" text-anchor="middle">Compaction 与膨胀</text>
+<text x="960" y="172.7" font-size="12" fill="#646A73" text-anchor="middle">DATA-02 / DATA-03</text>
+<polyline points="780,228.5 860,228.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="860" y="199" width="200" height="59" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="node"/>
+<text x="960" y="223.9" font-size="14" fill="#1F2329" text-anchor="middle">连接池满与慢 SQL</text>
+<text x="960" y="243.7" font-size="12" fill="#646A73" text-anchor="middle">DATA-04 熔断与限流</text>
+<polyline points="420,335 500,335" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="500" y="305.5" width="200" height="59" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="node"/>
+<text x="600" y="330.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">脑裂 / 控制面锁死</text>
+<text x="600" y="350.2" font-size="12" fill="#646A73" text-anchor="middle">共识与跨服务</text>
+<polyline points="700,335 780,335" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="780,299.5 780,370.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="780,299.5 860,299.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="860" y="270" width="200" height="59" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="node"/>
+<text x="960" y="294.9" font-size="14" fill="#1F2329" text-anchor="middle">分区选主与时钟跃变</text>
+<text x="960" y="314.7" font-size="12" fill="#646A73" text-anchor="middle">DATA-06 / DATA-07</text>
+<polyline points="780,370.5 860,370.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="860" y="341" width="200" height="59" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="node"/>
+<text x="960" y="365.9" font-size="14" fill="#1F2329" text-anchor="middle">etcd 满配额与丢单</text>
+<text x="960" y="385.7" font-size="12" fill="#646A73" text-anchor="middle">DATA-08 / DATA-09</text>
+<polyline points="420,477 500,477" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="500" y="447.5" width="200" height="59" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="node"/>
+<text x="600" y="472.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">复制延迟 / 分片热</text>
+<text x="600" y="492.2" font-size="12" fill="#646A73" text-anchor="middle">数据库与多活</text>
+<polyline points="700,477 780,477" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="780,441.5 780,512.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="780,441.5 860,441.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="860" y="412" width="200" height="59" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="node"/>
+<text x="960" y="436.9" font-size="14" fill="#1F2329" text-anchor="middle">主从雪崩与锁表 DDL</text>
+<text x="960" y="456.7" font-size="12" fill="#646A73" text-anchor="middle">DATA-10 / DATA-11</text>
+<polyline points="780,512.5 860,512.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="860" y="483" width="200" height="59" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="node"/>
+<text x="960" y="507.9" font-size="14" fill="#1F2329" text-anchor="middle">跨区冲突与误删恢复</text>
+<text x="960" y="527.7" font-size="12" fill="#646A73" text-anchor="middle">DATA-05 / DATA-13</text>
+<polyline points="420,619 500,619" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="500" y="589.5" width="200" height="59" rx="8" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1" data-role="node"/>
+<text x="600" y="614.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">缓存击穿 / AI 断粮</text>
+<text x="600" y="634.2" font-size="12" fill="#646A73" text-anchor="middle">缓存流与 AI 底座</text>
+<polyline points="700,619 780,619" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="780,583.5 780,654.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="780,583.5 860,583.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="860" y="554" width="200" height="59" rx="8" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="node"/>
+<text x="960" y="578.9" font-size="14" fill="#1F2329" text-anchor="middle">Redis 阻塞与流积压</text>
+<text x="960" y="598.7" font-size="12" fill="#646A73" text-anchor="middle">DATA-14 / DATA-16</text>
+<polyline points="780,654.5 860,654.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="860" y="625" width="200" height="59" rx="8" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="node"/>
+<text x="960" y="649.9" font-size="14" fill="#1F2329" text-anchor="middle">小文件与向量内存爆</text>
+<text x="960" y="669.7" font-size="12" fill="#646A73" text-anchor="middle">DATA-19 / DATA-20</text>
+<text x="40" y="724" font-size="12" fill="#646A73" data-role="source">来源：SRE-Data 阅读路径与 DATA-21 清单总表</text>
+</svg>

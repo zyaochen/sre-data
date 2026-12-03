@@ -1,0 +1,27 @@
+{
+  "type": "sequence",
+  "title": "标准 Percolator 两阶段提交需两次共识落盘与主锁原子决断",
+  "subtitle": "任选一个写入键作 Primary Lock 充当事务状态真值点，主锁转正瞬间即代表全事务不可逆提交",
+  "source": "来源：Google Percolator (OSDI 2010) 与 TiKV 事务协议文档",
+  "actors": [
+    { "name": "SQL 协调者", "sub": "无状态计算节点", "tone": "main" },
+    { "name": "PD 授时服务", "sub": "全局单调 TSO", "tone": "contrast" },
+    { "name": "主锁分片", "sub": "Primary Key", "tone": "good" },
+    { "name": "次级分片群", "sub": "Secondary Keys", "tone": "base" }
+  ],
+  "sections": [
+    { "at": 0, "label": "阶段 1 (Prewrite)：取快照时间戳并向所有涉及分片并发上锁写数据" },
+    { "at": 5, "label": "阶段 2 (Commit)：取提交时间戳并原子翻转主锁，次级锁转后台异步清理" }
+  ],
+  "messages": [
+    { "from": "SQL 协调者", "to": "PD 授时服务", "text": "请求事务开始时间戳 start_ts" },
+    { "from": "PD 授时服务", "to": "SQL 协调者", "text": "返回单调递增 start_ts", "reply": true },
+    { "from": "SQL 协调者", "to": "主锁分片", "text": "Prewrite 主键 (Raft 写 Data+Lock 列族)" },
+    { "from": "SQL 协调者", "to": "次级分片群", "text": "并发 Prewrite 次级键 (指针指向主键)" },
+    { "from": "次级分片群", "to": "SQL 协调者", "text": "多数派落盘成功，返回 Prewrite ACK", "reply": true },
+    { "from": "SQL 协调者", "to": "PD 授时服务", "text": "请求全局提交时间戳 commit_ts" },
+    { "from": "SQL 协调者", "to": "主锁分片", "text": "Commit 主键 (写 Write 列族并删主锁)" },
+    { "from": "主锁分片", "to": "SQL 协调者", "text": "主锁提交落盘，立即向客户端返回成功", "reply": true },
+    { "from": "SQL 协调者", "to": "次级分片群", "text": "异步清理次级锁并补齐提交记录", "reply": true }
+  ]
+}

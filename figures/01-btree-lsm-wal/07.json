@@ -1,0 +1,28 @@
+{
+  "type": "line",
+  "title": "单次 fsync 2.0 ms 时，组提交批大小 32 把吞吐推到 16000 TPS",
+  "subtitle": "单事务日志 512 B 下，云盘（2.0 ms）组提交吞吐随并发批大小线性扩展",
+  "source": "来源：tools/arith.py wal_sync 2.0 <batch> 512 复算",
+  "x": {
+    "labels": ["batch=1", "batch=8", "batch=32", "batch=128"],
+    "title": "单次 fsync 合并事务批大小"
+  },
+  "y": {
+    "title": "组提交吞吐",
+    "unit": " TPS",
+    "min": 0
+  },
+  "series": [
+    {
+      "name": "2.0 ms 云盘 TPS",
+      "values": [500, 4000, 16000, 64000],
+      "tone": "main",
+      "area": true,
+      "labels": true
+    }
+  ],
+  "notes": [
+    { "series": 0, "index": 0, "text": "串行上限 500 TPS" },
+    { "series": 0, "index": 2, "text": "WAL 7.81 MiB/s" }
+  ]
+}

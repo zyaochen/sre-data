@@ -1,0 +1,38 @@
+{
+  "type": "bars",
+  "title": "Parquet 随机抽样单张 256 KiB 图像触发 102x 读放大",
+  "subtitle": "对数坐标（单位 MiB）：随机读取单条 256 KiB（0.25 MiB）多模态样本实际拉取并解压的物理字节数",
+  "source": "来源：Lance 基准模型与本文第 1.2 节算例",
+  "unit": " MiB",
+  "log": true,
+  "rows": [
+    {
+      "label": "Parquet 默认大页块（102x 放大）",
+      "value": 25.6,
+      "tone": "risk",
+      "note": "整块拉取解压"
+    },
+    {
+      "label": "MDS 未命中本地分片缓存（64x）",
+      "value": 16.0,
+      "tone": "contrast",
+      "note": "拉取压缩分块"
+    },
+    {
+      "label": "Parquet 调小页尺寸（16x 放大）",
+      "value": 4.0,
+      "tone": "base",
+      "note": "页头膨胀折中"
+    },
+    {
+      "label": "Lance 偏移索引直读（1.0x 零放大）",
+      "value": 0.25,
+      "tone": "good",
+      "note": "精准 256 KiB"
+    }
+  ],
+  "ref": {
+    "value": 0.25,
+    "label": "有效样本净载荷 0.25 MiB"
+  }
+}

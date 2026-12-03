@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 580" width="1200" height="580">
+<rect x="0" y="0" width="1200" height="580" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">石英晶振漂移经四层放大后直接击穿分布式排他保证</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">从底层晶振频偏与虚拟化冻结到应用停顿，物理时间不确定性逐层侵蚀租约与分布式锁安全边界</text>
+<rect x="40" y="128" width="926.4" height="88" rx="12" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="168.8" font-size="18" fill="#245BDB" font-weight="bold">数据定序层</text>
+<text x="60" y="190.2" font-size="12" fill="#646A73">排他与外部一致</text>
+<rect x="217.6" y="144" width="236.3" height="56" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="layer-chip"/>
+<text x="335.7" y="167" font-size="14" fill="#1F2329" text-anchor="middle">Fencing Token</text>
+<text x="335.7" y="187" font-size="12" fill="#646A73" text-anchor="middle">存储层拒收旧序号写入</text>
+<rect x="465.9" y="144" width="236.3" height="56" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="layer-chip"/>
+<text x="584" y="167" font-size="14" fill="#1F2329" text-anchor="middle">TrueTime 2ε</text>
+<text x="584" y="187" font-size="12" fill="#646A73" text-anchor="middle">GPS+原子钟提交等待</text>
+<rect x="714.1" y="144" width="236.3" height="56" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="layer-chip"/>
+<text x="832.3" y="167" font-size="14" fill="#1F2329" text-anchor="middle">HLC 偏移熔断</text>
+<text x="832.3" y="187" font-size="12" fill="#646A73" text-anchor="middle">超 500 ms 节点自杀</text>
+<rect x="40" y="228" width="926.4" height="88" rx="12" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="268.8" font-size="18" fill="#D83931" font-weight="bold">进程与租约</text>
+<text x="60" y="290.2" font-size="12" fill="#646A73">停顿越界区</text>
+<rect x="217.6" y="244" width="236.3" height="56" rx="8" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="layer-chip"/>
+<text x="335.7" y="267" font-size="14" fill="#1F2329" text-anchor="middle">STW GC 停顿</text>
+<text x="335.7" y="287" font-size="12" fill="#646A73" text-anchor="middle">秒级冻结超越锁 TTL</text>
+<rect x="465.9" y="244" width="236.3" height="56" rx="8" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="layer-chip"/>
+<text x="584" y="267" font-size="14" fill="#1F2329" text-anchor="middle">缺页与调度饿死</text>
+<text x="584" y="287" font-size="12" fill="#646A73" text-anchor="middle">Swap / CPU 节流挂起</text>
+<rect x="714.1" y="244" width="236.3" height="56" rx="8" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="layer-chip"/>
+<text x="832.3" y="267" font-size="14" fill="#1F2329" text-anchor="middle">Leader Lease</text>
+<text x="832.3" y="287" font-size="12" fill="#646A73" text-anchor="middle">免通信读的过期盲区</text>
+<rect x="40" y="328" width="926.4" height="88" rx="12" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="368.8" font-size="18" fill="#D46B08" font-weight="bold">OS 时钟源</text>
+<text x="60" y="390.2" font-size="12" fill="#646A73">校准与单调性</text>
+<rect x="217.6" y="344" width="236.3" height="56" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="layer-chip"/>
+<text x="335.7" y="367" font-size="14" fill="#1F2329" text-anchor="middle">CLOCK_REALTIME</text>
+<text x="335.7" y="387" font-size="12" fill="#646A73" text-anchor="middle">可回拨墙上日历时钟</text>
+<rect x="465.9" y="344" width="236.3" height="56" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="layer-chip"/>
+<text x="584" y="367" font-size="14" fill="#1F2329" text-anchor="middle">CLOCK_MONOTONIC</text>
+<text x="584" y="387" font-size="12" fill="#646A73" text-anchor="middle">仅调频不回拨单调钟</text>
+<rect x="714.1" y="344" width="236.3" height="56" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="layer-chip"/>
+<text x="832.3" y="367" font-size="14" fill="#1F2329" text-anchor="middle">chrony Slew/Step</text>
+<text x="832.3" y="387" font-size="12" fill="#646A73" text-anchor="middle">渐进微调 vs 瞬时跳变</text>
+<rect x="40" y="428" width="926.4" height="88" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="468.8" font-size="18" fill="#646A73" font-weight="bold">硬件与虚拟化</text>
+<text x="60" y="490.2" font-size="12" fill="#646A73">物理漂移源</text>
+<rect x="217.6" y="444" width="236.3" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="335.7" y="467" font-size="14" fill="#1F2329" text-anchor="middle">石英晶振频偏</text>
+<text x="335.7" y="487" font-size="12" fill="#646A73" text-anchor="middle">温漂典型 ±20–500 ppm</text>
+<rect x="465.9" y="444" width="236.3" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="584" y="467" font-size="14" fill="#1F2329" text-anchor="middle">VM 热迁移冻结</text>
+<text x="584" y="487" font-size="12" fill="#646A73" text-anchor="middle">脏页拷贝停顿数百 ms</text>
+<rect x="714.1" y="444" width="236.3" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="832.3" y="467" font-size="14" fill="#1F2329" text-anchor="middle">KVM Steal Time</text>
+<text x="832.3" y="487" font-size="12" fill="#646A73" text-anchor="middle">宿主机超卖夺走时钟片</text>
+<rect x="978.4" y="128" width="181.6" height="388" rx="12" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1.5" data-role="side"/>
+<text x="1069.2" y="162" font-size="18" fill="#D46B08" font-weight="bold" text-anchor="middle">四个数据维度</text>
+<rect x="994.4" y="184" width="149.6" height="44" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1"/>
+<text x="1069.2" y="211" font-size="14" fill="#1F2329" text-anchor="middle">复制与共识</text>
+<rect x="994.4" y="238" width="149.6" height="44" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1"/>
+<text x="1069.2" y="265" font-size="14" fill="#1F2329" text-anchor="middle">持久与事务</text>
+<rect x="994.4" y="292" width="149.6" height="44" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1"/>
+<text x="1069.2" y="319" font-size="14" fill="#1F2329" text-anchor="middle">吞吐与放大</text>
+<rect x="994.4" y="346" width="149.6" height="44" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1"/>
+<text x="1069.2" y="373" font-size="14" fill="#1F2329" text-anchor="middle">分片与恢复</text>
+<text x="40" y="556" font-size="12" fill="#646A73" data-role="source">来源：Kleppmann (2016)、Google Spanner (OSDI 2012) 与本文整理</text>
+</svg>

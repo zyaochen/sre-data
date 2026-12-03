@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 568" width="1200" height="568">
+<rect x="0" y="0" width="1200" height="568" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">2000 QPS 下跨网持锁逼近 49.5 ms 时排队陡升</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">固定 100 连接池（M/M/c 模型）：本地短事务仅占 8% 池容量，跨网持锁抖动至 49.5 ms 时总延迟飙至 93.20 ms</text>
+<text x="40" y="140" font-size="12" fill="#646A73">时长 (ms) / 利用率 (%)</text>
+<line x1="79.6" y1="452" x2="983.7" y2="452" stroke="#C9CDD4" stroke-width="1"/>
+<text x="69.6" y="456" font-size="12" fill="#646A73" text-anchor="end">0</text>
+<line x1="79.6" y1="392" x2="983.7" y2="392" stroke="#EFF0F1" stroke-width="1"/>
+<text x="69.6" y="396" font-size="12" fill="#646A73" text-anchor="end">20</text>
+<line x1="79.6" y1="332" x2="983.7" y2="332" stroke="#EFF0F1" stroke-width="1"/>
+<text x="69.6" y="336" font-size="12" fill="#646A73" text-anchor="end">40</text>
+<line x1="79.6" y1="272" x2="983.7" y2="272" stroke="#EFF0F1" stroke-width="1"/>
+<text x="69.6" y="276" font-size="12" fill="#646A73" text-anchor="end">60</text>
+<line x1="79.6" y1="212" x2="983.7" y2="212" stroke="#EFF0F1" stroke-width="1"/>
+<text x="69.6" y="216" font-size="12" fill="#646A73" text-anchor="end">80</text>
+<line x1="79.6" y1="152" x2="983.7" y2="152" stroke="#EFF0F1" stroke-width="1"/>
+<text x="69.6" y="156" font-size="12" fill="#646A73" text-anchor="end">100</text>
+<text x="79.6" y="474" font-size="12" fill="#646A73" text-anchor="middle">4 ms</text>
+<text x="230.3" y="474" font-size="12" fill="#646A73" text-anchor="middle">15 ms</text>
+<text x="381" y="474" font-size="12" fill="#646A73" text-anchor="middle">30 ms</text>
+<text x="531.6" y="474" font-size="12" fill="#646A73" text-anchor="middle">40 ms</text>
+<text x="682.3" y="474" font-size="12" fill="#646A73" text-anchor="middle">45 ms</text>
+<text x="833" y="474" font-size="12" fill="#646A73" text-anchor="middle">48 ms</text>
+<text x="983.7" y="474" font-size="12" fill="#646A73" text-anchor="middle">49.5 ms</text>
+<text x="531.6" y="498" font-size="12" fill="#646A73" text-anchor="middle">单事务连接与锁持有时长（service_ms）</text>
+<polyline points="79.6,428 230.3,362 381,272 531.6,212 682.3,182 833,164 983.7,155" fill="none" stroke="#FF8800" stroke-width="2.5"/>
+<circle cx="79.6" cy="428" r="4" fill="#FFFFFF" stroke="#FF8800" stroke-width="2" data-role="series-point"/>
+<circle cx="230.3" cy="362" r="4" fill="#FFFFFF" stroke="#FF8800" stroke-width="2" data-role="series-point"/>
+<text x="230.3" y="384" font-size="12" fill="#D46B08" font-weight="bold" text-anchor="middle">30</text>
+<circle cx="381" cy="272" r="4" fill="#FFFFFF" stroke="#FF8800" stroke-width="2" data-role="series-point"/>
+<text x="381" y="260" font-size="12" fill="#D46B08" font-weight="bold" text-anchor="middle">60</text>
+<circle cx="531.6" cy="212" r="4" fill="#FFFFFF" stroke="#FF8800" stroke-width="2" data-role="series-point"/>
+<text x="531.6" y="200" font-size="12" fill="#D46B08" font-weight="bold" text-anchor="middle">80</text>
+<circle cx="682.3" cy="182" r="4" fill="#FFFFFF" stroke="#FF8800" stroke-width="2" data-role="series-point"/>
+<text x="682.3" y="170" font-size="12" fill="#D46B08" font-weight="bold" text-anchor="middle">90</text>
+<circle cx="833" cy="164" r="4" fill="#FFFFFF" stroke="#FF8800" stroke-width="2" data-role="series-point"/>
+<text x="833" y="186" font-size="12" fill="#D46B08" font-weight="bold" text-anchor="middle">96</text>
+<circle cx="983.7" cy="155" r="4" fill="#FFFFFF" stroke="#FF8800" stroke-width="2" data-role="series-point"/>
+<polyline points="79.6,440 230.3,407 381,362 531.6,331.9 682.3,314.1 833,286.9 983.7,172.4" fill="none" stroke="#F54A45" stroke-width="2.5"/>
+<circle cx="79.6" cy="440" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<circle cx="230.3" cy="407" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="230.3" y="429" font-size="12" fill="#D83931" font-weight="bold" text-anchor="middle">15</text>
+<circle cx="381" cy="362" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="381" y="350" font-size="12" fill="#D83931" font-weight="bold" text-anchor="middle">30</text>
+<circle cx="531.6" cy="331.9" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="531.6" y="319.9" font-size="12" fill="#D83931" font-weight="bold" text-anchor="middle">40.04</text>
+<circle cx="682.3" cy="314.1" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="682.3" y="302.1" font-size="12" fill="#D83931" font-weight="bold" text-anchor="middle">45.98</text>
+<circle cx="833" cy="286.9" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="833" y="308.9" font-size="12" fill="#D83931" font-weight="bold" text-anchor="middle">55.05</text>
+<circle cx="983.7" cy="172.4" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<polyline points="79.6,452 230.3,452 381,452 531.6,451.9 682.3,449.1 833,430.9 983.7,320.9" fill="none" stroke="#3370FF" stroke-width="2.5"/>
+<circle cx="79.6" cy="452" r="4" fill="#FFFFFF" stroke="#3370FF" stroke-width="2" data-role="series-point"/>
+<circle cx="230.3" cy="452" r="4" fill="#FFFFFF" stroke="#3370FF" stroke-width="2" data-role="series-point"/>
+<text x="238.3" y="442" font-size="12" fill="#245BDB" font-weight="bold">0</text>
+<circle cx="381" cy="452" r="4" fill="#FFFFFF" stroke="#3370FF" stroke-width="2" data-role="series-point"/>
+<text x="381" y="440" font-size="12" fill="#245BDB" font-weight="bold" text-anchor="middle">0</text>
+<circle cx="531.6" cy="451.9" r="4" fill="#FFFFFF" stroke="#3370FF" stroke-width="2" data-role="series-point"/>
+<text x="531.6" y="439.9" font-size="12" fill="#245BDB" font-weight="bold" text-anchor="middle">0.04</text>
+<circle cx="682.3" cy="449.1" r="4" fill="#FFFFFF" stroke="#3370FF" stroke-width="2" data-role="series-point"/>
+<text x="682.3" y="437.1" font-size="12" fill="#245BDB" font-weight="bold" text-anchor="middle">0.98</text>
+<circle cx="833" cy="430.9" r="4" fill="#FFFFFF" stroke="#3370FF" stroke-width="2" data-role="series-point"/>
+<text x="825" y="420.9" font-size="12" fill="#245BDB" font-weight="bold" text-anchor="end">7.05</text>
+<circle cx="983.7" cy="320.9" r="4" fill="#FFFFFF" stroke="#3370FF" stroke-width="2" data-role="series-point"/>
+<text x="995.7" y="156" font-size="13" fill="#D46B08" font-weight="bold">连接池利用率 (%)</text>
+<text x="995.7" y="172" font-size="12" fill="#D46B08">99</text>
+<text x="995.7" y="190" font-size="13" fill="#D83931" font-weight="bold">请求总响应时长 (ms)</text>
+<text x="995.7" y="206" font-size="12" fill="#D83931">93.2</text>
+<text x="995.7" y="321.9" font-size="13" fill="#245BDB" font-weight="bold">池内排队等待 (ms)</text>
+<text x="995.7" y="337.9" font-size="12" fill="#245BDB">43.7</text>
+<text x="40" y="544" font-size="12" fill="#646A73" data-role="source">来源：tools/arith.py pool 2000 ＜ms＞ 100 复算结果</text>
+</svg>

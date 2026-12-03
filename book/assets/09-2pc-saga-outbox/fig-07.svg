@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 466" width="1200" height="466">
+<rect x="0" y="0" width="1200" height="466" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">TCC 网络乱序诱发空回滚与晚到悬挂两条致命交错</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">500 ms 超时触发 Cancel 抢先抵达，680 ms 晚到的 Try 若无墓碑记录拦截将永久冻结资源</text>
+<rect x="40" y="129" width="14" height="14" rx="3" fill="#F5F6F7" stroke="#DEE0E3" stroke-width="1.5"/>
+<text x="62" y="141" font-size="13" fill="#646A73">正常等待</text>
+<rect x="149.1" y="129" width="14" height="14" rx="3" fill="#E1EAFF" stroke="#82A7FC" stroke-width="1.5"/>
+<text x="171.1" y="141" font-size="13" fill="#646A73">墓碑占位</text>
+<rect x="258.2" y="129" width="14" height="14" rx="3" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="280.2" y="141" font-size="13" fill="#646A73">乱序慢包</text>
+<rect x="367.4" y="129" width="14" height="14" rx="3" fill="#E4FAE1" stroke="#8EE085" stroke-width="1.5"/>
+<text x="389.4" y="141" font-size="13" fill="#646A73">安全拦截</text>
+<line x1="739.4" y1="186" x2="739.4" y2="366" stroke="#F54A45" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="739.4" y="180" font-size="12" fill="#D83931" font-weight="bold" text-anchor="middle">500 ms RPC 超时阈值</text>
+<text x="148.1" y="214" font-size="14" fill="#1F2329" text-anchor="end">协调器视角</text>
+<rect x="163.1" y="192" width="575.3" height="34" rx="6" fill="#F5F6F7" stroke="#DEE0E3" stroke-width="1.5" data-role="span"/>
+<text x="450.7" y="213.5" font-size="13" fill="#646A73" text-anchor="middle">等待 Try 响应（500 ms 超时）</text>
+<rect x="740.4" y="192" width="67.3" height="34" rx="6" fill="#FFF1E0" stroke="#FFBA6B" stroke-width="1.5" data-role="span"/>
+<text x="814.7" y="213.5" font-size="12" fill="#646A73">判定失败发 Cancel</text>
+<text x="148.1" y="258" font-size="14" fill="#1F2329" text-anchor="end">网络慢包 Try</text>
+<rect x="186.2" y="236" width="760.1" height="34" rx="6" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1.5" stroke-dasharray="6 4" data-role="span"/>
+<text x="566.2" y="257.5" font-size="13" fill="#D83931" text-anchor="middle">Full GC / 重传致 680 ms 才抵达</text>
+<text x="148.1" y="302" font-size="14" fill="#1F2329" text-anchor="end">参与者 Cancel</text>
+<rect x="763.5" y="280" width="32.6" height="34" rx="6" fill="#E1EAFF" stroke="#3370FF" stroke-width="2" data-role="span"/>
+<text x="803.1" y="301.5" font-size="12" fill="#646A73">空回滚：写 CANCELLED 墓碑行</text>
+<text x="148.1" y="346" font-size="14" fill="#1F2329" text-anchor="end">防悬挂守卫</text>
+<rect x="948.2" y="324" width="67.3" height="34" rx="6" fill="#E4FAE1" stroke="#8EE085" stroke-width="1.5" data-role="span"/>
+<polyline points="162.1,376 1103.8,376" fill="none" stroke="#8F959E" stroke-width="1.5"/>
+<polygon points="1103.8,370 1113.8,376 1103.8,382" fill="#8F959E"/>
+<line x1="162.1" y1="372" x2="162.1" y2="376" stroke="#8F959E" stroke-width="1.5"/>
+<text x="162.1" y="396" font-size="12" fill="#646A73" text-anchor="middle">0</text>
+<line x1="277.5" y1="372" x2="277.5" y2="376" stroke="#8F959E" stroke-width="1.5"/>
+<text x="277.5" y="396" font-size="12" fill="#646A73" text-anchor="middle">100</text>
+<line x1="508.5" y1="372" x2="508.5" y2="376" stroke="#8F959E" stroke-width="1.5"/>
+<text x="508.5" y="396" font-size="12" fill="#646A73" text-anchor="middle">300</text>
+<line x1="739.4" y1="372" x2="739.4" y2="376" stroke="#8F959E" stroke-width="1.5"/>
+<text x="739.4" y="396" font-size="12" fill="#646A73" text-anchor="middle">500</text>
+<line x1="947.2" y1="372" x2="947.2" y2="376" stroke="#8F959E" stroke-width="1.5"/>
+<text x="947.2" y="396" font-size="12" fill="#646A73" text-anchor="middle">680</text>
+<line x1="1085.8" y1="372" x2="1085.8" y2="376" stroke="#8F959E" stroke-width="1.5"/>
+<text x="1085.8" y="396" font-size="12" fill="#646A73" text-anchor="middle">800</text>
+<text x="1121.8" y="380.5" font-size="12" fill="#646A73"> ms</text>
+<text x="40" y="442" font-size="12" fill="#646A73" data-role="source">来源：TCC 分布式事务防护规范与 Seata 防悬挂状态机模型</text>
+</svg>

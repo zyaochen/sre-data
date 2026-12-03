@@ -1,0 +1,37 @@
+{
+  "type": "graph",
+  "title": "TiFlash 借无投票权 Raft Learner 隔离分析扫描与在线事务",
+  "subtitle": "分析大查询走独立列存节点并靠 Learner ReadIndex 守住实时一致性，绝不挤占行存共识票数与缓存",
+  "source": "来源：TiDB HTAP (VLDB 2020 / SIGMOD 2023) 架构论文",
+  "stages": [
+    {
+      "name": "统一接入层",
+      "nodes": [
+        { "id": "tp_sql", "title": "OLTP 高频点查", "sub": "毫秒级单键与短事务", "tone": "main" },
+        { "id": "ap_sql", "title": "OLAP 聚合大查询", "sub": "十亿行表关联与扫描", "tone": "contrast" }
+      ]
+    },
+    {
+      "name": "行存共识集群",
+      "nodes": [
+        { "id": "tikv_l", "title": "TiKV Leader", "sub": "Voter 节点扛在线写", "tone": "main", "emph": true },
+        { "id": "tikv_f", "title": "TiKV Followers", "sub": "2 Voter 凑齐 2/3 多数派", "tone": "base" }
+      ]
+    },
+    {
+      "name": "列存隔离集群",
+      "nodes": [
+        { "id": "tiflash", "title": "TiFlash Learner", "sub": "无投票权异步转列块", "tone": "good", "emph": true },
+        { "id": "mpp", "title": "MPP 向量化引擎", "sub": "独立 CPU 与大块缓存", "tone": "good" }
+      ]
+    }
+  ],
+  "edges": [
+    { "from": "tp_sql", "to": "tikv_l", "label": "走 B+ / 点查索引" },
+    { "from": "tikv_l", "to": "tikv_f", "label": "同步共识投票" },
+    { "from": "tikv_l", "to": "tiflash", "label": "异步复制 Raft 日志" },
+    { "from": "ap_sql", "to": "tiflash", "label": "CBO 路由列存扫表" },
+    { "from": "tiflash", "to": "tikv_l", "label": "ReadIndex 校位点", "dashed": true },
+    { "from": "tiflash", "to": "mpp", "label": "列块并行聚合" }
+  ]
+}

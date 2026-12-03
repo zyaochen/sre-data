@@ -1,0 +1,37 @@
+{
+  "type": "flow",
+  "title": "有状态加载器随权重原子落盘游标，续训零重训零漏训",
+  "subtitle": "解耦预取缓冲与实际前向步数，支持故障重启与弹性扩缩容下的 O(1) 全局样本偏移对齐",
+  "source": "来源：PyTorch StatefulDataLoader 与 MosaicML StreamingDataset 设计",
+  "direction": "right",
+  "per_row": 3,
+  "numbered": true,
+  "steps": [
+    {
+      "title": "确定性置换",
+      "lines": ["seed + epoch 组合", "Feistel O(1) 块映射"],
+      "tone": "base"
+    },
+    {
+      "title": "多进程预取",
+      "lines": ["Worker 异步拉取", "队列残留不计入游标"],
+      "tone": "base"
+    },
+    {
+      "title": "原子协同快照",
+      "lines": ["DCP 权重与游标同目录", "提交 step=42,000"],
+      "tone": "main",
+      "emph": true
+    },
+    {
+      "title": "崩溃秒级快进",
+      "lines": ["支持 DP 128→96 变轨", "快进耗时 < 1 s"],
+      "tone": "base"
+    },
+    {
+      "title": "精确样本续训",
+      "lines": ["严格衔接第 42,001 步", "0 重复样本 / 0 遗漏"],
+      "tone": "good"
+    }
+  ]
+}

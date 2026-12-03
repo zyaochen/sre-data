@@ -1,0 +1,49 @@
+{
+  "type": "tree",
+  "title": "跨服务不一致按悬挂锁、CDC 积压、补偿卡死与对账分流",
+  "subtitle": "值班收到锁超时或对账差错告警时，5 分钟内按四条故障树定位受损环节并止血",
+  "source": "来源：本文第 6 章 12 条生产排障 Runbook 归纳",
+  "root": {
+    "label": "跨服务状态或对账告警",
+    "sub": "先止血隔离，再定界追平",
+    "tone": "main",
+    "children": [
+      {
+        "label": "DB 行锁等待飙升",
+        "sub": "2PC / 本地长事务",
+        "tone": "risk",
+        "children": [
+          { "label": "查孤立 Prepared 事务", "sub": "超 60 s 核实协调者裁决" },
+          { "label": "剥离事务内同步 RPC", "sub": "持锁压回 < 10 ms" }
+        ]
+      },
+      {
+        "label": "下游事件停滞",
+        "sub": "Outbox / CDC 链路",
+        "tone": "contrast",
+        "children": [
+          { "label": "查 Debezium 延迟与槽位", "sub": "防 WAL 撑爆主库磁盘" },
+          { "label": "清理历史已发 Outbox", "sub": "按分区 DROP 防表膨胀" }
+        ]
+      },
+      {
+        "label": "Saga / TCC 卡死",
+        "sub": "编排器与防悬挂表",
+        "tone": "base",
+        "children": [
+          { "label": "扫 PENDING 超时单", "sub": "超 300 s 重驱或转死信" },
+          { "label": "查 TCC 空回滚墓碑", "sub": "拦截晚到 Try 资源冻结" }
+        ]
+      },
+      {
+        "label": "对账检出差错单",
+        "sub": "T+0 流式 / T+1 全量",
+        "tone": "good",
+        "children": [
+          { "label": "复核 120 s 飞行窗口", "sub": "剔除在途异步假阳性" },
+          { "label": "冻结异常账户人工核定", "sub": "严禁无审批盲目自动补钱" }
+        ]
+      }
+    ]
+  }
+}

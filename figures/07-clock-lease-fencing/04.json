@@ -1,0 +1,46 @@
+{
+  "type": "flow",
+  "title": "存储端拒绝低序号令牌可彻底阻断过期锁持有者脏写",
+  "subtitle": "将排他安全性从不可靠的客户端时钟转移到存储引擎对单调递增 Fencing Token 的原子比较",
+  "numbered": true,
+  "steps": [
+    {
+      "title": "发锁递增号",
+      "metric": "#33",
+      "lines": ["锁服务分配单调序号", "zxid 或 ModRevision=33"],
+      "tone": "base"
+    },
+    {
+      "title": "旧主停顿过期",
+      "metric": "12 s",
+      "lines": ["GC 12 s 超越 10 s TTL", "锁服务自动释放旧锁"],
+      "tone": "contrast"
+    },
+    {
+      "title": "新主携新号写",
+      "metric": "#34",
+      "lines": ["客户端 2 获锁写 v2", "存储登记 max_seen=34"],
+      "tone": "main",
+      "emph": true
+    },
+    {
+      "title": "旧主苏醒发写",
+      "metric": "#33",
+      "lines": ["客户端 1 恢复执行", "携带旧号 33 递交 v1"],
+      "tone": "base"
+    },
+    {
+      "title": "存储原子拒收",
+      "metric": "拦截",
+      "lines": ["校验 33 < 34 失败", "拒绝脏写保住最新 v2"],
+      "tone": "good",
+      "emph": true
+    }
+  ],
+  "callout": {
+    "label": "核心铁律",
+    "text": "不具备单调令牌生成能力（如随机字符串锁值）或存储层不校验令牌的锁，只能做效率去重，不能做正确性护栏",
+    "tone": "main"
+  },
+  "source": "来源：Kleppmann (2016) 与 etcd v3 Compare-And-Swap ModRevision 机制"
+}

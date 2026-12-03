@@ -1,0 +1,54 @@
+{
+  "type": "compare",
+  "title": "MySQL 三代并行复制：WRITESET 彻底解耦主库组提交度",
+  "subtitle": "对比 MySQL 5.6 库级并行、5.7 组提交逻辑时钟与 8.0 行主键哈希依赖追踪的回放效率",
+  "source": "来源：MySQL High Availability Blog — Improving Replication Applier With Writeset",
+  "cards": [
+    {
+      "id": "①",
+      "icon": "✗",
+      "title": "5.6 库级 DATABASE",
+      "subtitle": "按 schema 名字分发回放线程",
+      "tone": "base",
+      "verdict": "单大库直接退化为单线程",
+      "rows": [
+        ["判定粒度", "按不同库名分流"],
+        ["单库峰值", "串行约 2000 TPS"],
+        ["主库低载", "单库始终单核跑"],
+        ["提交保序", "跨库不保证顺序"]
+      ],
+      "foot": "已淘汰，无法支撑单大库负载"
+    },
+    {
+      "id": "②",
+      "icon": "△",
+      "title": "5.7 组提交 LOGICAL_CLOCK",
+      "subtitle": "主库同批 prepare 事务可并行",
+      "tone": "base",
+      "verdict": "主库并发低时从库跟着变慢",
+      "rows": [
+        ["判定粒度", "同批逻辑时钟组"],
+        ["单库峰值", "随主库批大小提升"],
+        ["主库低载", "批缩为 1 退化串行"],
+        ["提交保序", "支持开启保序提交"]
+      ],
+      "foot": "受制于主库实时并发度与刷盘"
+    },
+    {
+      "id": "③",
+      "icon": "✓",
+      "title": "8.0 行依赖 WRITESET",
+      "subtitle": "计算主键/唯一键哈希检测冲突",
+      "primary": true,
+      "tone": "main",
+      "verdict": "8.0 生产标配 · 无冲突即并行",
+      "rows": [
+        ["判定粒度", "行主键唯一键哈希"],
+        ["单库峰值", "8 线程破 10000 TPS"],
+        ["主库低载", "主库串行从库仍并行"],
+        ["提交保序", "默认保序提交一致"]
+      ],
+      "foot": "要求表具备显式主键与 ROW 格式"
+    }
+  ]
+}

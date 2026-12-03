@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 420" width="1200" height="420">
+<rect x="0" y="0" width="1200" height="420" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">2048 GiB 库恢复需 117.0 分钟，单线程回放拖至 409.6 分钟</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">快照拉取 512 MiB/s、待回放 WAL 128 GiB、增量写入 8 MiB/s 下并行（64 MiB/s）与串行（16 MiB/s）对照</text>
+<rect x="40" y="145.8" width="14" height="14" rx="3" fill="#E1EAFF" stroke="#82A7FC" stroke-width="1.5"/>
+<text x="62" y="157.8" font-size="13" fill="#646A73">物理快照拉取解压</text>
+<rect x="204.2" y="145.8" width="14" height="14" rx="3" fill="#E4FAE1" stroke="#8EE085" stroke-width="1.5"/>
+<text x="226.2" y="157.8" font-size="13" fill="#646A73">并行 WAL 回放</text>
+<rect x="351.7" y="145.8" width="14" height="14" rx="3" fill="#FFF1E0" stroke="#FFBA6B" stroke-width="1.5"/>
+<text x="373.7" y="157.8" font-size="13" fill="#646A73">增量追平</text>
+<rect x="460.8" y="145.8" width="14" height="14" rx="3" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1.5"/>
+<text x="482.8" y="157.8" font-size="13" fill="#646A73">串行回放与追平劣化</text>
+<line x1="471.4" y1="202.8" x2="471.4" y2="294.8" stroke="#34C724" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="471.4" y="196.8" font-size="12" fill="#2EA121" font-weight="bold" text-anchor="middle">并行 RTO 117.0 min</text>
+<line x1="1061" y1="202.8" x2="1061" y2="294.8" stroke="#F54A45" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="1061" y="196.8" font-size="12" fill="#D83931" font-weight="bold" text-anchor="middle">串行 RTO 409.6 min</text>
+<text x="221.6" y="230.8" font-size="14" fill="#1F2329" text-anchor="end">并行预取回放 (64 MiB/s)</text>
+<rect x="236.6" y="208.8" width="135.6" height="34" rx="6" fill="#E1EAFF" stroke="#82A7FC" stroke-width="1.5" data-role="span"/>
+<text x="304.4" y="230.3" font-size="13" fill="#245BDB" text-anchor="middle">快照拉取 4096 s</text>
+<rect x="374.2" y="208.8" width="66.7" height="34" rx="6" fill="#E4FAE1" stroke="#8EE085" stroke-width="1.5" data-role="span"/>
+<rect x="442.9" y="208.8" width="27.4" height="34" rx="6" fill="#FFF1E0" stroke="#FF8800" stroke-width="2" data-role="span"/>
+<text x="221.6" y="274.8" font-size="14" fill="#1F2329" text-anchor="end">串行冷读回放 (16 MiB/s)</text>
+<rect x="236.6" y="252.8" width="135.6" height="34" rx="6" fill="#E1EAFF" stroke="#82A7FC" stroke-width="1.5" data-role="span"/>
+<text x="304.4" y="274.3" font-size="13" fill="#245BDB" text-anchor="middle">快照拉取 4096 s</text>
+<rect x="374.2" y="252.8" width="273.1" height="34" rx="6" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1.5" data-role="span"/>
+<text x="510.8" y="274.3" font-size="13" fill="#D83931" text-anchor="middle">串行回放 8192 s</text>
+<rect x="649.3" y="252.8" width="410.7" height="34" rx="6" fill="#FEF1F1" stroke="#F54A45" stroke-width="2" data-role="span"/>
+<text x="854.6" y="274.3" font-size="13" fill="#D83931" text-anchor="middle">增量追平膨胀至 12288 s</text>
+<polyline points="235.6,304.8 1100,304.8" fill="none" stroke="#8F959E" stroke-width="1.5"/>
+<polygon points="1100,298.8 1110,304.8 1100,310.8" fill="#8F959E"/>
+<line x1="235.6" y1="300.8" x2="235.6" y2="304.8" stroke="#8F959E" stroke-width="1.5"/>
+<text x="235.6" y="324.8" font-size="12" fill="#646A73" text-anchor="middle">0</text>
+<line x1="356.5" y1="300.8" x2="356.5" y2="304.8" stroke="#8F959E" stroke-width="1.5"/>
+<text x="356.5" y="324.8" font-size="12" fill="#646A73" text-anchor="middle">60</text>
+<line x1="477.4" y1="300.8" x2="477.4" y2="304.8" stroke="#8F959E" stroke-width="1.5"/>
+<text x="477.4" y="324.8" font-size="12" fill="#646A73" text-anchor="middle">120</text>
+<line x1="598.3" y1="300.8" x2="598.3" y2="304.8" stroke="#8F959E" stroke-width="1.5"/>
+<text x="598.3" y="324.8" font-size="12" fill="#646A73" text-anchor="middle">180</text>
+<line x1="719.2" y1="300.8" x2="719.2" y2="304.8" stroke="#8F959E" stroke-width="1.5"/>
+<text x="719.2" y="324.8" font-size="12" fill="#646A73" text-anchor="middle">240</text>
+<line x1="840.1" y1="300.8" x2="840.1" y2="304.8" stroke="#8F959E" stroke-width="1.5"/>
+<text x="840.1" y="324.8" font-size="12" fill="#646A73" text-anchor="middle">300</text>
+<line x1="961" y1="300.8" x2="961" y2="304.8" stroke="#8F959E" stroke-width="1.5"/>
+<text x="961" y="324.8" font-size="12" fill="#646A73" text-anchor="middle">360</text>
+<line x1="1082" y1="300.8" x2="1082" y2="304.8" stroke="#8F959E" stroke-width="1.5"/>
+<text x="1082" y="324.8" font-size="12" fill="#646A73" text-anchor="middle">420</text>
+<text x="1118" y="309.3" font-size="12" fill="#646A73"> min</text>
+<text x="40" y="396" font-size="12" fill="#646A73" data-role="source">来源：复算脚本 tools/arith.py pitr 2048 512 128 64 8 与 16 8</text>
+</svg>

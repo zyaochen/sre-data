@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 580" width="1200" height="580">
+<rect x="0" y="0" width="1200" height="580" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">从对象存储块到确定性批次，四层关卡决定训练供给</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">自底向上依次解决随机点查读放大、流式小文件元数据膨胀、百 TB 去重倾斜与断点续训样本对齐</text>
+<rect x="40" y="128" width="926.4" height="88" rx="12" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="168.8" font-size="18" fill="#245BDB" font-weight="bold">训练消费层</text>
+<text x="60" y="190.2" font-size="12" fill="#646A73">Stateful 游标</text>
+<rect x="217.6" y="144" width="236.3" height="56" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="layer-chip"/>
+<text x="335.7" y="167" font-size="14" fill="#1F2329" text-anchor="middle">全局种子置换</text>
+<text x="335.7" y="187" font-size="12" fill="#646A73" text-anchor="middle">O(1) 算术定位分片</text>
+<rect x="465.9" y="144" width="236.3" height="56" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="layer-chip"/>
+<text x="584" y="167" font-size="14" fill="#1F2329" text-anchor="middle">预取队列隔离</text>
+<text x="584" y="187" font-size="12" fill="#646A73" text-anchor="middle">仅提交已消费步数</text>
+<rect x="714.1" y="144" width="236.3" height="56" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="layer-chip"/>
+<text x="832.3" y="167" font-size="14" fill="#1F2329" text-anchor="middle">原子断点快照</text>
+<text x="832.3" y="187" font-size="12" fill="#646A73" text-anchor="middle">step=42,000 零重漏</text>
+<rect x="40" y="228" width="926.4" height="88" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="268.8" font-size="18" fill="#646A73" font-weight="bold">分布式清洗层</text>
+<text x="60" y="290.2" font-size="12" fill="#646A73">百 TB Shuffle</text>
+<rect x="217.6" y="244" width="236.3" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="335.7" y="267" font-size="14" fill="#1F2329" text-anchor="middle">MinHash LSH</text>
+<text x="335.7" y="287" font-size="12" fill="#646A73" text-anchor="middle">128 维签名近似去重</text>
+<rect x="465.9" y="244" width="236.3" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="584" y="267" font-size="14" fill="#1F2329" text-anchor="middle">远端 Shuffle</text>
+<text x="584" y="287" font-size="12" fill="#646A73" text-anchor="middle">Celeborn 推式合并</text>
+<rect x="714.1" y="244" width="236.3" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="832.3" y="267" font-size="14" fill="#1F2329" text-anchor="middle">流式背压调度</text>
+<text x="832.3" y="287" font-size="12" fill="#646A73" text-anchor="middle">Ray Data 内存硬限</text>
+<rect x="40" y="328" width="926.4" height="88" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="368.8" font-size="18" fill="#646A73" font-weight="bold">湖仓元数据层</text>
+<text x="60" y="390.2" font-size="12" fill="#646A73">快照与清单</text>
+<rect x="217.6" y="344" width="236.3" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="335.7" y="367" font-size="14" fill="#1F2329" text-anchor="middle">原子快照指针</text>
+<text x="335.7" y="387" font-size="12" fill="#646A73" text-anchor="middle">metadata.json CAS</text>
+<rect x="465.9" y="344" width="236.3" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="584" y="367" font-size="14" fill="#1F2329" text-anchor="middle">Manifest 裁剪</text>
+<text x="584" y="387" font-size="12" fill="#646A73" text-anchor="middle">分区与列级上下界</text>
+<rect x="714.1" y="344" width="236.3" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="832.3" y="367" font-size="14" fill="#1F2329" text-anchor="middle">小文件合并</text>
+<text x="832.3" y="387" font-size="12" fill="#646A73" text-anchor="middle">512 MiB 目标重写</text>
+<rect x="40" y="428" width="926.4" height="88" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="468.8" font-size="18" fill="#646A73" font-weight="bold">物理文件层</text>
+<text x="60" y="490.2" font-size="12" fill="#646A73">列存与归档</text>
+<rect x="217.6" y="444" width="236.3" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="335.7" y="467" font-size="14" fill="#1F2329" text-anchor="middle">Parquet 列块</text>
+<text x="335.7" y="487" font-size="12" fill="#646A73" text-anchor="middle">128 MiB 行组扫描</text>
+<rect x="465.9" y="444" width="236.3" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="584" y="467" font-size="14" fill="#1F2329" text-anchor="middle">WebDataset</text>
+<text x="584" y="487" font-size="12" fill="#646A73" text-anchor="middle">1 GB TAR 顺序流</text>
+<rect x="714.1" y="444" width="236.3" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="832.3" y="467" font-size="14" fill="#1F2329" text-anchor="middle">Lance / MDS</text>
+<text x="832.3" y="487" font-size="12" fill="#646A73" text-anchor="middle">偏移直跳 1.0x 点查</text>
+<rect x="978.4" y="128" width="181.6" height="388" rx="12" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1.5" data-role="side"/>
+<text x="1069.2" y="162" font-size="18" fill="#D46B08" font-weight="bold" text-anchor="middle">四个数据维度</text>
+<rect x="994.4" y="184" width="149.6" height="44" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1"/>
+<text x="1069.2" y="211" font-size="14" fill="#1F2329" text-anchor="middle">持久与事务</text>
+<rect x="994.4" y="238" width="149.6" height="44" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1"/>
+<text x="1069.2" y="265" font-size="14" fill="#1F2329" text-anchor="middle">复制与共识</text>
+<rect x="994.4" y="292" width="149.6" height="44" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1"/>
+<text x="1069.2" y="319" font-size="14" fill="#1F2329" text-anchor="middle">吞吐与放大</text>
+<rect x="994.4" y="346" width="149.6" height="44" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1"/>
+<text x="1069.2" y="373" font-size="14" fill="#1F2329" text-anchor="middle">分片与恢复</text>
+<text x="40" y="556" font-size="12" fill="#646A73" data-role="source">来源：Apache Parquet / Iceberg / Ray Data 架构与本文整理</text>
+</svg>

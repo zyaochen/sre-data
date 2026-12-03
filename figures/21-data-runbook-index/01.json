@@ -1,0 +1,62 @@
+{
+  "type": "flow",
+  "title": "前 60 秒敲完 6 组只读探针，零写副作用完成四维分流",
+  "subtitle": "严禁未定界即切主、清缓存或强杀进程，60 秒内锁定四维主矛盾",
+  "source": "来源：PostgreSQL / MySQL / etcd / Redis / Kafka 官方监控视图与值班规范",
+  "direction": "right",
+  "per_row": 3,
+  "numbered": true,
+  "steps": [
+    {
+      "title": "连接与存活池",
+      "lines": [
+        "查活跃连接与排队等待",
+        "核对池饱和度 > 80%"
+      ],
+      "metric": "0-10 s",
+      "tone": "main",
+      "emph": true
+    },
+    {
+      "title": "锁树与快照年龄",
+      "lines": [
+        "抓 Root Blocker 根会话",
+        "核 XID 年龄与最老快照"
+      ],
+      "metric": "10-20 s"
+    },
+    {
+      "title": "复制与法定人数",
+      "lines": [
+        "查 GTID / LSN 延迟秒数",
+        "核 Raft Term 与 ISR 水位"
+      ],
+      "metric": "20-30 s"
+    },
+    {
+      "title": "刷盘与合并停顿",
+      "lines": [
+        "核 WAL fsync p99 延迟",
+        "查 L0 >= 20 与脏页墙"
+      ],
+      "metric": "30-40 s"
+    },
+    {
+      "title": "缓存与消费积压",
+      "lines": [
+        "核命中率跌破 95% 穿透",
+        "查 Kafka 积压与冷盘读"
+      ],
+      "metric": "40-50 s"
+    },
+    {
+      "title": "坏块与配额告警",
+      "lines": [
+        "抓 checksum 失败与 503",
+        "查 etcd NOSPACE 锁死"
+      ],
+      "metric": "50-60 s",
+      "tone": "risk"
+    }
+  ]
+}

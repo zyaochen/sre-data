@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 525" width="1200" height="525">
+<rect x="0" y="0" width="1200" height="525" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">etcd 与 ZooKeeper 在存储引擎、观察机制与容量边界上的取舍</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">理解两者底层架构差异，避免把内存目录树用法搬进 MVCC 磁盘引擎，或忽略一次性 Watch 盲区</text>
+<rect x="40" y="128" width="548" height="333" rx="12" fill="#F0F4FF" stroke="#C9CDD4" stroke-width="1.5" data-role="card"/>
+<rect x="52" y="127" width="524" height="3" rx="1.5" fill="#3370FF" data-role="colorline"/>
+<circle cx="71" cy="157" r="11" fill="#FFFFFF" stroke="#3370FF" stroke-width="2" data-role="card-id"/>
+<text x="71" y="162" font-size="13" fill="#245BDB" font-weight="bold" text-anchor="middle">①</text>
+<text x="90" y="168.5" font-size="20" fill="#245BDB" font-weight="bold" data-role="card-title">✓ etcd v3（Raft + MVCC bbolt）</text>
+<rect x="90" y="181" width="225.5" height="24" rx="12" fill="#E1EAFF" stroke="#82A7FC" stroke-width="1" data-role="pill"/>
+<text x="202.8" y="197.2" font-size="12" fill="#245BDB" text-anchor="middle" data-role="pill">流式历史版本订阅，严守 8 GiB 配额</text>
+<text x="90" y="223.6" font-size="13" fill="#646A73">Kubernetes 与现代云原生控制面事实标准底座</text>
+<line x1="60" y1="245" x2="568" y2="245" stroke="#EFF0F1" stroke-width="1"/>
+<text x="60" y="279" font-size="14" fill="#646A73">存储模型</text>
+<text x="568" y="279" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">扁平有序键空间 + mmap bbolt B+Tree 持久化</text>
+<line x1="60" y1="293" x2="568" y2="293" stroke="#EFF0F1" stroke-width="1"/>
+<text x="60" y="317" font-size="14" fill="#646A73">全局版本</text>
+<text x="568" y="317" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">64 位单调 revision（支持历史快照回溯）</text>
+<line x1="60" y1="331" x2="568" y2="331" stroke="#EFF0F1" stroke-width="1"/>
+<text x="60" y="355" font-size="14" fill="#646A73">订阅语义</text>
+<text x="568" y="355" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">gRPC 持久流，按指定 revision 续订不漏事件</text>
+<line x1="60" y1="369" x2="568" y2="369" stroke="#EFF0F1" stroke-width="1"/>
+<text x="60" y="393" font-size="14" fill="#646A73">容量上限</text>
+<text x="568" y="393" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">默认配额 2 GiB（上限 8 GiB），单请求 1.5 MiB</text>
+<line x1="60" y1="407" x2="568" y2="407" stroke="#EFF0F1" stroke-width="1"/>
+<text x="60" y="431" font-size="14" fill="#646A73">读扩展</text>
+<text x="568" y="431" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">API Server Watch Cache 卸载 / Learner 同步</text>
+<rect x="612" y="128" width="548" height="333" rx="12" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1.5" data-role="card"/>
+<circle cx="643" cy="157" r="11" fill="#FFFFFF" stroke="#BBBFC4" stroke-width="2" data-role="card-id"/>
+<text x="643" y="162" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">②</text>
+<text x="662" y="168.5" font-size="20" fill="#646A73" font-weight="bold" data-role="card-title">✓ ZooKeeper（ZAB + 内存 DataTree）</text>
+<rect x="662" y="181" width="259" height="24" rx="12" fill="#F5F6F7" stroke="#DEE0E3" stroke-width="1" data-role="pill"/>
+<text x="791.5" y="197.2" font-size="12" fill="#646A73" text-anchor="middle" data-role="pill">常驻 JVM 堆内存，警惕 GC 与一次性通知</text>
+<text x="662" y="223.6" font-size="13" fill="#646A73">Kafka 早期版本、Hadoop/HBase/ClickHouse 经典协调器</text>
+<line x1="632" y1="245" x2="1140" y2="245" stroke="#EFF0F1" stroke-width="1"/>
+<text x="632" y="279" font-size="14" fill="#646A73">存储模型</text>
+<text x="1140" y="279" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">层级目录 znode 全量驻留 JVM 堆 + 磁盘事务日志</text>
+<line x1="632" y1="293" x2="1140" y2="293" stroke="#EFF0F1" stroke-width="1"/>
+<text x="632" y="317" font-size="14" fill="#646A73">全局版本</text>
+<text x="1140" y="317" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">64 位 zxid（高 32 位 epoch + 低 32 位计数器）</text>
+<line x1="632" y1="331" x2="1140" y2="331" stroke="#EFF0F1" stroke-width="1"/>
+<text x="632" y="355" font-size="14" fill="#646A73">订阅语义</text>
+<text x="1140" y="355" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">一次性触发（One-shot），重注册前有事件空窗</text>
+<line x1="632" y1="369" x2="1140" y2="369" stroke="#EFF0F1" stroke-width="1"/>
+<text x="632" y="393" font-size="14" fill="#646A73">容量上限</text>
+<text x="1140" y="393" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">受 JVM 堆制约，jute.maxbuffer 默认硬卡 1 MiB</text>
+<line x1="632" y1="407" x2="1140" y2="407" stroke="#EFF0F1" stroke-width="1"/>
+<text x="632" y="431" font-size="14" fill="#646A73">读扩展</text>
+<text x="1140" y="431" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">Observer 无投票权节点水平扩展本地读与监听</text>
+<text x="40" y="501" font-size="12" fill="#646A73" data-role="source">来源：etcd v3 vs ZooKeeper Architecture Documentation 整理</text>
+</svg>

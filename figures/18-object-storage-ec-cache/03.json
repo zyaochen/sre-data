@@ -1,0 +1,20 @@
+{
+  "type": "bars",
+  "title": "单块 16 TB 硬盘 4 小时重建，RS(8+4) 瞬时拉起 71.11 Gbps 跨架读流",
+  "subtitle": "对比不同编码方案与修复窗口下的跨机架读取带宽需求，虚线为常见 25 Gbps 机架后台限速红线",
+  "unit": " Gbps",
+  "ref": { "value": 25.0, "label": "25 Gbps 机架后台限速线" },
+  "rows": [
+    { "label": "RS(12+4) · 20 TB 盘 · 6h 修复（读取 240.0 TB）", "value": 88.89, "tone": "risk", "note": "打爆单上联" },
+    { "label": "RS(8+4) · 16 TB 盘 · 4h 全速修复（读取 128.0 TB）", "value": 71.11, "tone": "risk", "note": "挤占前台流量" },
+    { "label": "RS(6+3) · 16 TB 盘 · 4h 全速修复（读取 96.0 TB）", "value": 53.33, "tone": "contrast", "note": "超后台配额" },
+    { "label": "RS(8+4) · 16 TB 盘 · 24h 限速修复（读取 128.0 TB）", "value": 11.85, "tone": "good", "note": "15.8 个 9 安全" },
+    { "label": "3 副本（1+2） · 16 TB 盘 · 4h 修复（读取 16.0 TB）", "value": 8.89, "tone": "main", "note": "1x 读取开销" }
+  ],
+  "callout": {
+    "label": "流控平衡",
+    "text": "将 RS(8+4) 修复窗口从 4h 放宽至 24h，跨机架重建带宽从 71.11 Gbps 降至 11.85 Gbps，持久性仍高达 15.8 个 9",
+    "tone": "main"
+  },
+  "source": "来源：tools/arith.py ec_rebuild 复算结果"
+}

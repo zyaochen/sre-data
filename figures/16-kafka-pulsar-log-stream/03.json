@@ -1,0 +1,23 @@
+{
+  "type": "sequence",
+  "title": "Leader Epoch 取代纯 HW 截断，阻断重启与切主时的日志分叉",
+  "subtitle": "KIP-101 引入单调递增的 (Epoch, StartOffset) 映射，避免 Follower 因 HW 滞后一拍而误删已提交消息",
+  "source": "来源：Apache Kafka KIP-101 (Alter Replication Protocol to use Leader Epoch)",
+  "actors": [
+    { "name": "Broker A", "sub": "原主 Epoch=1", "tone": "main" },
+    { "name": "Broker B", "sub": "Follower → 新主 Epoch=2", "tone": "good" },
+    { "name": "消费者 C", "sub": "仅可见 <= HW", "tone": "base" }
+  ],
+  "messages": [
+    { "from": "Broker A", "to": "Broker B", "text": "1. 复制 m1(offset=10)，双端 LEO=11，A 推进 HW=11" },
+    { "from": "Broker A", "to": "消费者 C", "text": "2. m1 已跨过 HW=11 对外可见（B 本地仍记旧 HW=10）" },
+    { "from": "Broker B", "to": "Broker B", "text": "3. B 重启：旧协议若按本地 HW=10 截断会误删 m1！" },
+    { "from": "Broker B", "to": "Broker A", "text": "4. KIP-101：发 OffsetsForLeaderEpoch(Epoch=1)" },
+    { "from": "Broker A", "to": "Broker B", "text": "5. 返回 Epoch=1 末端位点 LEO=11，B 完整保留 m1", "reply": true },
+    { "from": "Broker B", "to": "Broker A", "text": "6. 若 A 宕机 B 升主(Epoch=2)，A 恢复后按 Epoch=1 对齐" }
+  ],
+  "callout": {
+    "text": "纯 HW 截断依赖多一轮 Fetch 传播高水位；Leader Epoch 让副本以任期权威末端为准，堵死丢数与分叉漏洞",
+    "tone": "good"
+  }
+}

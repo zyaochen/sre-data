@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 662" width="1200" height="662">
+<rect x="0" y="0" width="1200" height="662" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">两笔事务对不存在键先查后插，因间隙锁兼容而升级成死锁</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">表已存在主键 10 与 20，RR 隔离下并发执行 SELECT FOR UPDATE 再 INSERT 触发 ERROR 1213</text>
+<line x1="226.7" y1="186" x2="226.7" y2="598" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="126.7" y="128" width="200" height="58" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="actor"/>
+<text x="226.7" y="153" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">事务 T1</text>
+<text x="226.7" y="172" font-size="12" fill="#646A73" text-anchor="middle">写 id = 15</text>
+<line x1="600" y1="186" x2="600" y2="598" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="500" y="128" width="200" height="58" rx="8" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1.5" data-role="actor"/>
+<text x="600" y="153" font-size="14" fill="#D83931" font-weight="bold" text-anchor="middle">InnoDB 锁表</text>
+<text x="600" y="172" font-size="12" fill="#646A73" text-anchor="middle">区间 (10, 20)</text>
+<line x1="973.3" y1="186" x2="973.3" y2="598" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="873.3" y="128" width="200" height="58" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="actor"/>
+<text x="973.3" y="153" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">事务 T2</text>
+<text x="973.3" y="172" font-size="12" fill="#646A73" text-anchor="middle">写 id = 16</text>
+<rect x="40" y="204" width="244.5" height="24" rx="12" fill="#F5F6F7" stroke="#DEE0E3" stroke-width="1" data-role="pill"/>
+<text x="162.2" y="220.2" font-size="12" fill="#646A73" text-anchor="middle" data-role="pill">阶段一：双方顺利拿到兼容的 Gap Lock</text>
+<line x1="292.5" y1="216" x2="1160" y2="216" stroke="#EFF0F1" stroke-width="1"/>
+<text x="236.7" y="254.6" font-size="13" fill="#1F2329">SELECT id=15 FOR UPDATE（未命中）</text>
+<polyline points="226.7,263 588,263" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="588,257 598,263 588,269" fill="#8F959E"/>
+<text x="590" y="295.6" font-size="13" fill="#1F2329" text-anchor="end">授予 Gap X 锁 (10, 20)</text>
+<polyline points="600,304 238.7,304" fill="none" stroke="#8F959E" stroke-width="2" stroke-dasharray="6 4"/>
+<polygon points="238.7,298 228.7,304 238.7,310" fill="#8F959E"/>
+<text x="963.3" y="336.6" font-size="13" fill="#1F2329" text-anchor="end">SELECT id=16 FOR UPDATE（未命中）</text>
+<polyline points="973.3,345 612,345" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="612,339 602,345 612,351" fill="#8F959E"/>
+<text x="610" y="377.6" font-size="13" fill="#1F2329">Gap 锁兼容！同授 (10, 20)</text>
+<polyline points="600,386 961.3,386" fill="none" stroke="#8F959E" stroke-width="2" stroke-dasharray="6 4"/>
+<polygon points="961.3,380 971.3,386 961.3,392" fill="#8F959E"/>
+<rect x="40" y="402" width="315.8" height="24" rx="12" fill="#F5F6F7" stroke="#DEE0E3" stroke-width="1" data-role="pill"/>
+<text x="197.9" y="418.2" font-size="12" fill="#646A73" text-anchor="middle" data-role="pill">阶段二：并发插入申请 Insert Intention 形成死锁环</text>
+<line x1="363.8" y1="414" x2="1160" y2="414" stroke="#EFF0F1" stroke-width="1"/>
+<text x="236.7" y="452.6" font-size="13" fill="#1F2329">INSERT id=15（申请插入意向锁，等 T2）</text>
+<polyline points="226.7,461 588,461" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="588,455 598,461 588,467" fill="#8F959E"/>
+<text x="963.3" y="493.6" font-size="13" fill="#1F2329" text-anchor="end">INSERT id=16（申请插入意向锁，等 T1）</text>
+<polyline points="973.3,502 612,502" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="612,496 602,502 612,508" fill="#8F959E"/>
+<text x="610" y="534.5" font-size="13" fill="#1F2329">检出等待环 T1↔T2，回滚报 1213</text>
+<polyline points="600,543 961.3,543" fill="none" stroke="#8F959E" stroke-width="2" stroke-dasharray="6 4"/>
+<polygon points="961.3,537 971.3,543 961.3,549" fill="#8F959E"/>
+<text x="590" y="575.5" font-size="13" fill="#1F2329" text-anchor="end">唤醒 T1 完成插入并提交</text>
+<polyline points="600,584 238.7,584" fill="none" stroke="#8F959E" stroke-width="2" stroke-dasharray="6 4"/>
+<polygon points="238.7,578 228.7,584 238.7,590" fill="#8F959E"/>
+<text x="40" y="638" font-size="12" fill="#646A73" data-role="source">来源：MySQL 8.4 InnoDB Deadlock Example 与 SHOW ENGINE INNODB STATUS</text>
+</svg>

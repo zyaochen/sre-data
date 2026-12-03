@@ -1,0 +1,63 @@
+{
+  "type": "milestones",
+  "title": "十二年 18 起公开数据事故从单库回卷演进至超大控制面雪崩",
+  "subtitle": "按 6 个时间断代串联第 4 章 18 起真实公开有状态数据故障",
+  "source": "来源：2013-2024 年公开 Postmortem、Jepsen 报告与工程博客整理",
+  "items": [
+    {
+      "when": "2013-2016",
+      "title": "缓存惊群与回卷冻结",
+      "lines": [
+        "Meta 缓存惊群与 XID 回卷",
+        "DynamoDB 元数据风暴 4.8 h"
+      ],
+      "tone": "base"
+    },
+    {
+      "when": "2017-2018",
+      "title": "误删失守与刷盘吞错",
+      "lines": [
+        "GitLab 误删库停服 18.0 h",
+        "S3 4.3 h 校验与 fsyncgate"
+      ],
+      "tone": "risk"
+    },
+    {
+      "when": "2018-2020",
+      "title": "跨区脑裂与偏瘫分区",
+      "lines": [
+        "GitHub 43 s 分区对账 24.2 h",
+        "Cloudflare 偏瘫分区 6.5 h"
+      ],
+      "tone": "risk"
+    },
+    {
+      "when": "2020-2021",
+      "title": "连接坍塌与 GC 毛刺",
+      "lines": [
+        "Slack 洪峰压垮 Vitess 池",
+        "GitLab THP 与 Discord GC"
+      ],
+      "tone": "contrast"
+    },
+    {
+      "when": "2022-2023",
+      "title": "级联误删与分片锁坑",
+      "lines": [
+        "Atlassian 误删恢复 14 天",
+        "Figma 分片锁与 Kafka 追赶"
+      ],
+      "tone": "contrast"
+    },
+    {
+      "when": "2024",
+      "title": "超大集群控制面过载",
+      "lines": [
+        "OpenAI K8s/etcd 级联雪崩",
+        "HNSW 落盘与万卡前缀限流"
+      ],
+      "tone": "main",
+      "now": true
+    }
+  ]
+}

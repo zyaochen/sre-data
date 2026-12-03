@@ -1,0 +1,15 @@
+{
+  "type": "table",
+  "title": "四大分布式 SQL 在时钟源、提交协议与分片粒度上路线分化",
+  "subtitle": "硬件时钟、中心授时与混合逻辑时钟的三条技术路线，直接决定了跨地域部署成本与读写重启边界",
+  "source": "来源：Spanner、CockroachDB、TiDB、YugabyteDB 论文与官方文档核对",
+  "columns": ["核心维度", "Google Spanner", "CockroachDB", "TiDB", "YugabyteDB"],
+  "rows": [
+    ["分片单元与阈值", "Split (~4 GiB)", "Range (默认 512 MiB)", "Region (默认 96 MiB)", "Tablet (动态分裂)"],
+    ["全局因果时钟源", { "text": "TrueTime (GPS+原子钟)", "tone": "main", "bold": true }, "HLC (混合逻辑时钟)", { "text": "PD TSO (中心授时)", "tone": "contrast", "bold": true }, "HLC (混合逻辑时钟)"],
+    ["副本组共识协议", "Multi-Paxos + 租约", "Multi-Raft + 租约", "Multi-Raft + Learner", "Multi-Raft + 租约"],
+    ["2PC 延迟优化", "Commit Wait (等 2ε)", "Parallel Commits (1轮)", "Async Commit / 1PC", "事务状态表快速提交"],
+    ["时钟误差代价", "提交等待 2ε (约 7 ms)", "不确定窗口触发重读", "跨区取 TSO 多 1 次 RTT", "不确定窗口触发重读"],
+    ["底层键值引擎", "Ressi + Colossus", "自研 Pebble LSM", "RocksDB + Raft Engine", "定制 DocDB RocksDB"]
+  ]
+}

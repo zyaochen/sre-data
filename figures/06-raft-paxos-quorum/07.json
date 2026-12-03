@@ -1,0 +1,30 @@
+{
+  "type": "flow",
+  "title": "成员变更一次切入多节点会裂出两个互不相交的多数派",
+  "subtitle": "从 3 节点扩至 5 节点必须拆成两次单节点变更或走联合共识，严禁直接广播新全集配置",
+  "source": "来源：Ongaro & Ousterhout USENIX ATC 2014 §6 Cluster Membership Changes",
+  "numbered": true,
+  "steps": [
+    {
+      "title": "反模式：直接跳变",
+      "lines": ["3 节点直切 5 节点全集", "裂出 2/3 与 3/5 双主"],
+      "tone": "risk"
+    },
+    {
+      "title": "先加无投票权节点",
+      "lines": ["S4 以 Learner 追快照", "差距 < 10 MiB 不拖提交"],
+      "tone": "base"
+    },
+    {
+      "title": "升格第 4 个节点",
+      "lines": ["单步 ConfChange 升 Voter", "2/3 与 3/4 必有交集"],
+      "tone": "main",
+      "emph": true
+    },
+    {
+      "title": "再扩第 5 个节点",
+      "lines": ["前一步提交落盘生效后", "再将 S5 升格为 Voter"],
+      "tone": "good"
+    }
+  ]
+}

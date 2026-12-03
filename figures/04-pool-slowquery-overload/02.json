@@ -1,0 +1,34 @@
+{
+  "type": "line",
+  "title": "32 连接池在利用率跨过 85% 拐点后，排队等待呈指数级爆炸",
+  "subtitle": "固定 4000 QPS、32 连接池：横轴为单次 SQL 服务耗时（对应池利用率），纵轴为请求响应耗时",
+  "source": "来源：tools/arith.py pool 4000 <service_ms> 32 基于 Erlang-C 公式复算",
+  "x": {
+    "labels": ["3.0ms (37.5%)", "5.0ms (62.5%)", "6.5ms (81.2%)", "7.0ms (87.5%)", "7.5ms (93.8%)", "7.8ms (97.5%)", "7.9ms (98.8%)"],
+    "title": "单条 SQL 执行耗时（括号内为池利用率 ρ）"
+  },
+  "y": {
+    "title": "平均响应耗时",
+    "min": 0,
+    "max": 30,
+    "unit": " ms"
+  },
+  "series": [
+    {
+      "name": "含排队总耗时 (total_ms)",
+      "values": [3.00, 5.00, 6.70, 7.64, 9.86, 15.98, 26.02],
+      "tone": "risk",
+      "labels": true
+    },
+    {
+      "name": "库内净执行耗时 (service_ms)",
+      "values": [3.00, 5.00, 6.50, 7.00, 7.50, 7.80, 7.90],
+      "tone": "main",
+      "labels": false
+    }
+  ],
+  "notes": [
+    { "series": 0, "index": 1, "text": "ρ=62.5% 排队 0.00 ms" },
+    { "series": 0, "index": 6, "text": "ρ=98.8% 排队飙至 18.12 ms" }
+  ]
+}

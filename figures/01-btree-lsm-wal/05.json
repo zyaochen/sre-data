@@ -1,0 +1,17 @@
+{
+  "type": "bars",
+  "title": "Leveled 用 32.0x 写放大换 1.11x 空间，Tiered 恰好相反",
+  "subtitle": "层间放大比 T=10、含 1.0x WAL 时的最坏写放大倍数（WAF）；空间放大 SAF 分别为 1.11x 与 10.0x",
+  "source": "来源：RUM Conjecture（SIGMOD 2016）与 tools/arith.py lsm_waf 复算",
+  "unit": "x",
+  "series": [
+    { "name": "Leveled WAF", "tone": "risk" },
+    { "name": "Size-Tiered WAF", "tone": "main" }
+  ],
+  "rows": [
+    { "label": "L = 2 层", "values": [12.0, 3.0] },
+    { "label": "L = 3 层", "values": [22.0, 4.0] },
+    { "label": "L = 4 层（典型）", "values": [32.0, 5.0] },
+    { "label": "L = 5 层", "values": [42.0, 6.0] }
+  ]
+}

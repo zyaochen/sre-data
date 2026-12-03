@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 480" width="1200" height="480">
+<rect x="0" y="0" width="1200" height="480" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">1 亿向量 HNSW 占 298.02 GiB，SQ8 量化压至 83.45 GiB</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">1 亿条 768 维向量（M=16）与 512 GiB 推理 KV 存储池的内存驻留分层</text>
+<rect x="40" y="128" width="1120" height="88" rx="12" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="168.8" font-size="18" fill="#245BDB" font-weight="bold">推理 KV 缓存池</text>
+<text x="60" y="190.2" font-size="12" fill="#646A73">512 GiB (16,384 条)</text>
+<rect x="240.8" y="144" width="445.6" height="56" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="layer-chip"/>
+<text x="463.6" y="167" font-size="14" fill="#1F2329" text-anchor="middle">分布式 KV 块容量</text>
+<text x="463.6" y="187" font-size="12" fill="#646A73" text-anchor="middle">单条 32 MiB × 16,384 entries</text>
+<rect x="698.4" y="144" width="445.6" height="56" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="layer-chip"/>
+<text x="921.2" y="167" font-size="14" fill="#1F2329" text-anchor="middle">跨机零拷贝复用</text>
+<text x="921.2" y="187" font-size="12" fill="#646A73" text-anchor="middle">长上下文前缀免重复预填充</text>
+<rect x="40" y="228" width="1120" height="88" rx="12" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="268.8" font-size="18" fill="#D46B08" font-weight="bold">HNSW 邻接图</text>
+<text x="60" y="290.2" font-size="12" fill="#646A73">Graph 11.92 GiB</text>
+<rect x="240.8" y="244" width="445.6" height="56" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="layer-chip"/>
+<text x="463.6" y="267" font-size="14" fill="#1F2329" text-anchor="middle">多层双向跳表指针</text>
+<text x="463.6" y="287" font-size="12" fill="#646A73" text-anchor="middle">M=16 拓扑边不可有损压缩</text>
+<rect x="698.4" y="244" width="445.6" height="56" rx="8" fill="#E4FAE1" stroke="#34C724" stroke-width="2" data-role="layer-chip"/>
+<text x="921.2" y="267" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">SQ8 量化后总驻留</text>
+<text x="921.2" y="287" font-size="12" fill="#646A73" text-anchor="middle">71.53 + 11.92 = 83.45 GiB</text>
+<rect x="40" y="328" width="1120" height="88" rx="12" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="368.8" font-size="18" fill="#D83931" font-weight="bold">原始向量底盘</text>
+<text x="60" y="390.2" font-size="12" fill="#646A73">Vectors 286.10 GiB</text>
+<rect x="240.8" y="344" width="445.6" height="56" rx="8" fill="#FEF1F1" stroke="#F54A45" stroke-width="2" data-role="layer-chip"/>
+<text x="463.6" y="367" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">FP32 裸向量矩阵</text>
+<text x="463.6" y="387" font-size="12" fill="#646A73" text-anchor="middle">占 298.02 GiB 总内存的 96.0%</text>
+<rect x="698.4" y="344" width="445.6" height="56" rx="8" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="layer-chip"/>
+<text x="921.2" y="367" font-size="14" fill="#1F2329" text-anchor="middle">DiskANN 落盘阈值</text>
+<text x="921.2" y="387" font-size="12" fill="#646A73" text-anchor="middle">超单机内存上限时下沉 NVMe</text>
+<text x="40" y="456" font-size="12" fill="#646A73" data-role="source">来源：tools/arith.py hnsw_mem 100000000 768 16 4 512 32 复算输出</text>
+</svg>

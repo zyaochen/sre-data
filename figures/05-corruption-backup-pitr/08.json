@@ -1,0 +1,39 @@
+{
+  "type": "milestones",
+  "title": "GitLab 2017 删库事故中五道备份机制在六小时内连环失效",
+  "subtitle": "未经自动恢复演练与非零告警校验的备份管线，在真实灾难现场等同于零备份",
+  "source": "来源：GitLab Postmortem of Database Outage of January 31 (2017)",
+  "items": [
+    {
+      "when": "17:20 UTC",
+      "title": "LVM 快照定格",
+      "lines": ["灾前最后一份可用快照", "距删库提前 6 h"],
+      "tone": "contrast"
+    },
+    {
+      "when": "21:00 UTC",
+      "title": "主从复制断链",
+      "lines": ["垃圾写入冲爆 WAL", "db2 落后 4 GB 停摆"],
+      "tone": "risk"
+    },
+    {
+      "when": "23:00 UTC",
+      "title": "主库误敲 rm -rf",
+      "lines": ["终端连错主库 db1", "300 GB 仅残余 4.5 GB"],
+      "tone": "risk"
+    },
+    {
+      "when": "23:05 UTC",
+      "title": "五路备份全空",
+      "lines": ["pg_dump 9.2/9.6 失配 0 B", "S3 空桶且无磁盘快照"],
+      "tone": "risk"
+    },
+    {
+      "when": "次日 18:14",
+      "title": "18 h 停机后恢复",
+      "lines": ["靠 6 h 前测试快照拉起", "永久丢失 5000+ 项目变更"],
+      "tone": "good",
+      "now": true
+    }
+  ]
+}

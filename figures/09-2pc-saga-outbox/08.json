@@ -1,0 +1,52 @@
+{
+  "type": "table",
+  "title": "幂等键五分支状态机拦截并发重放、篡改与中途崩溃",
+  "subtitle": "所有写接口以 (tenant_id, idempotency_key) 唯一约束落库，比较 SHA-256 请求指纹与执行生命周期",
+  "source": "来源：Stripe Designing Robust and Predictable APIs with Idempotency",
+  "columns": [
+    "命中分支",
+    "库内记录与指纹状态",
+    "数据库原子动作",
+    "HTTP 返回码",
+    "消除的线上风险"
+  ],
+  "highlight_row": 3,
+  "tone": "good",
+  "rows": [
+    [
+      "1. 首次请求",
+      "无记录",
+      "INSERT 状态 IN_FLIGHT（24 h TTL）",
+      "正常执行后返回",
+      "建立唯一抢占锚点"
+    ],
+    [
+      "2. 并发重放",
+      "状态 = IN_FLIGHT，指纹一致",
+      "唯一键冲突，不重复进业务层",
+      { "text": "409 Conflict", "tone": "contrast", "bold": true },
+      "阻断双线程并发双扣"
+    ],
+    [
+      "3. 参数篡改",
+      "记录存在，SHA-256 指纹不同",
+      "拒绝覆盖原记录并记审计告警",
+      { "text": "422 Unprocessable", "tone": "risk", "bold": true },
+      "防客户端误复用旧幂等键"
+    ],
+    [
+      "4. 成功重放",
+      "状态 = COMPLETED，指纹一致",
+      "直接反序列化原响应快照返回",
+      { "text": "200 OK（原快照）", "tone": "good", "bold": true },
+      "网络丢响应重试零副作用"
+    ],
+    [
+      "5. 失败重试",
+      "状态 = FAILED_RETRYABLE",
+      "CAS 推进至新恢复点继续执行",
+      "按最新执行结果",
+      "下游瞬断后安全断点续跑"
+    ]
+  ]
+}

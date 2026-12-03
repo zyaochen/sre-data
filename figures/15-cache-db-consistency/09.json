@@ -1,0 +1,40 @@
+{
+  "type": "tree",
+  "title": "缓存脏读与回源打满按复制延迟、CDC 积压与热键三路定界",
+  "subtitle": "值班接警后 5 分钟内区分是旧值回填常驻、异步失效管道滞后，还是集中失效击穿源库",
+  "source": "来源：本书第 6 章缓存一致性排障 Runbook 决策树",
+  "root": {
+    "label": "缓存一致性与回源告警",
+    "sub": "5 分钟止血分流",
+    "tone": "main",
+    "children": [
+      {
+        "label": "脏数据常驻不退",
+        "sub": "主库已改但读仍旧值",
+        "tone": "risk",
+        "children": [
+          { "label": "漏设 TTL 或双写乱序", "sub": "排查 TTL==-1 与直接写缓存代码" },
+          { "label": "从库延迟回填旧值", "sub": "延迟 > 500 ms 切主库或加版本 CAS" }
+        ]
+      },
+      {
+        "label": "CDC 失效滞后",
+        "sub": "不一致窗口 > 1 s",
+        "tone": "contrast",
+        "children": [
+          { "label": "Binlog 消费积压", "sub": "扩分区消费者压回 p99 < 50 ms" },
+          { "label": "Redis 超时进 DLQ", "sub": "重放 DLQ 并触发 5 分钟对账" }
+        ]
+      },
+      {
+        "label": "源库连接池打满",
+        "sub": "回源翻 10.00x 以上",
+        "tone": "base",
+        "children": [
+          { "label": "批量 TTL 同刻过期", "sub": "注入 10%–20% 随机抖动打散" },
+          { "label": "单热 Key 失效击穿", "sub": "启用 Singleflight 或 10 ms Lease" }
+        ]
+      }
+    ]
+  }
+}

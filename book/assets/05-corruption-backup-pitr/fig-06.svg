@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 653" width="1200" height="653">
+<rect x="0" y="0" width="1200" height="653" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">延迟备库卡住 3600 秒时间窗，把整库恢复缩短为精准截停</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">同城高可用从库在 10 ms 内同步执行误删 DDL，唯有 SQL 回放延迟备库能停在灾难事务前一刻</text>
+<line x1="180" y1="186" x2="180" y2="589" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="80" y="128" width="200" height="58" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="actor"/>
+<text x="180" y="153" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">变更端 / DBA</text>
+<text x="180" y="172" font-size="12" fill="#646A73" text-anchor="middle">误操作与止血</text>
+<line x1="460" y1="186" x2="460" y2="589" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="360" y="128" width="200" height="58" rx="8" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="actor"/>
+<text x="460" y="153" font-size="14" fill="#245BDB" font-weight="bold" text-anchor="middle">主库 Primary</text>
+<text x="460" y="172" font-size="12" fill="#646A73" text-anchor="middle">GTID 写入源</text>
+<line x1="740" y1="186" x2="740" y2="589" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="640" y="128" width="200" height="58" rx="8" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1.5" data-role="actor"/>
+<text x="740" y="153" font-size="14" fill="#D83931" font-weight="bold" text-anchor="middle">同城 HA 从库</text>
+<text x="740" y="172" font-size="12" fill="#646A73" text-anchor="middle">实时同步 ＜ 10 ms</text>
+<line x1="1020" y1="186" x2="1020" y2="589" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="920" y="128" width="200" height="58" rx="8" fill="#F0FBEF" stroke="#8EE085" stroke-width="1.5" data-role="actor"/>
+<text x="1020" y="153" font-size="14" fill="#2EA121" font-weight="bold" text-anchor="middle">延迟备库</text>
+<text x="1020" y="172" font-size="12" fill="#646A73" text-anchor="middle">滞后 3600 s</text>
+<text x="190" y="220.6" font-size="13" fill="#1F2329">t=0 s 误敲 DROP TABLE orders</text>
+<text x="190" y="240.6" font-size="13" fill="#1F2329">(GTID :900)</text>
+<polyline points="180,249 448,249" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="448,243 458,249 448,255" fill="#8F959E"/>
+<text x="470" y="281.6" font-size="13" fill="#1F2329">10 ms 内复制并立即删除 orders 表</text>
+<polyline points="460,290 728,290" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="728,284 738,290 728,296" fill="#8F959E"/>
+<text x="470" y="322.6" font-size="13" fill="#1F2329">I/O 线程落盘 Relay Log，SQL 线程挂起</text>
+<text x="470" y="342.6" font-size="13" fill="#1F2329">等待</text>
+<polyline points="460,351 1008,351" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="1008,345 1018,351 1008,357" fill="#8F959E"/>
+<text x="190" y="383.6" font-size="13" fill="#1F2329">t=180 s 告警触发，执行 STOP</text>
+<text x="190" y="403.6" font-size="13" fill="#1F2329">REPLICA SQL_THREAD</text>
+<polyline points="180,412 1008,412" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="1008,406 1018,412 1008,418" fill="#8F959E"/>
+<text x="1010" y="444.6" font-size="13" fill="#1F2329" text-anchor="end">确认剩余缓冲窗 3420 s，orders 表完好</text>
+<polyline points="1020,453 192,453" fill="none" stroke="#8F959E" stroke-width="2" stroke-dasharray="6 4"/>
+<polygon points="192,447 182,453 192,459" fill="#8F959E"/>
+<text x="190" y="485.6" font-size="13" fill="#1F2329">START REPLICA UNTIL</text>
+<text x="190" y="505.6" font-size="13" fill="#1F2329">SQL_BEFORE_GTIDS='...:900'</text>
+<polyline points="180,514 1008,514" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="1008,508 1018,514 1008,520" fill="#8F959E"/>
+<text x="1010" y="546.5" font-size="13" fill="#1F2329" text-anchor="end">追齐至 :899 停机，物理表空间传输回灌</text>
+<text x="1010" y="566.5" font-size="13" fill="#1F2329" text-anchor="end">主库</text>
+<polyline points="1020,575 472,575" fill="none" stroke="#8F959E" stroke-width="2" stroke-dasharray="6 4"/>
+<polygon points="472,569 462,575 472,581" fill="#8F959E"/>
+<text x="40" y="629" font-size="12" fill="#646A73" data-role="source">来源：MySQL 8.0 SOURCE_DELAY 与 PostgreSQL recovery_min_apply_delay 机制</text>
+</svg>

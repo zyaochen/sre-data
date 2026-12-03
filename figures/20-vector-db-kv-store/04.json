@@ -1,0 +1,38 @@
+{
+  "type": "graph",
+  "title": "稀有标量过滤切断 HNSW 边连通性，引发前后置双杀",
+  "subtitle": "当租户或权限谓词选择率仅 0.2% 时，后置截断凑不够结果，朴素前置掩码把图切成死胡同孤岛",
+  "source": "来源：ACORN (SIGMOD 2024) 与 Qdrant Filtered HNSW 机制",
+  "stages": [
+    {
+      "name": "混合查询入口",
+      "nodes": [
+        { "id": "q", "title": "向量 + 谓词", "sub": "选择率 s = 0.2%", "tone": "main" }
+      ]
+    },
+    {
+      "name": "三类执行路径",
+      "nodes": [
+        { "id": "post", "title": "后置过滤", "sub": "先取全局 Top-100" },
+        { "id": "pre", "title": "朴素前置掩码", "sub": "位图拦截非命中边" },
+        { "id": "acorn", "title": "ACORN / 子图", "sub": "双跳展开或租户独立图", "tone": "main", "emph": true }
+      ]
+    },
+    {
+      "name": "检索结果与退化",
+      "nodes": [
+        { "id": "zero", "title": "81.8% 概率空集", "sub": "Recall@10 跌至 8%", "tone": "risk" },
+        { "id": "island", "title": "有效邻居 0.064 个", "sub": "断连孤岛或退化全扫", "tone": "risk" },
+        { "id": "ok", "title": "连通导航直达", "sub": "Recall@10 稳守 95%", "tone": "good" }
+      ]
+    }
+  ],
+  "edges": [
+    { "from": "q", "to": "post" },
+    { "from": "q", "to": "pre" },
+    { "from": "q", "to": "acorn" },
+    { "from": "post", "to": "zero", "label": "期望 0.2 条" },
+    { "from": "pre", "to": "island", "label": "度数 < 1" },
+    { "from": "acorn", "to": "ok", "label": "保持连通" }
+  ]
+}

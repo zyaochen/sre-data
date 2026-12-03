@@ -1,0 +1,55 @@
+{
+  "type": "matrix",
+  "title": "训练语料与湖仓异常按计划耗时与读放大四象限定界",
+  "subtitle": "横轴看元数据解析与任务启动时长，纵轴看对象存储/NVMe 实际读取字节与有效样本之比",
+  "source": "来源：本文第 6 章排障 Runbook 定界矩阵",
+  "x": {
+    "label": "查询计划与分片枚举耗时",
+    "low": "< 1 s（清单健康）",
+    "high": "> 30 s（元数据膨胀）"
+  },
+  "y": {
+    "label": "存储读放大与随机 IOPS",
+    "low": "1.0x 顺序流",
+    "high": "> 50x 随机读放大"
+  },
+  "quadrants": [
+    {
+      "title": "列存随机点查退化",
+      "tone": "contrast",
+      "items": [
+        "症状：带宽满但样本吞吐低",
+        "根因：Parquet 随机读图像大列",
+        "动作：迁至 Lance / MDS 格式"
+      ]
+    },
+    {
+      "title": "碎文件叠加随机风暴",
+      "tone": "risk",
+      "items": [
+        "症状：Driver OOM + S3 503 限流",
+        "根因：千万小文件 + 拉式 Shuffle",
+        "动作：Binpack 合并 + Celeborn"
+      ]
+    },
+    {
+      "title": "理想稳态供给区",
+      "tone": "good",
+      "highlight": true,
+      "items": [
+        "512 MiB 湖文件或 Lance 索引",
+        "计划 < 0.5 s，GPU 利用率 > 95%",
+        "72 h 安全期定时清理孤儿文件"
+      ]
+    },
+    {
+      "title": "Manifest 清单膨胀",
+      "tone": "base",
+      "items": [
+        "症状：扫描快但启动卡死 32 s+",
+        "根因：高频微批未合并 Manifest",
+        "动作：执行 rewrite_manifests"
+      ]
+    }
+  ]
+}

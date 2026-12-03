@@ -1,0 +1,35 @@
+{
+  "type": "cycle",
+  "title": "压缩仅释放内部空闲页，须逐台碎片整理才归还配额空间",
+  "subtitle": "etcd v3 处理 NOSPACE 只读锁死或预防性回收磁盘水位的标准五步运维闭环",
+  "center": "守住 < 8 GiB 配额红线",
+  "steps": [
+    {
+      "title": "多版本持续膨胀",
+      "sub": "每次更新追加新 revision，db_total_size 逼近配额",
+      "tone": "risk"
+    },
+    {
+      "title": "Compaction 压缩",
+      "sub": "淘汰旧版本，块移入 bbolt 内部 freelist",
+      "tone": "main"
+    },
+    {
+      "title": "实际用量回落",
+      "sub": "db_size_in_use 下降，但物理文件尺寸丝毫不减",
+      "tone": "contrast"
+    },
+    {
+      "title": "滚动 Defrag 整理",
+      "sub": "严格先 Follower 后 Leader 逐台重写释放文件空洞",
+      "tone": "main",
+      "emph": true
+    },
+    {
+      "title": "解除 NOSPACE 告警",
+      "sub": "核验水位回落后执行 alarm disarm 恢复读写",
+      "tone": "good"
+    }
+  ],
+  "source": "来源：etcd v3 Maintenance Guide (Space quota, Compaction & Defragmentation)"
+}

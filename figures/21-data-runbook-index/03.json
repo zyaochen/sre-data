@@ -1,0 +1,69 @@
+{
+  "type": "layers",
+  "title": "全书 20 篇 240 项检查按五层架构收敛至四个数据维度",
+  "subtitle": "自底向上贯通存储引擎至万卡数据底座，右侧映射四维核心不变量",
+  "source": "来源：SRE-Data 全书 DATA-01 至 DATA-20 架构与 240 项检查索引",
+  "layers": [
+    {
+      "name": "AI 底座",
+      "note": "DATA-18~20",
+      "tone": "main",
+      "items": [
+        {"label": "DATA-18 对象存储", "sub": "RS 纠删码 · 503"},
+        {"label": "DATA-19 数据湖仓", "sub": "Iceberg · Lance"},
+        {"label": "DATA-20 向量与KV", "sub": "HNSW · RDMA KV", "tone": "main", "emph": true}
+      ]
+    },
+    {
+      "name": "缓存流式",
+      "note": "DATA-14~17",
+      "items": [
+        {"label": "DATA-14 内存缓存", "sub": "Redis · fork CoW"},
+        {"label": "DATA-15 缓存一致", "sub": "Lease · CDC 失效"},
+        {"label": "DATA-16 消息流存", "sub": "ISR · 页缓存追赶"},
+        {"label": "DATA-17 分析检索", "sub": "MergeTree · ES"}
+      ]
+    },
+    {
+      "name": "多活分片",
+      "note": "DATA-10~13",
+      "items": [
+        {"label": "DATA-10 主从高可用", "sub": "半同步 · GTID"},
+        {"label": "DATA-11 分片与DDL", "sub": "gh-ost · MDL 锁"},
+        {"label": "DATA-12 分布式SQL", "sub": "Region · 2PC"},
+        {"label": "DATA-13 异地多活", "sub": "单元化 · 跨区对账"}
+      ]
+    },
+    {
+      "name": "共识协调",
+      "note": "DATA-06~09",
+      "items": [
+        {"label": "DATA-06 多数派共识", "sub": "Raft · ReadIndex"},
+        {"label": "DATA-07 时钟租约", "sub": "Fencing · TrueTime"},
+        {"label": "DATA-08 控制面库", "sub": "etcd 8 GiB 配额"},
+        {"label": "DATA-09 跨服务事务", "sub": "Outbox · Saga"}
+      ]
+    },
+    {
+      "name": "存储引擎",
+      "note": "DATA-01~05",
+      "items": [
+        {"label": "DATA-01 引擎布局", "sub": "B+Tree · LSM WAL"},
+        {"label": "DATA-02 并发隔离", "sub": "MVCC · 间隙锁"},
+        {"label": "DATA-03 后台回收", "sub": "Compaction · XID"},
+        {"label": "DATA-04 池与慢SQL", "sub": "Erlang-C · 熔断"},
+        {"label": "DATA-05 备份恢复", "sub": "Checksum · PITR"}
+      ]
+    }
+  ],
+  "side": {
+    "title": "四个数据维度",
+    "items": [
+      "持久与事务",
+      "复制与共识",
+      "吞吐与放大",
+      "分片与恢复"
+    ],
+    "tone": "main"
+  }
+}

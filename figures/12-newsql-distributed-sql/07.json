@@ -1,0 +1,51 @@
+{
+  "type": "compare",
+  "title": "跨可用区只读请求按一致性需求在三种读取路径间取舍",
+  "subtitle": "跨区部署（异地 RTT 30 ms）场景下，避免所有查询绕远路去远端 Leader 节点排队",
+  "source": "来源：TiDB Follower/Stale Read 与 CockroachDB Follower Reads 文档",
+  "cards": [
+    {
+      "id": "①",
+      "icon": "✓",
+      "title": "Leader 强一致读",
+      "subtitle": "直连远端分片主副本",
+      "tone": "base",
+      "verdict": "实时强读 (受跨区拖累)",
+      "rows": [
+        ["一致性", "严格线性一致"],
+        ["跨区往返", "1 次数据 RTT (30 ms)"],
+        ["读扩展性", "单 Leader CPU 受限"],
+        ["典型场景", "扣款校验 / 查重"]
+      ]
+    },
+    {
+      "id": "②",
+      "icon": "✓",
+      "title": "Follower 强一致读",
+      "subtitle": "本区副本向主校位点",
+      "tone": "base",
+      "verdict": "省跨区大包传输带宽",
+      "rows": [
+        ["一致性", "严格线性一致"],
+        ["跨区往返", "仅轻量握手 (30 ms)"],
+        ["读扩展性", "3–5 副本分摊扫描"],
+        ["典型场景", "热销详情 / 大行查询"]
+      ]
+    },
+    {
+      "id": "③",
+      "icon": "✓",
+      "title": "Stale 历史快照读",
+      "subtitle": "读 5 s 前安全快照",
+      "primary": true,
+      "tone": "main",
+      "verdict": "异地极速就近读首选",
+      "rows": [
+        ["一致性", "有界陈旧一致 (-5 s)"],
+        ["跨区往返", "0 次跨区 RTT"],
+        ["读扩展性", "本区副本线性扩展"],
+        ["典型场景", "信息流 / 配置字典"]
+      ]
+    }
+  ]
+}

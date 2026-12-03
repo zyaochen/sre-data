@@ -1,0 +1,43 @@
+{
+  "type": "bars",
+  "title": "1 亿条 1536 维向量下，量化与盘驻索引压降 90% 内存",
+  "subtitle": "单位 GiB（N=100,000,000，d=1536，M=16）：对比 FP32 HNSW 裸载体、进程 RSS 峰值与压缩/盘驻方案",
+  "source": "来源：tools/arith.py hnsw_mem 复算与 DiskANN (NeurIPS 2019)",
+  "unit": " GiB",
+  "rows": [
+    {
+      "label": "HNSW FP32 进程常驻峰值（含碎片）",
+      "value": 642.5,
+      "tone": "risk",
+      "note": "击穿 512 GiB 节点"
+    },
+    {
+      "label": "HNSW FP32 理论裸下界（arith.py）",
+      "value": 584.13,
+      "tone": "contrast",
+      "note": "572.20 + 11.92 GiB"
+    },
+    {
+      "label": "HNSW SQ8 标量量化（1 B/维）",
+      "value": 154.97,
+      "tone": "main",
+      "note": "内存立降 73.5%"
+    },
+    {
+      "label": "IVF-PQ 乘积量化（m=64 子空间）",
+      "value": 11.92,
+      "tone": "base",
+      "note": "有损召回约 0.86"
+    },
+    {
+      "label": "DiskANN 盘驻图（PQ64 + 入口缓存）",
+      "value": 9.6,
+      "tone": "good",
+      "note": "原向量驻留 NVMe"
+    }
+  ],
+  "ref": {
+    "value": 512,
+    "label": "单机 512 GiB 物理内存红线"
+  }
+}

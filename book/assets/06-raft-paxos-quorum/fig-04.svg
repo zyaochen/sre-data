@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 782" width="1200" height="782">
+<rect x="0" y="0" width="1200" height="782" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">Raft Figure 8 陷阱：按副本数直接提交旧任期日志会被新主覆盖</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">S1 在 Term 4 把旧条目 (index=2, term=2) 复制满 3 台，若未追加 Term 4 新条目即提交将被 S5 抹除</text>
+<line x1="152" y1="186" x2="152" y2="718" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="52" y="128" width="200" height="58" rx="8" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="actor"/>
+<text x="152" y="153" font-size="14" fill="#245BDB" font-weight="bold" text-anchor="middle">S1</text>
+<text x="152" y="172" font-size="12" fill="#646A73" text-anchor="middle">Term 2 / 4 主</text>
+<line x1="376" y1="186" x2="376" y2="718" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="276" y="128" width="200" height="58" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="actor"/>
+<text x="376" y="153" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">S2</text>
+<text x="376" y="172" font-size="12" fill="#646A73" text-anchor="middle">跟随节点</text>
+<line x1="600" y1="186" x2="600" y2="718" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="500" y="128" width="200" height="58" rx="8" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1.5" data-role="actor"/>
+<text x="600" y="153" font-size="14" fill="#D46B08" font-weight="bold" text-anchor="middle">S3</text>
+<text x="600" y="172" font-size="12" fill="#646A73" text-anchor="middle">摇摆节点</text>
+<line x1="824" y1="186" x2="824" y2="718" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="724" y="128" width="200" height="58" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="actor"/>
+<text x="824" y="153" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">S4</text>
+<text x="824" y="172" font-size="12" fill="#646A73" text-anchor="middle">跟随节点</text>
+<line x1="1048" y1="186" x2="1048" y2="718" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="948" y="128" width="200" height="58" rx="8" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1.5" data-role="actor"/>
+<text x="1048" y="153" font-size="14" fill="#D83931" font-weight="bold" text-anchor="middle">S5</text>
+<text x="1048" y="172" font-size="12" fill="#646A73" text-anchor="middle">Term 3 / 5 主</text>
+<rect x="40" y="204" width="251" height="24" rx="12" fill="#F5F6F7" stroke="#DEE0E3" stroke-width="1" data-role="pill"/>
+<text x="165.5" y="220.2" font-size="12" fill="#646A73" text-anchor="middle" data-role="pill">阶段一：旧任期交替留下冲突未提交条目</text>
+<line x1="299" y1="216" x2="1160" y2="216" stroke="#EFF0F1" stroke-width="1"/>
+<text x="162" y="254.6" font-size="13" fill="#1F2329">Term 2：写 (idx=2, t=2) 后</text>
+<text x="162" y="274.6" font-size="13" fill="#1F2329">崩溃</text>
+<polyline points="152,283 364,283" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="364,277 374,283 364,289" fill="#8F959E"/>
+<text x="610" y="315.6" font-size="13" fill="#1F2329">Term 3：S3/S4 投票选出 S5</text>
+<polyline points="600,324 1036,324" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="1036,318 1046,324 1036,330" fill="#8F959E"/>
+<text x="1038" y="356.6" font-size="13" fill="#1F2329" text-anchor="end">本地写 (idx=2, t=3) 后崩溃</text>
+<polyline points="1048,365 1022,365 1022,383 1034,383" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="1034,377 1044,383 1034,389" fill="#8F959E"/>
+<rect x="40" y="407" width="314.6" height="24" rx="12" fill="#F5F6F7" stroke="#DEE0E3" stroke-width="1" data-role="pill"/>
+<text x="197.3" y="423.2" font-size="12" fill="#646A73" text-anchor="middle" data-role="pill">阶段二：若按副本数直接提交旧任期日志将引发覆写</text>
+<line x1="362.6" y1="419" x2="1160" y2="419" stroke="#EFF0F1" stroke-width="1"/>
+<text x="162" y="457.6" font-size="13" fill="#1F2329">Term 4：推 (idx=2, t=2) 满</text>
+<text x="162" y="477.6" font-size="13" fill="#1F2329">3 台</text>
+<polyline points="152,486 588,486" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="588,480 598,486 588,492" fill="#8F959E"/>
+<text x="610" y="518.5" font-size="13" fill="#1F2329">错误分支：S5 凭 t=3 赢选票</text>
+<polyline points="600,527 1036,527" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="1036,521 1046,527 1036,533" fill="#8F959E"/>
+<text x="1038" y="559.5" font-size="13" fill="#1F2329" text-anchor="end">后果：(idx=2, t=3) 覆写全集群</text>
+<polyline points="1048,568 388,568" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="388,562 378,568 388,574" fill="#8F959E"/>
+<rect x="40" y="584" width="352" height="24" rx="12" fill="#F5F6F7" stroke="#DEE0E3" stroke-width="1" data-role="pill"/>
+<text x="216" y="600.2" font-size="12" fill="#646A73" text-anchor="middle" data-role="pill">阶段三：Raft 正解——仅靠本任期 no-op 条目间接锁定历史</text>
+<line x1="400" y1="596" x2="1160" y2="596" stroke="#EFF0F1" stroke-width="1"/>
+<text x="162" y="634.5" font-size="13" fill="#1F2329">正解：先提交 (idx=3, t=4)</text>
+<text x="162" y="654.5" font-size="13" fill="#1F2329">no-op</text>
+<polyline points="152,663 588,663" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="588,657 598,663 588,669" fill="#8F959E"/>
+<text x="590" y="695.5" font-size="13" fill="#1F2329" text-anchor="end">t=4 封死 S5，间接锁定 idx=2</text>
+<polyline points="600,704 164,704" fill="none" stroke="#8F959E" stroke-width="2" stroke-dasharray="6 4"/>
+<polygon points="164,698 154,704 164,710" fill="#8F959E"/>
+<text x="40" y="758" font-size="12" fill="#646A73" data-role="source">来源：Ongaro &amp; Ousterhout USENIX ATC 2014 Figure 8 (§5.4.2)</text>
+</svg>

@@ -1,0 +1,43 @@
+{
+  "type": "bars",
+  "title": "2000 QPS 写入未配自动压缩会在 0.93 小时打满 8 GiB 配额",
+  "subtitle": "基于 tools/arith.py etcd_quota 复算不同写入速率、键值大小与配额上限下的 NOSPACE 耗尽时长",
+  "unit": " 小时",
+  "rows": [
+    {
+      "label": "500 QPS × 1024 B (8 GiB 配额, 1.25x 开销)",
+      "value": 3.73,
+      "tone": "good",
+      "note": "增速 36.6 MiB/min，最多容纳 6,710,886 个版本"
+    },
+    {
+      "label": "500 QPS × 2048 B (8 GiB 配额, 1.25x 开销)",
+      "value": 1.86,
+      "tone": "main",
+      "note": "增速 73.2 MiB/min，最多容纳 3,355,443 个版本"
+    },
+    {
+      "label": "2000 QPS × 1024 B (8 GiB 配额, 1.25x 开销)",
+      "value": 0.93,
+      "tone": "contrast",
+      "note": "增速 146.5 MiB/min，不到 56 分钟触发全集群只读"
+    },
+    {
+      "label": "5000 QPS × 1024 B (8 GiB 配额, 1.50x 开销)",
+      "value": 0.31,
+      "tone": "risk",
+      "note": "增速 439.5 MiB/min，约 18.6 分钟锁死控制面"
+    },
+    {
+      "label": "2000 QPS × 1024 B (2 GiB 默认配额, 1.25x 开销)",
+      "value": 0.23,
+      "tone": "risk",
+      "note": "未调大默认 2 GiB 配额，仅 13.8 分钟即爆满"
+    }
+  ],
+  "ref": {
+    "value": 1.0,
+    "label": "1.0 小时人工应急响应线"
+  },
+  "source": "来源：tools/arith.py etcd_quota 复算结果"
+}

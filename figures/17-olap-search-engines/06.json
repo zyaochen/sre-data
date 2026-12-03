@@ -1,0 +1,33 @@
+{
+  "type": "line",
+  "title": "JVM 堆跨过 31 GiB 指针压缩失效，可用对象空间在 32 GiB 处倒挂",
+  "subtitle": "31 GiB 以内启用 32 位 Compressed OOPs；跨过 32 GiB 退回 64 位原生指针，直至 38 GiB 才追平有效容量",
+  "x": {
+    "labels": ["16 GiB", "24 GiB", "30 GiB", "31 GiB", "32 GiB", "36 GiB", "38 GiB", "48 GiB"],
+    "title": "配置的 JVM -Xmx 堆大小"
+  },
+  "y": {
+    "title": "等效可容纳对象容量",
+    "min": 14,
+    "max": 44,
+    "unit": " GiB"
+  },
+  "series": [
+    {
+      "name": "等效对象容量",
+      "values": [16.0, 24.0, 30.0, 31.0, 26.2, 29.5, 31.1, 39.3],
+      "tone": "main",
+      "labels": true
+    }
+  ],
+  "notes": [
+    { "series": 0, "index": 3, "text": "31 GiB 黄金上限（指针压缩生效）" },
+    { "series": 0, "index": 4, "text": "32 GiB 指针膨胀损失约 4.8 GiB" }
+  ],
+  "callout": {
+    "label": "配置铁律",
+    "text": "Elasticsearch 节点 -Xms 与 -Xmx 锁定相等且 <= 31 GiB（预留安全裕度常设 30 GiB），剩余物理内存全部留给 OS Page Cache 加速 DocValues",
+    "tone": "main"
+  },
+  "source": "来源：OpenJDK Compressed OOPs 规范与 Elastic Heap Sizing 文档"
+}

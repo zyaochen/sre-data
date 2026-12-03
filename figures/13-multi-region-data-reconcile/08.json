@@ -1,0 +1,54 @@
+{
+  "type": "timeline",
+  "title": "源机房失联灾难逃逸以秒级 RPO 缺口换取 270 秒内业务恢复",
+  "subtitle": "源 Region 彻底断电断网无法等待 CDC 追平时，强隔离旧主并脏切目标单元的 300 秒时序",
+  "source": "来源：异地多活灾难逃逸（Dirty Switch）标准演练剧本",
+  "axis": {
+    "min": 0,
+    "max": 300,
+    "ticks": [0, 60, 120, 180, 240, 300],
+    "unit": " s"
+  },
+  "markers": [
+    { "at": 60, "label": "60 s 拍板逃逸", "tone": "risk" },
+    { "at": 150, "label": "150 s 目标可写", "tone": "main" }
+  ],
+  "lanes": [
+    {
+      "label": "探测与指挥拍板",
+      "spans": [
+        { "start": 0, "end": 60, "text": "心跳全断 + 确认非光纤闪断", "tone": "risk" }
+      ]
+    },
+    {
+      "label": "全局纪元强隔离",
+      "spans": [
+        { "start": 60, "end": 90, "text": "递增 epoch = 43 封禁旧区路由与同步", "tone": "contrast" }
+      ]
+    },
+    {
+      "label": "目标单元脏切晋升",
+      "spans": [
+        { "start": 90, "end": 150, "text": "跳过 CDC 追平，挂新 epoch 开启读写", "tone": "main", "emph": true }
+      ]
+    },
+    {
+      "label": "网关与 DNS 排空",
+      "spans": [
+        { "start": 120, "end": 270, "text": "L7 网关 0.5 s 代转 + DNS 150 s 排空", "tone": "base" }
+      ]
+    },
+    {
+      "label": "旧区恢复差异核销",
+      "spans": [
+        { "start": 240, "end": 300, "text": "提取旧主未传 Binlog 离线对账补偿", "tone": "good", "dashed": true }
+      ]
+    }
+  ],
+  "legend": [
+    { "label": "故障判定", "tone": "risk", "style": "solid" },
+    { "label": "Fencing 隔离", "tone": "contrast", "style": "solid" },
+    { "label": "脏切关键路径", "tone": "main", "style": "solid" },
+    { "label": "事后补偿核销", "tone": "good", "style": "dashed" }
+  ]
+}

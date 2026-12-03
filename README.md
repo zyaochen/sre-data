@@ -1,0 +1,42 @@
+# SRE-Data
+
+我写的一本面向 SRE 的有状态数据工程电子书，用来把从单机存储引擎、多数派共识与协调控制面、关系型与分布式数据库多活、高并发缓存与消息流存储，到百 PB 级 AI 数据湖与推理向量/KV 存储池的数据面知识串成一套可排障、可复算的工程体系。全书贯穿四个数据维度：持久与事务、复制与共识、吞吐与放大、分片与恢复；与讲可靠性闭环的 [SRE-RunBook](https://zyaochen.github.io/sre-runbook/)、讲通信网络的 [SRE-Network](https://zyaochen.github.io/sre-network/)、讲操作系统与异构节点的 [SRE-System](https://zyaochen.github.io/sre-system/)、讲零信任与密钥防线的 [SRE-Security](https://zyaochen.github.io/sre-security/) 以及讲遥测与诊断闭环的 [SRE-Observability](https://zyaochen.github.io/sre-observability/) 共同组成六卷 SRE 工程书系。每篇末尾附一份可直接照做的排障/验收清单；最后两篇是索引卷：DATA-21 汇总全书清单与公开数据事故案例库，DATA-22 汇总七组数据工程公式与标准库复算脚本。
+
+正文在 [`book/`](book/README.md)，从总览 DATA-00 读起；各篇末尾有上一篇、目录、下一篇的链接。
+
+在线阅读：<https://zyaochen.github.io/sre-data/>，带侧边目录、全文搜索、深浅色切换和公式渲染。它由 `mkdocs.yml` 从 `book/` 生成，推送到 `main` 后自动发布；本地预览：`pip install -r docs-site/requirements.txt && mkdocs serve`。
+
+## 目录结构
+
+| 路径 | 内容 |
+|---|---|
+| `book/README.md` | DATA-00 总览：全书五层四维地图、22 篇清单、按线上数据面症状跳读路径 |
+| `book/NN-slug.md` | 第 NN 篇正文，文件名编号与标题里的 `DATA-NN` 一致 |
+| `book/assets/NN-slug/fig-KK.svg` | 配图 SVG（规划共 200 张），提交在仓库中，直接可用 |
+| `figures/NN-slug/KK.json` | 配图 spec：只写一句判断标题、要素、数字与来源，几何版式由排版引擎生成 |
+| `tools/check_book.py` | 全书门禁检查：标题格式、内联引用与参考文献一一对应、配图标题对账、Runbook 清单、篇幅与禁用词 |
+| `tools/build_figures.py` | 从 spec 生成 SVG；`--check` 校验已提交的 SVG 是否与 spec 一致 |
+| `tools/arith.py` | 复算书里的七组数据算术（存储引擎与写放大、连接池排队与 PITR/位衰减、法定人数共识与时钟租约、复制延迟与分片倾斜/在线 DDL、布隆过滤器与缓存雪崩/`fork` 写时拷贝、Kafka 页缓存与 ES 分片、纠删码重建与 HNSW/KV 内存），仅依赖 Python 标准库 |
+| `mkdocs.yml`、`docs-site/` | 在线阅读站配置、构建钩子与锁定依赖，与我的其他书稿仓库共用 |
+
+## 怎么检查
+
+```bash
+python3 -m unittest discover -s tools     # check_book 与 arith 单测
+python3 -m unittest discover -s docs-site # MkDocs 构建钩子单测
+python3 tools/check_book.py --all         # 全部 Markdown 门禁检查
+python3 tools/arith.py pool 4000 5 32     # 复算示例：4000 QPS、5ms 服务时长在 32 连接池上的排队等待
+```
+
+CI 在每次推送与 PR 上运行 `ruff`、单测、`check_book.py --all`，并用 `mkdocs build --strict` 构建在线版。
+
+## 限制
+
+- **事实只用公开来源**：数据库与存储引擎官方文档（PostgreSQL、MySQL、RocksDB、etcd、Kafka、Redis、ClickHouse、Apache Iceberg 等）、SIGMOD / VLDB / SOSP / OSDI / FAST 论文、Jepsen 验证报告，以及各家公开发布的故障复盘，不包含任何特定雇主或私有系统的未公开信息。
+- **算例为理论模型与示意参数**：可由 `tools/arith.py` 复算，正文写明前提条件与失效边界，不替代真实硬件与真实负载压测。
+- **Runbook 命令上线前需演练**：不同数据库版本、存储引擎配置、内核参数与云托管底座的行为和阈值存在差异，生产变更与故障切换前请先在演练环境核验。
+- **配图排版引擎未随本仓开源**：渲染好的 SVG 已全部提交在 `book/assets/` 下，克隆即可离线阅读。
+
+## 许可
+
+[MIT](LICENSE)。正文引用的标准文档、论文与公开技术报告，版权归原作者所有。

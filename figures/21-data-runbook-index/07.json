@@ -1,0 +1,16 @@
+{
+  "type": "bars",
+  "title": "公开数据事故恢复时长跨越三个数量级，逻辑级联误删最耗时",
+  "subtitle": "横轴采用 log10 对数刻度（单位：min），对比标准 PITR 基准与 5 起公开大事故",
+  "source": "来源：tools/arith.py pitr 基准与 AWS / Cloudflare / GitLab / GitHub / Atlassian 复盘",
+  "unit": " min",
+  "log": true,
+  "rows": [
+    {"label": "2 TiB 标准 PITR 演练基准", "value": 117, "tone": "good", "note": "快照恢复 + 128 GiB WAL 回放"},
+    {"label": "AWS S3 2017 索引重启校验", "value": 257, "tone": "base", "note": "4.3 h 全子系统元数据核验"},
+    {"label": "Cloudflare 2020 偏瘫分区", "value": 390, "tone": "contrast", "note": "6.5 h etcd 与 PG 控制面死锁"},
+    {"label": "GitLab 2017 主库误删恢复", "value": 1080, "tone": "risk", "note": "18.0 h 跨环境捞快照重建"},
+    {"label": "GitHub 2018 双主脑裂对账", "value": 1451, "tone": "risk", "note": "24.2 h 冻结变更与冲突修补"},
+    {"label": "Atlassian 2022 级联误删", "value": 20160, "tone": "main", "note": "336.0 h 按租户手术式拼接"}
+  ]
+}

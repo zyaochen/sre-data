@@ -1,0 +1,34 @@
+{
+  "type": "flow",
+  "title": "ReadView 用四道水位比较在纳秒内裁定历史版本可见性",
+  "subtitle": "InnoDB 快照读拿到聚簇行 DB_TRX_ID 后，对照活跃事务窗口 [up_limit_id, low_limit_id) 的判定路径",
+  "source": "来源：MySQL 8.4 storage/innobase/include/read0types.h 可见性源码",
+  "numbered": true,
+  "steps": [
+    {
+      "title": "自改或低水位前",
+      "lines": ["trx_id == creator_id", "或 < up_limit_id"],
+      "metric": "直接可见",
+      "tone": "good"
+    },
+    {
+      "title": "超越高水位线",
+      "lines": ["trx_id >= low_limit_id", "快照之后才开启"],
+      "metric": "不可见",
+      "tone": "risk"
+    },
+    {
+      "title": "查活跃数组 m_ids",
+      "lines": ["落在高低水位区间内", "二分查找是否未提交"],
+      "metric": "命中则不可见",
+      "tone": "contrast",
+      "emph": true
+    },
+    {
+      "title": "顺回滚指针追旧",
+      "lines": ["读取 DB_ROLL_PTR", "从 Undo 构造上一版重判"],
+      "metric": "O(k) 回溯",
+      "tone": "main"
+    }
+  ]
+}

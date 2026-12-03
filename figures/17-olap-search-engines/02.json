@@ -1,0 +1,74 @@
+{
+  "type": "graph",
+  "title": "稀疏主键索引常驻内存，按 8192 行颗粒裁剪无关压缩块",
+  "subtitle": "primary.idx 二分定位颗粒区间，再经 mrk2/mrk3 偏移直跳压缩块，避免全表解压",
+  "stages": [
+    {
+      "name": "内存二分裁剪",
+      "nodes": [
+        {
+          "id": "sql",
+          "title": "WHERE 过滤条件",
+          "sub": "命中排序键前缀",
+          "tone": "base"
+        },
+        {
+          "id": "idx",
+          "title": "primary.idx",
+          "sub": "每 8192 行存 1 个键值",
+          "tone": "main",
+          "emph": true
+        }
+      ]
+    },
+    {
+      "name": "标记地址映射",
+      "nodes": [
+        {
+          "id": "mrk",
+          "title": "列标记 .mrk2",
+          "sub": "块文件偏移 + 解压内偏移",
+          "tone": "contrast"
+        },
+        {
+          "id": "skip",
+          "title": "跳数索引裁剪",
+          "sub": "minmax / bloom_filter",
+          "tone": "base"
+        }
+      ]
+    },
+    {
+      "name": "按列解压扫描",
+      "nodes": [
+        {
+          "id": "bin",
+          "title": "列数据 .bin",
+          "sub": "64 KiB–1 MiB 压缩块",
+          "tone": "main"
+        },
+        {
+          "id": "simd",
+          "title": "SIMD 向量算子",
+          "sub": "仅解压目标列命中的块",
+          "tone": "good",
+          "emph": true
+        }
+      ]
+    }
+  ],
+  "edges": [
+    { "from": "sql", "to": "idx", "label": "二分查找" },
+    { "from": "idx", "to": "mrk", "label": "命中颗粒号" },
+    { "from": "sql", "to": "skip", "label": "非前缀过滤" },
+    { "from": "skip", "to": "bin", "label": "跳过无关块" },
+    { "from": "mrk", "to": "bin", "label": "定位块偏移" },
+    { "from": "bin", "to": "simd", "label": "LZ4 / ZSTD 解压" }
+  ],
+  "callout": {
+    "label": "设计代价",
+    "text": "稀疏索引不支持 OLTP 单行原地更新，每次 INSERT 都会生成独立目录 Part，依赖后台合并维持大颗粒连续布局",
+    "tone": "main"
+  },
+  "source": "来源：ClickHouse MergeTree Primary Indexes 官方文档"
+}

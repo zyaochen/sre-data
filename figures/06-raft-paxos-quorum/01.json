@@ -1,0 +1,57 @@
+{
+  "type": "layers",
+  "title": "多数派共识靠任期单调、日志匹配、本任期提交与读屏障闭合",
+  "subtitle": "从下往上将抽屉原理法定人数收敛为对外严格线性一致的状态机读写",
+  "source": "来源：Ongaro & Ousterhout USENIX ATC 2014 与 etcd raft 实现",
+  "layers": [
+    {
+      "name": "一致读与快照",
+      "note": "读路径与截断",
+      "tone": "main",
+      "items": [
+        { "label": "ReadIndex 屏障", "sub": "心跳多数派防陈旧读" },
+        { "label": "Follower Read", "sub": "备库分担强一致读" },
+        { "label": "InstallSnapshot", "sub": "快照落盘回收旧日志" }
+      ]
+    },
+    {
+      "name": "复制与提交层",
+      "note": "状态机安全",
+      "tone": "base",
+      "items": [
+        { "label": "前缀一致性校验", "sub": "prevLogIndex / Term" },
+        { "label": "本任期提交铁律", "sub": "防 Figure 8 幽灵回滚" },
+        { "label": "单步成员变更", "sub": "每次仅增删 1 节点" }
+      ]
+    },
+    {
+      "name": "选主与任期层",
+      "note": "阻断双主与活锁",
+      "tone": "base",
+      "items": [
+        { "label": "Term 逻辑时钟", "sub": "每任期至多 1 个主" },
+        { "label": "随机超时抖动", "sub": "150–300 ms 错峰拉票" },
+        { "label": "Pre-Vote 预投票", "sub": "拦截孤岛节点空刷任期" }
+      ]
+    },
+    {
+      "name": "法定人数拓扑",
+      "note": "R + W > N",
+      "tone": "contrast",
+      "items": [
+        { "label": "3 或 5 奇数副本", "sub": "4 节点反降写可用性" },
+        { "label": "跨 3 AZ 摆位", "sub": "单机房断电仍保多数派" }
+      ]
+    }
+  ],
+  "side": {
+    "title": "Raft 四大安全定理",
+    "tone": "good",
+    "items": [
+      "Election Safety",
+      "Leader Append-Only",
+      "Log Matching",
+      "State Machine Safety"
+    ]
+  }
+}

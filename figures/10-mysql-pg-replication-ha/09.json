@@ -1,0 +1,49 @@
+{
+  "type": "tree",
+  "title": "主从复制与切换异常按写阻塞、滞后、拒切与脑裂分流",
+  "subtitle": "值班遇到主库提交毛刺、复制延迟破百秒或切换告警时，按四路诊断树快速止损",
+  "source": "来源：本文第 6 章 12 条主从高可用排障 Runbook 归纳",
+  "root": {
+    "label": "主从复制与高可用告警",
+    "sub": "严禁盲目强切丢数据",
+    "tone": "main",
+    "children": [
+      {
+        "label": "主库 COMMIT 尖峰",
+        "sub": "半同步 / 同步复制等待",
+        "tone": "contrast",
+        "children": [
+          { "label": "查 semi-sync 状态位", "sub": "核查是否卡在 10000 ms 超时窗" },
+          { "label": "查同步从库 I/O 与网卡", "sub": "隔离慢从库防拖死主库连接池" }
+        ]
+      },
+      {
+        "label": "从库延迟雪崩",
+        "sub": "回放速率低于写入速率",
+        "tone": "risk",
+        "children": [
+          { "label": "抓无主键表与大事务", "sub": "单次无 LIMIT 删千万行致全表扫" },
+          { "label": "开 WRITESET 并行回放", "sub": "调至 8–16 线程提升净追赶率" }
+        ]
+      },
+      {
+        "label": "故障自动切换阻断",
+        "sub": "控制面保护性熔断",
+        "tone": "base",
+        "children": [
+          { "label": "查防拍打冷却锁与仲裁数", "sub": "跨可用区失联不得少于多数派" },
+          { "label": "查候选从库延迟护栏", "sub": "超阈值禁自动强切，转人工核定" }
+        ]
+      },
+      {
+        "label": "切换后报主键冲突",
+        "sub": "双主脑裂高危信号",
+        "tone": "risk",
+        "children": [
+          { "label": "立查旧主只读与残余连接", "sub": "super_read_only=ON 并 KILL 会话" },
+          { "label": "提取分叉 GTID 做对账修复", "sub": "严禁跳过冲突号掩盖脏数据" }
+        ]
+      }
+    ]
+  }
+}

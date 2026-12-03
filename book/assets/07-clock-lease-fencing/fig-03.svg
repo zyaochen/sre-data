@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 796" width="1200" height="796">
+<rect x="0" y="0" width="1200" height="796" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">无令牌分布式锁遇 12 s GC 停顿必然引发晚到脏写覆盖</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">即使锁服务本身完全线性一致，仅靠客户端自以为持有锁仍会在 STW GC 越界后写坏底层存储</text>
+<line x1="180" y1="186" x2="180" y2="732" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="80" y="128" width="200" height="58" rx="8" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1.5" data-role="actor"/>
+<text x="180" y="153" font-size="14" fill="#D83931" font-weight="bold" text-anchor="middle">客户端 1</text>
+<text x="180" y="172" font-size="12" fill="#646A73" text-anchor="middle">发生 12 s GC</text>
+<line x1="460" y1="186" x2="460" y2="732" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="360" y="128" width="200" height="58" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="actor"/>
+<text x="460" y="153" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">锁服务</text>
+<text x="460" y="172" font-size="12" fill="#646A73" text-anchor="middle">TTL = 10 s</text>
+<line x1="740" y1="186" x2="740" y2="732" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="640" y="128" width="200" height="58" rx="8" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="actor"/>
+<text x="740" y="153" font-size="14" fill="#245BDB" font-weight="bold" text-anchor="middle">客户端 2</text>
+<text x="740" y="172" font-size="12" fill="#646A73" text-anchor="middle">抢占新锁</text>
+<line x1="1020" y1="186" x2="1020" y2="732" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="920" y="128" width="200" height="58" rx="8" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1.5" data-role="actor"/>
+<text x="1020" y="153" font-size="14" fill="#D46B08" font-weight="bold" text-anchor="middle">存储引擎</text>
+<text x="1020" y="172" font-size="12" fill="#646A73" text-anchor="middle">无令牌校验</text>
+<text x="190" y="220.6" font-size="13" fill="#1F2329">申请排他锁 (TTL = 10 s)</text>
+<polyline points="180,229 448,229" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="448,223 458,229 448,235" fill="#8F959E"/>
+<text x="450" y="261.6" font-size="13" fill="#1F2329" text-anchor="end">加锁成功，开始组装写请求 v1</text>
+<polyline points="460,270 192,270" fill="none" stroke="#8F959E" stroke-width="2" stroke-dasharray="6 4"/>
+<polygon points="192,264 182,270 192,276" fill="#8F959E"/>
+<rect x="40" y="286" width="252.6" height="24" rx="12" fill="#F5F6F7" stroke="#DEE0E3" stroke-width="1" data-role="pill"/>
+<text x="166.3" y="302.2" font-size="12" fill="#646A73" text-anchor="middle" data-role="pill">客户端 1 停顿越界，锁在服务端过期易主</text>
+<line x1="300.6" y1="298" x2="1160" y2="298" stroke="#EFF0F1" stroke-width="1"/>
+<text x="190" y="336.6" font-size="13" fill="#1F2329">陷入 12 s STW Full GC 冻结</text>
+<polyline points="180,345 206,345 206,363 194,363" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="194,357 184,363 194,369" fill="#8F959E"/>
+<text x="470" y="403.6" font-size="13" fill="#1F2329">t = 10 s 租约到期自动释放锁</text>
+<polyline points="460,412 486,412 486,430 474,430" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="474,424 464,430 474,436" fill="#8F959E"/>
+<text x="730" y="470.6" font-size="13" fill="#1F2329" text-anchor="end">申请同一把排他锁</text>
+<polyline points="740,479 472,479" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="472,473 462,479 472,485" fill="#8F959E"/>
+<text x="470" y="511.6" font-size="13" fill="#1F2329">加锁成功（合法新持有者）</text>
+<polyline points="460,520 728,520" fill="none" stroke="#8F959E" stroke-width="2" stroke-dasharray="6 4"/>
+<polygon points="728,514 738,520 728,526" fill="#8F959E"/>
+<text x="750" y="552.5" font-size="13" fill="#1F2329">写入最新状态 v2</text>
+<polyline points="740,561 1008,561" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="1008,555 1018,561 1008,567" fill="#8F959E"/>
+<text x="1010" y="593.5" font-size="13" fill="#1F2329" text-anchor="end">落盘成功 (当前值 = v2)</text>
+<polyline points="1020,602 752,602" fill="none" stroke="#8F959E" stroke-width="2" stroke-dasharray="6 4"/>
+<polygon points="752,596 742,602 752,608" fill="#8F959E"/>
+<rect x="40" y="618" width="263.7" height="24" rx="12" fill="#F5F6F7" stroke="#DEE0E3" stroke-width="1" data-role="pill"/>
+<text x="171.8" y="634.2" font-size="12" fill="#646A73" text-anchor="middle" data-role="pill">僵尸写请求晚到，无防护存储惨遭静默回滚</text>
+<line x1="311.7" y1="630" x2="1160" y2="630" stroke="#EFF0F1" stroke-width="1"/>
+<text x="190" y="668.5" font-size="13" fill="#1F2329">t = 12 s 苏醒，发出滞留旧写 v1</text>
+<polyline points="180,677 1008,677" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="1008,671 1018,677 1008,683" fill="#8F959E"/>
+<text x="1010" y="709.5" font-size="13" fill="#1F2329" text-anchor="end">盲目接受覆盖！v2 静默丢失</text>
+<polyline points="1020,718 192,718" fill="none" stroke="#8F959E" stroke-width="2" stroke-dasharray="6 4"/>
+<polygon points="192,712 182,718 192,724" fill="#8F959E"/>
+<text x="40" y="772" font-size="12" fill="#646A73" data-role="source">来源：Martin Kleppmann, How to do distributed locking (2016)</text>
+</svg>

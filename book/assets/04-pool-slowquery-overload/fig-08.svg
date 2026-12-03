@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 420" width="1200" height="420">
+<rect x="0" y="0" width="1200" height="420" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">缩池、硬超时与指纹熔断组合，在慢查询洪峰下守住 99.4% 成功率</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">示意基准（4000 正常快查询 QPS 遭遇 200 QPS 耗时 5 s 慢查询注入）下正常请求有效吞吐占比</text>
+<text x="336.3" y="165.3" font-size="14" fill="#1F2329" text-anchor="end">档位 1 · 5000 直连裸跑无超时</text>
+<rect x="350.3" y="146.4" width="809.7" height="28" rx="4" fill="#F2F3F5" data-role="track"/>
+<rect x="350.3" y="146.4" width="24.3" height="28" rx="4" fill="#F54A45" data-role="bar"/>
+<text x="382.6" y="164.9" font-size="13" fill="#D83931" font-weight="bold">4.2%</text>
+<text x="430" y="164.9" font-size="13" fill="#646A73">· 全池被慢 SQL 占死</text>
+<text x="336.3" y="207.3" font-size="14" fill="#1F2329" text-anchor="end">档位 2 · 仅配客户端 1s 超时 + 3 次重试</text>
+<rect x="350.3" y="188.4" width="809.7" height="28" rx="4" fill="#F2F3F5" data-role="track"/>
+<rect x="350.3" y="188.4" width="8.7" height="28" rx="4" fill="#F54A45" data-role="bar"/>
+<text x="367" y="206.9" font-size="13" fill="#D83931" font-weight="bold">1.5%</text>
+<text x="414.4" y="206.9" font-size="13" fill="#646A73">· 重试放大陷入亚稳态</text>
+<text x="336.3" y="249.3" font-size="14" fill="#1F2329" text-anchor="end">档位 3 · 64 事务池 + 服务端 800ms 硬超时</text>
+<rect x="350.3" y="230.4" width="809.7" height="28" rx="4" fill="#F2F3F5" data-role="track"/>
+<rect x="350.3" y="230.4" width="453.8" height="28" rx="4" fill="#FF8800" data-role="bar"/>
+<text x="812.1" y="248.9" font-size="13" fill="#D46B08" font-weight="bold">78.6%</text>
+<text x="869.5" y="248.9" font-size="13" fill="#646A73">· 消除幽灵查询但仍争池</text>
+<text x="336.3" y="291.3" font-size="14" fill="#1F2329" text-anchor="end">档位 4 · 叠加 SQL 指纹限流与熔断卸载</text>
+<rect x="350.3" y="272.4" width="809.7" height="28" rx="4" fill="#F2F3F5" data-role="track"/>
+<rect x="350.3" y="272.4" width="573.9" height="28" rx="4" fill="#34C724" data-role="bar"/>
+<text x="932.2" y="290.9" font-size="13" fill="#2EA121" font-weight="bold">99.4%</text>
+<text x="989.6" y="290.9" font-size="13" fill="#646A73">· 毒性 SQL 隔离在代理外</text>
+<line x1="921.9" y1="140.4" x2="921.9" y2="228.4" stroke="#8F959E" stroke-width="1.5" stroke-dasharray="6 4"/>
+<line x1="921.9" y1="260.4" x2="921.9" y2="306.4" stroke="#8F959E" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="921.9" y="324.4" font-size="12" fill="#646A73" text-anchor="middle">核心交易降级保护可用性目标 (99.0%)</text>
+<text x="40" y="396" font-size="12" fill="#646A73" data-role="source">来源：本文第 4 章过载保护四档演进压测算例（示意参数）</text>
+</svg>

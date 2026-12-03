@@ -1,0 +1,36 @@
+{
+  "type": "compare",
+  "title": "InnoDB 原位更新回滚链与 PostgreSQL 追加多版本堆元组取舍迥异",
+  "subtitle": "两类 MVCC 物理布局对二级索引维护、大事务回滚与长快照膨胀的不同冲击",
+  "source": "来源：Pavlo & Wu（VLDB 2017）、MySQL 8.4 与 PostgreSQL 17 存储文档",
+  "cards": [
+    {
+      "title": "InnoDB 原位覆写 + Undo 链",
+      "subtitle": "Delta Storage（回滚段）",
+      "id": "①",
+      "tone": "base",
+      "verdict": "主表紧凑，怕大回滚与深 Undo 链",
+      "rows": [
+        ["UPDATE 物理动作", "聚簇页原地改 + DB_ROLL_PTR 挂旧版"],
+        ["二级索引修改代价", "未改索引列则零二级索引写入"],
+        ["百万人大事务回滚", { "v": "逐行回放 Undo 阻塞数十分钟", "tone": "risk" }],
+        ["历史快照点查代价", "沿 Undo 链逐跳重构 O(k)"],
+        ["长事务核心告警项", "History List Length 破 100 万"]
+      ]
+    },
+    {
+      "title": "PostgreSQL 追加新版本元组",
+      "subtitle": "Time-Travel Heap（xmin/xmax）",
+      "id": "②",
+      "tone": "base",
+      "verdict": "回滚瞬时完成，怕非 HOT 死元组膨胀",
+      "rows": [
+        ["UPDATE 物理动作", "旧版标 xmax + 追加新 Heap Tuple"],
+        ["二级索引修改代价", { "v": "非 HOT 更新重写全表所有索引", "tone": "risk" }],
+        ["百万人大事务回滚", "仅改 CLOG 状态位 O(1) 瞬时完成"],
+        ["历史快照点查代价", "顺 ctid 链直读对应版本元组"],
+        ["长事务核心告警项", "n_dead_tup 暴涨与 XID 年龄逼近 20 亿"]
+      ]
+    }
+  ]
+}

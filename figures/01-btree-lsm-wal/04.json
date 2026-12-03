@@ -1,0 +1,43 @@
+{
+  "type": "graph",
+  "title": "LSM-Tree 把随机写转成顺序流，代价转嫁后台合并与点查",
+  "subtitle": "左起为前台顺序写入路径，向右经 Immutable 刷盘进入多层 SSTable，右侧为点查加速组件",
+  "source": "来源：RocksDB Wiki（MemTable / Leveled Compaction / BlockBasedTable）",
+  "stages": [
+    {
+      "name": "前台顺序写",
+      "nodes": [
+        { "id": "wal", "title": "WAL 日志", "sub": "顺序追加 + fsync", "tone": "contrast" },
+        { "id": "mem", "title": "MemTable", "sub": "64 MiB SkipList", "tone": "main", "emph": true }
+      ]
+    },
+    {
+      "name": "冻结与刷盘",
+      "nodes": [
+        { "id": "imm", "title": "Immutable", "sub": "写满冻结等 Flush", "tone": "base" },
+        { "id": "l0", "title": "L0 SSTable", "sub": "4 个文件键区间重叠", "tone": "risk" }
+      ]
+    },
+    {
+      "name": "多层有序归并",
+      "nodes": [
+        { "id": "ln", "title": "L1–L4 层", "sub": "层比 T=10 全局有序", "tone": "main" },
+        { "id": "bf", "title": "Bloom 过滤", "sub": "9.59 bits/key 判空", "tone": "good" }
+      ]
+    },
+    {
+      "name": "点查缓存层",
+      "nodes": [
+        { "id": "bc", "title": "Block Cache", "sub": "缓存热 Data/Index 块", "tone": "good" }
+      ]
+    }
+  ],
+  "edges": [
+    { "from": "wal", "to": "imm", "dashed": true },
+    { "from": "mem", "to": "imm" },
+    { "from": "imm", "to": "l0" },
+    { "from": "l0", "to": "ln" },
+    { "from": "ln", "to": "bc" },
+    { "from": "bf", "to": "bc" }
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "type": "timeline",
+  "title": "并行提交与异步提交把客户端等待压缩至单轮多数派落盘",
+  "subtitle": "同城跨可用区（RTT 2 ms、本地落盘 1 ms，单轮共识 3 ms）下三种分布式提交路径的关键路径对比",
+  "source": "来源：CockroachDB Parallel Commits (SIGMOD 2020) 与 Spanner 论文",
+  "axis": {
+    "min": 0,
+    "max": 12,
+    "ticks": [0, 2, 4, 6, 8, 10, 12],
+    "unit": " ms"
+  },
+  "lanes": [
+    {
+      "label": "经典串行 2PC",
+      "spans": [
+        { "start": 0, "end": 1, "text": "取 start_ts", "tone": "base" },
+        { "start": 1, "end": 4, "text": "Prewrite 共识 (3 ms)", "tone": "contrast" },
+        { "start": 4, "end": 5, "text": "取 commit_ts", "tone": "base" },
+        { "start": 5, "end": 8, "text": "主锁提交共识 (8 ms 返回)", "tone": "risk", "emph": true }
+      ]
+    },
+    {
+      "label": "CRDB 并行提交",
+      "spans": [
+        { "start": 0, "end": 1, "text": "HLC 本地取时", "tone": "base" },
+        { "start": 1, "end": 4, "text": "并发写意图与 STAGING (4 ms 返回)", "tone": "good", "emph": true },
+        { "start": 4, "end": 7, "text": "后台异步转正", "tone": "base", "dashed": true }
+      ]
+    },
+    {
+      "label": "Spanner 提交等待",
+      "spans": [
+        { "start": 0, "end": 4, "text": "2PC Prepare 共识 (4 ms)", "tone": "main" },
+        { "start": 4, "end": 11, "text": "Commit Wait 等 2ε=7 ms (重叠落盘)", "tone": "contrast", "emph": true }
+      ]
+    }
+  ],
+  "markers": [
+    { "at": 4, "label": "1 轮共识返回点 (4 ms)", "tone": "good" },
+    { "at": 8, "label": "传统 2PC 返回点 (8 ms)", "tone": "risk" }
+  ],
+  "legend": [
+    { "label": "单轮关键路径达标", "tone": "good", "style": "solid" },
+    { "label": "多轮等待或时钟等待", "tone": "contrast", "style": "solid" },
+    { "label": "客户端返回后异步收尾", "tone": "base", "style": "dashed" }
+  ]
+}

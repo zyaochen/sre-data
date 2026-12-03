@@ -1,0 +1,39 @@
+{
+  "type": "flow",
+  "title": "流式准实时对账经 5 秒延迟复核滤除在途复制假阳性",
+  "subtitle": "双流 CDC 滑动比对负责秒级发现增量漂移，低峰快照 Merkle 树负责兜底静默漏传",
+  "source": "来源：跨地域数据库准实时流式对账与 Merkle 树校验架构",
+  "numbered": true,
+  "steps": [
+    {
+      "title": "双流 CDC 接入",
+      "lines": ["订阅 A/B 区增量流", "按主键哈希对齐"],
+      "metric": "50k 行/s",
+      "tone": "base"
+    },
+    {
+      "title": "行级指纹初筛",
+      "lines": ["全列算 XXH64", "滑动窗口求差"],
+      "metric": "< 1 s",
+      "tone": "base"
+    },
+    {
+      "title": "延迟二次复核",
+      "lines": ["静默等 T_wait 后重查", "滤除 99.9% 在途差"],
+      "metric": "5 s",
+      "tone": "main",
+      "emph": true
+    },
+    {
+      "title": "Merkle 树巡检",
+      "lines": ["1 亿行分块逐层哈希", "捕获漏发 CDC 漂移"],
+      "metric": "< 15 min",
+      "tone": "contrast"
+    }
+  ],
+  "callout": {
+    "label": "修复红线",
+    "text": "复核仍不平的真差异（容忍阈值 = 0 行）立即报 P1，经审批订正，严禁无上限全自动覆盖",
+    "tone": "risk"
+  }
+}

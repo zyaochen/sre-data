@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 422" width="1200" height="422">
+<rect x="0" y="0" width="1200" height="422" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">Eager 重平衡停顿全组 45 s，增量协同将未迁分区停顿压至 0 ms</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">12 分区消费组在 t=10 s 滚动扩容 1 台新实例时，全量吊销（Eager）与增量协同（Cooperative / KIP-848）对比</text>
+<rect x="40" y="129" width="14" height="14" rx="3" fill="#E4FAE1" stroke="#8EE085" stroke-width="1.5"/>
+<text x="62" y="141" font-size="13" fill="#646A73">正常连续消费</text>
+<rect x="176.7" y="129" width="14" height="14" rx="3" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1.5"/>
+<text x="198.7" y="141" font-size="13" fill="#646A73">全局吊销停顿窗口</text>
+<rect x="340.9" y="129" width="14" height="14" rx="3" fill="#E1EAFF" stroke="#82A7FC" stroke-width="1.5"/>
+<text x="362.9" y="141" font-size="13" fill="#646A73">增量局部迁移与接管</text>
+<line x1="349" y1="186" x2="349" y2="322" stroke="#FF8800" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="349" y="180" font-size="12" fill="#D46B08" font-weight="bold" text-anchor="middle">10 s 新实例加入</text>
+<line x1="1022.8" y1="186" x2="1022.8" y2="322" stroke="#F54A45" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="1022.8" y="180" font-size="12" fill="#D83931" font-weight="bold" text-anchor="middle">55 s Eager 才恢复</text>
+<text x="185.3" y="214" font-size="14" fill="#1F2329" text-anchor="end">Eager 分区 0..11</text>
+<rect x="200.3" y="192" width="147.7" height="34" rx="6" fill="#E4FAE1" stroke="#8EE085" stroke-width="1.5" data-role="span"/>
+<text x="274.2" y="213.5" font-size="13" fill="#2EA121" text-anchor="middle">正常</text>
+<rect x="350" y="192" width="671.8" height="34" rx="6" fill="#FEF1F1" stroke="#F54A45" stroke-width="2" data-role="span"/>
+<text x="685.9" y="213.5" font-size="13" fill="#D83931" text-anchor="middle">全量吊销 Stop-the-World 全局冻结 45 s</text>
+<rect x="1023.8" y="192" width="72.9" height="34" rx="6" fill="#E4FAE1" stroke="#8EE085" stroke-width="1.5" data-role="span"/>
+<text x="1060.2" y="213.5" font-size="13" fill="#2EA121" text-anchor="middle">恢复</text>
+<text x="185.3" y="258" font-size="14" fill="#1F2329" text-anchor="end">Cooperative 0..9</text>
+<rect x="200.3" y="236" width="896.4" height="34" rx="6" fill="#E4FAE1" stroke="#8EE085" stroke-width="1.5" data-role="span"/>
+<text x="648.5" y="257.5" font-size="13" fill="#2EA121" text-anchor="middle">未迁移的 10 个分区持续消费不中断（0 ms 停顿）</text>
+<text x="185.3" y="302" font-size="14" fill="#1F2329" text-anchor="end">Cooperative 10..11</text>
+<rect x="200.3" y="280" width="147.7" height="34" rx="6" fill="#E4FAE1" stroke="#8EE085" stroke-width="1.5" data-role="span"/>
+<text x="274.2" y="301.5" font-size="13" fill="#2EA121" text-anchor="middle">旧实例</text>
+<rect x="350" y="280" width="42.9" height="34" rx="6" fill="#FFF1E0" stroke="#FFBA6B" stroke-width="1.5" data-role="span"/>
+<rect x="395" y="280" width="701.7" height="34" rx="6" fill="#E1EAFF" stroke="#82A7FC" stroke-width="1.5" data-role="span"/>
+<text x="745.8" y="301.5" font-size="13" fill="#245BDB" text-anchor="middle">新实例接管消费</text>
+<polyline points="199.3,332 1115.7,332" fill="none" stroke="#8F959E" stroke-width="1.5"/>
+<polygon points="1115.7,326 1125.7,332 1115.7,338" fill="#8F959E"/>
+<line x1="199.3" y1="328" x2="199.3" y2="332" stroke="#8F959E" stroke-width="1.5"/>
+<text x="199.3" y="352" font-size="12" fill="#646A73" text-anchor="middle">0</text>
+<line x1="349" y1="328" x2="349" y2="332" stroke="#8F959E" stroke-width="1.5"/>
+<text x="349" y="352" font-size="12" fill="#646A73" text-anchor="middle">10</text>
+<line x1="394" y1="328" x2="394" y2="332" stroke="#8F959E" stroke-width="1.5"/>
+<text x="394" y="352" font-size="12" fill="#646A73" text-anchor="middle">13</text>
+<line x1="1022.8" y1="328" x2="1022.8" y2="332" stroke="#8F959E" stroke-width="1.5"/>
+<text x="1022.8" y="352" font-size="12" fill="#646A73" text-anchor="middle">55</text>
+<line x1="1097.7" y1="328" x2="1097.7" y2="332" stroke="#8F959E" stroke-width="1.5"/>
+<text x="1097.7" y="352" font-size="12" fill="#646A73" text-anchor="middle">60</text>
+<text x="1133.7" y="336.5" font-size="12" fill="#646A73"> s</text>
+<text x="40" y="398" font-size="12" fill="#646A73" data-role="source">来源：Apache Kafka KIP-429 (Incremental Cooperative Rebalancing) 与 KIP-848</text>
+</svg>

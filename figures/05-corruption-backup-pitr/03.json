@@ -1,0 +1,35 @@
+{
+  "type": "graph",
+  "title": "ZFS 把校验和存在父块指针中，单靠页内校验漏检丢失写",
+  "subtitle": "上方自校验页在固件漏写整页时仍通过旧页校验；下方父指针 Merkle 树可立即识破旧版本页",
+  "source": "来源：Bairavasundaram FAST 2008 与 OpenZFS 块指针规范",
+  "stages": [
+    {
+      "name": "写入预期",
+      "nodes": [
+        { "id": "w_inno", "title": "页内自校验", "sub": "写入新页 LSN=200", "tone": "base" },
+        { "id": "w_zfs", "title": "父子分离校验", "sub": "CoW 写新块 v2", "tone": "main" }
+      ]
+    },
+    {
+      "name": "固件丢失写",
+      "nodes": [
+        { "id": "fw_drop1", "title": "盘片留旧页", "sub": "旧页 LSN=100 完好", "tone": "risk" },
+        { "id": "fw_drop2", "title": "父指针已更新", "sub": "blkptr 存 v2 哈希", "tone": "main" }
+      ]
+    },
+    {
+      "name": "读取校验结果",
+      "nodes": [
+        { "id": "res_miss", "title": "旧 CRC 仍合法", "sub": "静默返回过期脏数据", "tone": "risk", "emph": true },
+        { "id": "res_catch", "title": "父哈希对比失配", "sub": "256-bit 拦截并镜像自愈", "tone": "good", "emph": true }
+      ]
+    }
+  ],
+  "edges": [
+    { "from": "w_inno", "to": "fw_drop1", "label": "虚假刷盘成功" },
+    { "from": "fw_drop1", "to": "res_miss", "label": "页头页尾自洽" },
+    { "from": "w_zfs", "to": "fw_drop2", "label": "收敛至 Uberblock" },
+    { "from": "fw_drop2", "to": "res_catch", "label": "读出旧块 v1" }
+  ]
+}

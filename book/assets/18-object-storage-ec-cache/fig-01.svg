@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 680" width="1200" height="680">
+<rect x="0" y="0" width="1200" height="680" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">超大规模对象存储拆分强一致元数据与不可变纠删码数据面</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">从上到下依次为万卡并行负载、分布式 NVMe 缓存层、前缀限流网关、强一致元数据分片与跨机架纠删码块池</text>
+<rect x="40" y="128" width="926.4" height="88" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="168.8" font-size="18" fill="#646A73" font-weight="bold">计算负载层</text>
+<text x="60" y="190.2" font-size="12" fill="#646A73">4,096 卡并发</text>
+<rect x="226.2" y="144" width="356.1" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="404.2" y="167" font-size="14" fill="#1F2329" text-anchor="middle">Checkpoint 并发写</text>
+<text x="404.2" y="187" font-size="12" fill="#646A73" text-anchor="middle">数百 GB 至数 TB 状态秒级落盘</text>
+<rect x="594.3" y="144" width="356.1" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="772.3" y="167" font-size="14" fill="#1F2329" text-anchor="middle">多轮 Epoch 样本读</text>
+<text x="772.3" y="187" font-size="12" fill="#646A73" text-anchor="middle">高并发随机切片与顺序流</text>
+<rect x="40" y="228" width="926.4" height="88" rx="12" fill="#F0FBEF" stroke="#8EE085" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="268.8" font-size="18" fill="#2EA121" font-weight="bold">NVMe 缓存层</text>
+<text x="60" y="290.2" font-size="12" fill="#646A73">吸收重复读</text>
+<rect x="226.2" y="244" width="233.4" height="56" rx="8" fill="#FFFFFF" stroke="#8EE085" stroke-width="1" data-role="layer-chip"/>
+<text x="342.9" y="267" font-size="14" fill="#1F2329" text-anchor="middle">JuiceFS / Alluxio</text>
+<text x="342.9" y="287" font-size="12" fill="#646A73" text-anchor="middle">64 MiB Chunk / 4 MiB Block</text>
+<rect x="471.6" y="244" width="233.4" height="56" rx="8" fill="#FFFFFF" stroke="#8EE085" stroke-width="1" data-role="layer-chip"/>
+<text x="588.3" y="267" font-size="14" fill="#1F2329" text-anchor="middle">本地 NVMe RAID0</text>
+<text x="588.3" y="287" font-size="12" fill="#646A73" text-anchor="middle">warmup 预热消除首轮冷抖动</text>
+<rect x="717" y="244" width="233.4" height="56" rx="8" fill="#FFFFFF" stroke="#8EE085" stroke-width="1" data-role="layer-chip"/>
+<text x="833.7" y="267" font-size="14" fill="#1F2329" text-anchor="middle">Mountpoint for S3</text>
+<text x="833.7" y="287" font-size="12" fill="#646A73" text-anchor="middle">顺序流直通免双份页缓存</text>
+<rect x="40" y="328" width="926.4" height="88" rx="12" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="368.8" font-size="18" fill="#D46B08" font-weight="bold">路由限流层</text>
+<text x="60" y="390.2" font-size="12" fill="#646A73">按前缀分区</text>
+<rect x="226.2" y="344" width="233.4" height="56" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="layer-chip"/>
+<text x="342.9" y="367" font-size="14" fill="#1F2329" text-anchor="middle">单前缀速率阈值</text>
+<text x="342.9" y="387" font-size="12" fill="#646A73" text-anchor="middle">3,500 PUT/s · 5,500 GET/s</text>
+<rect x="471.6" y="344" width="233.4" height="56" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="layer-chip"/>
+<text x="588.3" y="367" font-size="14" fill="#1F2329" text-anchor="middle">超限保护响应</text>
+<text x="588.3" y="387" font-size="12" fill="#646A73" text-anchor="middle">HTTP 503 SlowDown 退避</text>
+<rect x="717" y="344" width="233.4" height="56" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="layer-chip"/>
+<text x="833.7" y="367" font-size="14" fill="#1F2329" text-anchor="middle">分段并发传输</text>
+<text x="833.7" y="387" font-size="12" fill="#646A73" text-anchor="middle">8–16 MiB Range 并行拉取</text>
+<rect x="40" y="428" width="926.4" height="88" rx="12" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="468.8" font-size="18" fill="#245BDB" font-weight="bold">元数据索引层</text>
+<text x="60" y="490.2" font-size="12" fill="#646A73">Raft 强一致</text>
+<rect x="226.2" y="444" width="356.1" height="56" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="layer-chip"/>
+<text x="404.2" y="467" font-size="14" fill="#1F2329" text-anchor="middle">键范围分片 KV</text>
+<text x="404.2" y="487" font-size="12" fill="#646A73" text-anchor="middle">ShardStore LSM 引擎</text>
+<rect x="594.3" y="444" width="356.1" height="56" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="layer-chip"/>
+<text x="772.3" y="467" font-size="14" fill="#1F2329" text-anchor="middle">写后读强一致</text>
+<text x="772.3" y="487" font-size="12" fill="#646A73" text-anchor="middle">Complete 原子切换条带指针</text>
+<rect x="40" y="528" width="926.4" height="88" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="568.8" font-size="18" fill="#646A73" font-weight="bold">纠删数据层</text>
+<text x="60" y="590.2" font-size="12" fill="#646A73">不可变追加</text>
+<rect x="226.2" y="544" width="356.1" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="404.2" y="567" font-size="14" fill="#1F2329" text-anchor="middle">RS(8+4) / RS(12+4)</text>
+<text x="404.2" y="587" font-size="12" fill="#646A73" text-anchor="middle">1.33x–1.50x 冗余跨架打散</text>
+<rect x="594.3" y="544" width="356.1" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="772.3" y="567" font-size="14" fill="#1F2329" text-anchor="middle">后台巡检与重建</text>
+<text x="772.3" y="587" font-size="12" fill="#646A73" text-anchor="middle">端到端 CRC 校验与限速修复</text>
+<rect x="978.4" y="128" width="181.6" height="488" rx="12" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="side"/>
+<text x="1069.2" y="162" font-size="18" fill="#245BDB" font-weight="bold" text-anchor="middle">四个数据维度</text>
+<rect x="994.4" y="184" width="149.6" height="44" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1"/>
+<text x="1069.2" y="211" font-size="14" fill="#1F2329" text-anchor="middle">持久与事务</text>
+<rect x="994.4" y="238" width="149.6" height="44" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1"/>
+<text x="1069.2" y="265" font-size="14" fill="#1F2329" text-anchor="middle">复制与共识</text>
+<rect x="994.4" y="292" width="149.6" height="44" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1"/>
+<text x="1069.2" y="319" font-size="14" fill="#1F2329" text-anchor="middle">吞吐与放大</text>
+<rect x="994.4" y="346" width="149.6" height="44" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1"/>
+<text x="1069.2" y="373" font-size="14" fill="#1F2329" text-anchor="middle">分片与恢复</text>
+<text x="40" y="656" font-size="12" fill="#646A73" data-role="source">来源：Bornholt et al. (SOSP 2023 AWS S3 ShardStore) 与 JuiceFS 架构文档</text>
+</svg>

@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 576" width="1200" height="576">
+<rect x="0" y="0" width="1200" height="576" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">Zipf 倾斜度 1.2 让最热分片吞吐飙至均值 13.37 倍</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">按数据倾斜度（Zipf s）与变更回放净余量划分的分片与在线变更治理象限</text>
+<rect x="156.5" y="152" width="495.8" height="150" rx="12" fill="#F0FBEF" stroke="#8EE085" stroke-width="1.5" data-role="quadrant"/>
+<text x="176.5" y="192.3" font-size="18" fill="#2EA121" font-weight="bold">常规分片与在线变更</text>
+<circle cx="180.5" cy="221" r="3" fill="#34C724"/>
+<text x="192.5" y="225.9" font-size="14" fill="#1F2329">64 分片均值 2000.0 QPS，最热 2129.0 QPS</text>
+<circle cx="180.5" cy="243" r="3" fill="#34C724"/>
+<text x="192.5" y="247.9" font-size="14" fill="#1F2329">2 亿行 DDL 拷贝加追赶 208.3 min 收敛</text>
+<rect x="664.2" y="152" width="495.8" height="150" rx="12" fill="#E1EAFF" stroke="#3370FF" stroke-width="2" data-role="quadrant"/>
+<text x="684.2" y="192.3" font-size="18" fill="#245BDB" font-weight="bold">热键打散与分片分裂</text>
+<circle cx="688.2" cy="221" r="3" fill="#3370FF"/>
+<text x="700.2" y="225.9" font-size="14" fill="#1F2329">最热分片冲至 26746.7 QPS (13.37x)</text>
+<circle cx="688.2" cy="243" r="3" fill="#3370FF"/>
+<text x="700.2" y="247.9" font-size="14" fill="#1F2329">加盐拆桶或本地短 TTL 缓存挡流</text>
+<rect x="156.5" y="314" width="495.8" height="150" rx="12" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1.5" data-role="quadrant"/>
+<text x="176.5" y="354.3" font-size="18" fill="#D46B08" font-weight="bold">提升并发回放度</text>
+<circle cx="180.5" cy="383" r="3" fill="#FF8800"/>
+<text x="192.5" y="387.9" font-size="14" fill="#1F2329">10 min 突发积压 3,600,000 tx (滞后 450 s)</text>
+<circle cx="180.5" cy="405" r="3" fill="#FF8800"/>
+<text x="192.5" y="409.9" font-size="14" fill="#1F2329">开启 WRITESET 并行回放压短 60.0 min 追赶</text>
+<rect x="664.2" y="314" width="495.8" height="150" rx="12" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1.5" data-role="quadrant"/>
+<text x="684.2" y="354.3" font-size="18" fill="#D83931" font-weight="bold">雪崩禁区：熔断禁跑 DDL</text>
+<circle cx="688.2" cy="383" r="3" fill="#F54A45"/>
+<text x="700.2" y="387.9" font-size="14" fill="#1F2329">热点打满单分片且新写速率逼近回放上限</text>
+<circle cx="688.2" cy="405" r="3" fill="#F54A45"/>
+<text x="700.2" y="409.9" font-size="14" fill="#1F2329">先限流削峰，严禁发起 gh-ost 切表</text>
+<polyline points="134.5,464 134.5,162" fill="none" stroke="#8F959E" stroke-width="1.5"/>
+<polygon points="128.5,162 134.5,152 140.5,162" fill="#8F959E"/>
+<text x="134.5" y="142" font-size="13" fill="#1F2329" font-weight="bold" text-anchor="middle">回放净速率余量</text>
+<text x="124.5" y="176" font-size="13" fill="#646A73" text-anchor="end">高余量</text>
+<text x="124.5" y="456" font-size="13" fill="#646A73" text-anchor="end">低余量</text>
+<polyline points="156.5,484 1150,484" fill="none" stroke="#8F959E" stroke-width="1.5"/>
+<polygon points="1150,478 1160,484 1150,490" fill="#8F959E"/>
+<text x="156.5" y="506" font-size="13" fill="#646A73">均匀哈希 (s=0.0, 1.06x)</text>
+<text x="1160" y="506" font-size="13" fill="#646A73" text-anchor="end">强热点倾斜 (s=1.2, 13.37x)</text>
+<text x="658.2" y="506" font-size="13" fill="#1F2329" font-weight="bold" text-anchor="middle">键分布倾斜度 (Zipf s)</text>
+<text x="40" y="552" font-size="12" fill="#646A73" data-role="source">来源：tools/arith.py shard_hotspot / repl_lag / ddl_copy 复算输出</text>
+</svg>

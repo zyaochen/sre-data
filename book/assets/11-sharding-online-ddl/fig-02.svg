@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 568" width="1200" height="568">
+<rect x="0" y="0" width="1200" height="568" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">Zipf 指数超 1.0 后单纯加分片救不了单热键倾斜</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">64 分片、总吞吐 128000 QPS、100000 键规模下，最热分片流量随幂律指数 s 急剧偏离分片均值</text>
+<text x="40" y="140" font-size="12" fill="#646A73">单分片吞吐 (QPS)</text>
+<line x1="97.8" y1="452" x2="944.5" y2="452" stroke="#C9CDD4" stroke-width="1"/>
+<text x="87.8" y="456" font-size="12" fill="#646A73" text-anchor="end">0</text>
+<line x1="97.8" y1="392" x2="944.5" y2="392" stroke="#EFF0F1" stroke-width="1"/>
+<text x="87.8" y="396" font-size="12" fill="#646A73" text-anchor="end">10,000</text>
+<line x1="97.8" y1="332" x2="944.5" y2="332" stroke="#EFF0F1" stroke-width="1"/>
+<text x="87.8" y="336" font-size="12" fill="#646A73" text-anchor="end">20,000</text>
+<line x1="97.8" y1="272" x2="944.5" y2="272" stroke="#EFF0F1" stroke-width="1"/>
+<text x="87.8" y="276" font-size="12" fill="#646A73" text-anchor="end">30,000</text>
+<line x1="97.8" y1="212" x2="944.5" y2="212" stroke="#EFF0F1" stroke-width="1"/>
+<text x="87.8" y="216" font-size="12" fill="#646A73" text-anchor="end">40,000</text>
+<line x1="97.8" y1="152" x2="944.5" y2="152" stroke="#EFF0F1" stroke-width="1"/>
+<text x="87.8" y="156" font-size="12" fill="#646A73" text-anchor="end">50,000</text>
+<text x="97.8" y="474" font-size="12" fill="#646A73" text-anchor="middle">s=0.0</text>
+<text x="309.5" y="474" font-size="12" fill="#646A73" text-anchor="middle">s=0.8</text>
+<text x="521.2" y="474" font-size="12" fill="#646A73" text-anchor="middle">s=1.0</text>
+<text x="732.8" y="474" font-size="12" fill="#646A73" text-anchor="middle">s=1.2</text>
+<text x="944.5" y="474" font-size="12" fill="#646A73" text-anchor="middle">s=1.4</text>
+<text x="521.2" y="498" font-size="12" fill="#646A73" text-anchor="middle">Zipf 幂律偏斜指数 s</text>
+<polyline points="97.8,439.2 309.5,423.4 521.2,377.5 732.8,291.5 944.5,194.6" fill="none" stroke="#F54A45" stroke-width="2.5"/>
+<circle cx="97.8" cy="439.2" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<circle cx="309.5" cy="423.4" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="301.5" y="413.4" font-size="12" fill="#D83931" font-weight="bold" text-anchor="end">4765.4QPS</text>
+<circle cx="521.2" cy="377.5" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="529.2" y="397.5" font-size="12" fill="#D83931" font-weight="bold">12421.7QPS</text>
+<circle cx="732.8" cy="291.5" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="740.8" y="311.5" font-size="12" fill="#D83931" font-weight="bold">26746.7QPS</text>
+<circle cx="944.5" cy="194.6" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<polyline points="97.8,440 309.5,440 521.2,440 732.8,440 944.5,440" fill="none" stroke="#34C724" stroke-width="2.5"/>
+<circle cx="97.8" cy="440" r="4" fill="#FFFFFF" stroke="#34C724" stroke-width="2" data-role="series-point"/>
+<circle cx="309.5" cy="440" r="4" fill="#FFFFFF" stroke="#34C724" stroke-width="2" data-role="series-point"/>
+<circle cx="521.2" cy="440" r="4" fill="#FFFFFF" stroke="#34C724" stroke-width="2" data-role="series-point"/>
+<circle cx="732.8" cy="440" r="4" fill="#FFFFFF" stroke="#34C724" stroke-width="2" data-role="series-point"/>
+<circle cx="944.5" cy="440" r="4" fill="#FFFFFF" stroke="#34C724" stroke-width="2" data-role="series-point"/>
+<text x="956.5" y="195.6" font-size="13" fill="#D83931" font-weight="bold">最热分片 QPS</text>
+<text x="956.5" y="211.6" font-size="12" fill="#D83931">42901.8QPS</text>
+<text x="956.5" y="444.5" font-size="13" fill="#2EA121" font-weight="bold">分片均值 QPS</text>
+<text x="724.8" y="281.5" font-size="13" fill="#D83931" font-weight="bold" text-anchor="end">s=1.2 倾斜达 13.37x</text>
+<text x="40" y="544" font-size="12" fill="#646A73" data-role="source">来源：tools/arith.py shard_hotspot 复算模型</text>
+</svg>

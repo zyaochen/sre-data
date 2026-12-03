@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 748" width="1200" height="748">
+<rect x="0" y="0" width="1200" height="748" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">跨服务不一致按悬挂锁、CDC 积压、补偿卡死与对账分流</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">值班收到锁超时或对账差错告警时，5 分钟内按四条故障树定位受损环节并止血</text>
+<rect x="121.7" y="376.5" width="204" height="59" rx="8" fill="#E1EAFF" stroke="#3370FF" stroke-width="2" data-role="node"/>
+<text x="223.7" y="401.4" font-size="14" fill="#245BDB" font-weight="bold" text-anchor="middle">跨服务状态或对账告警</text>
+<text x="223.7" y="421.2" font-size="12" fill="#646A73" text-anchor="middle">先止血隔离，再定界追平</text>
+<polyline points="325.7,406 405.7,406" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="405.7,193 405.7,619" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="405.7,193 485.7,193" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="485.7" y="163.5" width="200" height="59" rx="8" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1" data-role="node"/>
+<text x="585.7" y="188.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">DB 行锁等待飙升</text>
+<text x="585.7" y="208.2" font-size="12" fill="#646A73" text-anchor="middle">2PC / 本地长事务</text>
+<polyline points="685.7,193 765.7,193" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="765.7,157.5 765.7,228.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="765.7,157.5 845.7,157.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="845.7" y="128" width="232.6" height="59" rx="8" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="node"/>
+<text x="962" y="152.9" font-size="14" fill="#1F2329" text-anchor="middle">查孤立 Prepared 事务</text>
+<text x="962" y="172.7" font-size="12" fill="#646A73" text-anchor="middle">超 60 s 核实协调者裁决</text>
+<polyline points="765.7,228.5 845.7,228.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="845.7" y="199" width="232.6" height="59" rx="8" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="node"/>
+<text x="962" y="223.9" font-size="14" fill="#1F2329" text-anchor="middle">剥离事务内同步 RPC</text>
+<text x="962" y="243.7" font-size="12" fill="#646A73" text-anchor="middle">持锁压回 ＜ 10 ms</text>
+<polyline points="405.7,335 485.7,335" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="485.7" y="305.5" width="200" height="59" rx="8" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1" data-role="node"/>
+<text x="585.7" y="330.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">下游事件停滞</text>
+<text x="585.7" y="350.2" font-size="12" fill="#646A73" text-anchor="middle">Outbox / CDC 链路</text>
+<polyline points="685.7,335 765.7,335" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="765.7,299.5 765.7,370.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="765.7,299.5 845.7,299.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="845.7" y="270" width="232.6" height="59" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="node"/>
+<text x="962" y="294.9" font-size="14" fill="#1F2329" text-anchor="middle">查 Debezium 延迟与槽位</text>
+<text x="962" y="314.7" font-size="12" fill="#646A73" text-anchor="middle">防 WAL 撑爆主库磁盘</text>
+<polyline points="765.7,370.5 845.7,370.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="845.7" y="341" width="232.6" height="59" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="node"/>
+<text x="962" y="365.9" font-size="14" fill="#1F2329" text-anchor="middle">清理历史已发 Outbox</text>
+<text x="962" y="385.7" font-size="12" fill="#646A73" text-anchor="middle">按分区 DROP 防表膨胀</text>
+<polyline points="405.7,477 485.7,477" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="485.7" y="447.5" width="200" height="59" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="node"/>
+<text x="585.7" y="472.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">Saga / TCC 卡死</text>
+<text x="585.7" y="492.2" font-size="12" fill="#646A73" text-anchor="middle">编排器与防悬挂表</text>
+<polyline points="685.7,477 765.7,477" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="765.7,441.5 765.7,512.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="765.7,441.5 845.7,441.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="845.7" y="412" width="232.6" height="59" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="node"/>
+<text x="962" y="436.9" font-size="14" fill="#1F2329" text-anchor="middle">扫 PENDING 超时单</text>
+<text x="962" y="456.7" font-size="12" fill="#646A73" text-anchor="middle">超 300 s 重驱或转死信</text>
+<polyline points="765.7,512.5 845.7,512.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="845.7" y="483" width="232.6" height="59" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="node"/>
+<text x="962" y="507.9" font-size="14" fill="#1F2329" text-anchor="middle">查 TCC 空回滚墓碑</text>
+<text x="962" y="527.7" font-size="12" fill="#646A73" text-anchor="middle">拦截晚到 Try 资源冻结</text>
+<polyline points="405.7,619 485.7,619" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="485.7" y="589.5" width="200" height="59" rx="8" fill="#F0FBEF" stroke="#8EE085" stroke-width="1" data-role="node"/>
+<text x="585.7" y="614.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">对账检出差错单</text>
+<text x="585.7" y="634.2" font-size="12" fill="#646A73" text-anchor="middle">T+0 流式 / T+1 全量</text>
+<polyline points="685.7,619 765.7,619" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="765.7,583.5 765.7,654.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="765.7,583.5 845.7,583.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="845.7" y="554" width="232.6" height="59" rx="8" fill="#FFFFFF" stroke="#8EE085" stroke-width="1" data-role="node"/>
+<text x="962" y="578.9" font-size="14" fill="#1F2329" text-anchor="middle">复核 120 s 飞行窗口</text>
+<text x="962" y="598.7" font-size="12" fill="#646A73" text-anchor="middle">剔除在途异步假阳性</text>
+<polyline points="765.7,654.5 845.7,654.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="845.7" y="625" width="232.6" height="59" rx="8" fill="#FFFFFF" stroke="#8EE085" stroke-width="1" data-role="node"/>
+<text x="962" y="649.9" font-size="14" fill="#1F2329" text-anchor="middle">冻结异常账户人工核定</text>
+<text x="962" y="669.7" font-size="12" fill="#646A73" text-anchor="middle">严禁无审批盲目自动补钱</text>
+<text x="40" y="724" font-size="12" fill="#646A73" data-role="source">来源：本文第 6 章 12 条生产排障 Runbook 归纳</text>
+</svg>

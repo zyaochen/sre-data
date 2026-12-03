@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 466" width="1200" height="466">
+<rect x="0" y="0" width="1200" height="466" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">SILK 按前台负载削峰填谷，消除 L0→L1 合并引发的尾延迟尖峰</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">横轴为 0–60 s 流量周期：0–30 s 业务高峰压低高层合并配额保 p99，30–60 s 波谷全速偿还积压</text>
+<rect x="40" y="129" width="14" height="14" rx="3" fill="#E1EAFF" stroke="#82A7FC" stroke-width="1.5"/>
+<text x="62" y="141" font-size="13" fill="#646A73">前台与波谷全速合并</text>
+<rect x="218" y="129" width="14" height="14" rx="3" fill="#E4FAE1" stroke="#8EE085" stroke-width="1.5"/>
+<text x="240" y="141" font-size="13" fill="#646A73">高优 Flush 保内存</text>
+<rect x="383.6" y="129" width="14" height="14" rx="3" fill="#FFF1E0" stroke="#FFBA6B" stroke-width="1.5"/>
+<text x="405.6" y="141" font-size="13" fill="#646A73">L0→L1 防停写合并</text>
+<rect x="551.7" y="129" width="14" height="14" rx="3" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="573.7" y="141" font-size="13" fill="#646A73">高峰主动节流挂起</text>
+<line x1="642" y1="186" x2="642" y2="366" stroke="#FF8800" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="642" y="180" font-size="12" fill="#D46B08" font-weight="bold" text-anchor="middle">流量波峰转波谷 (30 s)</text>
+<text x="168.8" y="214" font-size="14" fill="#1F2329" text-anchor="end">前台业务写入</text>
+<rect x="183.8" y="192" width="457.2" height="34" rx="6" fill="#E1EAFF" stroke="#3370FF" stroke-width="2" data-role="span"/>
+<text x="412.4" y="213.5" font-size="13" fill="#245BDB" text-anchor="middle">高峰 350 MB/s · p99 ＜ 5 ms</text>
+<rect x="643" y="192" width="457.2" height="34" rx="6" fill="#F5F6F7" stroke="#DEE0E3" stroke-width="1.5" data-role="span"/>
+<text x="871.7" y="213.5" font-size="13" fill="#646A73" text-anchor="middle">低谷 50 MB/s</text>
+<text x="168.8" y="258" font-size="14" fill="#1F2329" text-anchor="end">MemTable Flush</text>
+<rect x="214.4" y="236" width="151.1" height="34" rx="6" fill="#E4FAE1" stroke="#8EE085" stroke-width="1.5" data-role="span"/>
+<text x="290" y="257.5" font-size="13" fill="#2EA121" text-anchor="middle">最高优免限流</text>
+<rect x="459.3" y="236" width="135.8" height="34" rx="6" fill="#E4FAE1" stroke="#8EE085" stroke-width="1.5" data-role="span"/>
+<text x="527.2" y="257.5" font-size="13" fill="#2EA121" text-anchor="middle">最高优排空内存</text>
+<rect x="796.1" y="236" width="89.8" height="34" rx="6" fill="#E4FAE1" stroke="#8EE085" stroke-width="1.5" data-role="span"/>
+<text x="841" y="257.5" font-size="13" fill="#2EA121" text-anchor="middle">常规刷盘</text>
+<text x="168.8" y="302" font-size="14" fill="#1F2329" text-anchor="end">L0→L1 合并</text>
+<rect x="306.3" y="280" width="273.5" height="34" rx="6" fill="#FFF1E0" stroke="#FFBA6B" stroke-width="1.5" data-role="span"/>
+<text x="443" y="301.5" font-size="13" fill="#D46B08" text-anchor="middle">次高优控 L0 ＜ 20</text>
+<rect x="658.3" y="280" width="197" height="34" rx="6" fill="#FFF1E0" stroke="#FFBA6B" stroke-width="1.5" data-role="span"/>
+<text x="756.9" y="301.5" font-size="13" fill="#D46B08" text-anchor="middle">波谷加速合入 L1</text>
+<text x="168.8" y="346" font-size="14" fill="#1F2329" text-anchor="end">L2→Ln 深层合并</text>
+<rect x="183.8" y="324" width="457.2" height="34" rx="6" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1.5" stroke-dasharray="6 4" data-role="span"/>
+<text x="412.4" y="345.5" font-size="13" fill="#D83931" text-anchor="middle">限速至 20 MB/s 挂起让路</text>
+<rect x="643" y="324" width="457.2" height="34" rx="6" fill="#E1EAFF" stroke="#82A7FC" stroke-width="1.5" data-role="span"/>
+<text x="871.7" y="345.5" font-size="13" fill="#245BDB" text-anchor="middle">释放 450 MB/s 全速清债</text>
+<polyline points="182.8,376 1119.3,376" fill="none" stroke="#8F959E" stroke-width="1.5"/>
+<polygon points="1119.3,370 1129.3,376 1119.3,382" fill="#8F959E"/>
+<line x1="182.8" y1="372" x2="182.8" y2="376" stroke="#8F959E" stroke-width="1.5"/>
+<text x="182.8" y="396" font-size="12" fill="#646A73" text-anchor="middle">0</text>
+<line x1="412.4" y1="372" x2="412.4" y2="376" stroke="#8F959E" stroke-width="1.5"/>
+<text x="412.4" y="396" font-size="12" fill="#646A73" text-anchor="middle">15</text>
+<line x1="642" y1="372" x2="642" y2="376" stroke="#8F959E" stroke-width="1.5"/>
+<text x="642" y="396" font-size="12" fill="#646A73" text-anchor="middle">30</text>
+<line x1="871.7" y1="372" x2="871.7" y2="376" stroke="#8F959E" stroke-width="1.5"/>
+<text x="871.7" y="396" font-size="12" fill="#646A73" text-anchor="middle">45</text>
+<line x1="1101.3" y1="372" x2="1101.3" y2="376" stroke="#8F959E" stroke-width="1.5"/>
+<text x="1101.3" y="396" font-size="12" fill="#646A73" text-anchor="middle">60</text>
+<text x="1137.3" y="380.5" font-size="12" fill="#646A73">s</text>
+<text x="40" y="442" font-size="12" fill="#646A73" data-role="source">来源：Balmau et al. SILK: Preventing Latency Spikes in Log-Structured Merge Key-Value Stores (USENIX ATC 2019)</text>
+</svg>

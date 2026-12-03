@@ -1,0 +1,58 @@
+{
+  "type": "layers",
+  "title": "向量检索与推理 KV 池共享内存、闪存与 RDMA 底座",
+  "subtitle": "从在线 RAG 召回到长上下文 Prefill 卸载，有状态内存池与 NVMe 随机 I/O 决定端到端首字延迟",
+  "source": "来源：Milvus / DiskANN / Mooncake (FAST 2025) 架构与本文整理",
+  "layers": [
+    {
+      "name": "推理与编排层",
+      "note": "RAG + PD 分离",
+      "tone": "main",
+      "items": [
+        { "label": "混合检索路由", "sub": "标量谓词 + 向量 Top-K" },
+        { "label": "前缀块哈希", "sub": "256 tokens 链式寻址" },
+        { "label": "重算熔断护栏", "sub": "拉取慢于重算即回退" }
+      ]
+    },
+    {
+      "name": "向量索引层",
+      "note": "ANN 图与量化",
+      "tone": "base",
+      "items": [
+        { "label": "HNSW 内存图", "sub": "亚毫秒导航 / SQ8 压缩" },
+        { "label": "DiskANN 盘驻图", "sub": "PQ 驻留 + 4 KiB 跳读" },
+        { "label": "ACORN 过滤图", "sub": "双跳邻域防断连退化" }
+      ]
+    },
+    {
+      "name": "分布式 KV 池",
+      "note": "三级缓存卸载",
+      "tone": "base",
+      "items": [
+        { "label": "L1 HBM 块表", "sub": "热上下文零拷贝复用" },
+        { "label": "L2 锁页 DRAM", "sub": "Pinned 池免内核拷贝" },
+        { "label": "L3 跨机存储池", "sub": "树形淘汰防孤儿废块" }
+      ]
+    },
+    {
+      "name": "传输与持久层",
+      "note": "RDMA / NVMe",
+      "tone": "base",
+      "items": [
+        { "label": "RoCEv2 零拷贝", "sub": "200 Gbps 单边读写" },
+        { "label": "本地 NVMe GDS", "sub": "高并发随机与聚合读" },
+        { "label": "对象存储快照", "sub": "序列化图秒级冷启动" }
+      ]
+    }
+  ],
+  "side": {
+    "title": "四个数据维度",
+    "tone": "contrast",
+    "items": [
+      "持久与事务",
+      "复制与共识",
+      "吞吐与放大",
+      "分片与恢复"
+    ]
+  }
+}

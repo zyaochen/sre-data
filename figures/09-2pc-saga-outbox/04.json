@@ -1,0 +1,43 @@
+{
+  "type": "graph",
+  "title": "应用层双写无论先提交库还是先发消息都有丢单盲区",
+  "subtitle": "数据库与消息队列分属两个独立持久域，应用进程在两步之间崩溃或回滚必然破坏状态原子性",
+  "source": "来源：Microservices Patterns（Richardson, 2018）双写反模式归纳",
+  "stages": [
+    {
+      "name": "业务请求",
+      "nodes": [
+        { "id": "req", "title": "订单支付请求", "sub": "需改库并通知下游", "tone": "main" }
+      ]
+    },
+    {
+      "name": "第一步写入",
+      "nodes": [
+        { "id": "db1", "title": "路径 A：先提交 DB", "sub": "COMMIT 已落盘生效", "tone": "base" },
+        { "id": "mq1", "title": "路径 B：先发 Kafka", "sub": "Broker 已确认接收", "tone": "base" }
+      ]
+    },
+    {
+      "name": "异常中断窗口",
+      "nodes": [
+        { "id": "err_a", "title": "发 MQ 前宕机", "sub": "OOM / 网络闪断", "tone": "contrast" },
+        { "id": "err_b", "title": "DB 提交失败回滚", "sub": "唯一键冲突 / 死锁", "tone": "contrast" }
+      ]
+    },
+    {
+      "name": "永久不一致态",
+      "nodes": [
+        { "id": "miss", "title": "静默漏单", "sub": "已扣款却永不发货", "tone": "risk", "emph": true },
+        { "id": "ghost", "title": "幽灵消息", "sub": "未成单却触发发货", "tone": "risk", "emph": true }
+      ]
+    }
+  ],
+  "edges": [
+    { "from": "req", "to": "db1", "label": "写法一" },
+    { "from": "req", "to": "mq1", "label": "写法二" },
+    { "from": "db1", "to": "err_a", "label": "崩溃窗口" },
+    { "from": "mq1", "to": "err_b", "label": "回滚窗口" },
+    { "from": "err_a", "to": "miss", "label": "无事件发出" },
+    { "from": "err_b", "to": "ghost", "label": "消息撤不回" }
+  ]
+}

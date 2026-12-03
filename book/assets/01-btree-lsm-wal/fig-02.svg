@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 493" width="1200" height="493">
+<rect x="0" y="0" width="1200" height="493" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">InnoDB 16 KiB 聚簇页与 PostgreSQL 8 KiB 堆页各有取舍</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">两套主流关系引擎在页尺寸、索引载荷与半页写防护上的物理差异（1 亿行，填充率 0.7）</text>
+<rect x="40" y="128" width="548" height="301" rx="12" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1.5" data-role="card"/>
+<rect x="444.2" y="148" width="123.8" height="24" rx="12" fill="#F5F6F7" stroke="#DEE0E3" stroke-width="1" data-role="pill"/>
+<text x="506.1" y="164.2" font-size="12" fill="#646A73" text-anchor="middle" data-role="pill">主键点查单次遍历</text>
+<circle cx="71" cy="157" r="11" fill="#FFFFFF" stroke="#BBBFC4" stroke-width="2" data-role="card-id"/>
+<text x="71" y="162" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">①</text>
+<text x="90" y="168.5" font-size="20" fill="#646A73" font-weight="bold" data-role="card-title">InnoDB 聚簇 B+Tree</text>
+<text x="90" y="191.6" font-size="13" fill="#646A73">索引组织表（IOT）</text>
+<line x1="60" y1="213" x2="568" y2="213" stroke="#EFF0F1" stroke-width="1"/>
+<text x="60" y="247" font-size="14" fill="#646A73">默认页大小</text>
+<text x="568" y="247" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">16 KiB</text>
+<line x1="60" y1="261" x2="568" y2="261" stroke="#EFF0F1" stroke-width="1"/>
+<text x="60" y="285" font-size="14" fill="#646A73">1 亿行扇出 / 树高</text>
+<text x="568" y="285" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">477 / 4 层</text>
+<line x1="60" y1="299" x2="568" y2="299" stroke="#EFF0F1" stroke-width="1"/>
+<text x="60" y="323" font-size="14" fill="#646A73">二级索引叶子载荷</text>
+<text x="568" y="323" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">主键值（需回表）</text>
+<line x1="60" y1="337" x2="568" y2="337" stroke="#EFF0F1" stroke-width="1"/>
+<text x="60" y="361" font-size="14" fill="#646A73">半页写（Torn Page）防护</text>
+<text x="568" y="361" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">Doublewrite 2×16 KiB</text>
+<line x1="60" y1="375" x2="568" y2="375" stroke="#EFF0F1" stroke-width="1"/>
+<text x="60" y="399" font-size="14" fill="#646A73">主键随机插入代价</text>
+<rect x="419.7" y="384" width="148.3" height="24" rx="8" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1" data-role="value-chip"/>
+<text x="560" y="399" font-size="14" fill="#D83931" font-weight="bold" text-anchor="end">50% 页分裂搬移</text>
+<rect x="612" y="128" width="548" height="301" rx="12" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1.5" data-role="card"/>
+<rect x="988.2" y="148" width="151.8" height="24" rx="12" fill="#F5F6F7" stroke="#DEE0E3" stroke-width="1" data-role="pill"/>
+<text x="1064.1" y="164.2" font-size="12" fill="#646A73" text-anchor="middle" data-role="pill">非索引列更新可走 HOT</text>
+<circle cx="643" cy="157" r="11" fill="#FFFFFF" stroke="#BBBFC4" stroke-width="2" data-role="card-id"/>
+<text x="643" y="162" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">②</text>
+<text x="662" y="166.3" font-size="18" fill="#646A73" font-weight="bold" data-role="card-title">PostgreSQL 堆表 + B+Tree</text>
+<text x="662" y="188.6" font-size="13" fill="#646A73">堆组织表（Heap）</text>
+<line x1="632" y1="213" x2="1140" y2="213" stroke="#EFF0F1" stroke-width="1"/>
+<text x="632" y="247" font-size="14" fill="#646A73">默认页大小</text>
+<text x="1140" y="247" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">8 KiB</text>
+<line x1="632" y1="261" x2="1140" y2="261" stroke="#EFF0F1" stroke-width="1"/>
+<text x="632" y="285" font-size="14" fill="#646A73">1 亿行扇出 / 树高</text>
+<text x="1140" y="285" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">238 / 4 层</text>
+<line x1="632" y1="299" x2="1140" y2="299" stroke="#EFF0F1" stroke-width="1"/>
+<text x="632" y="323" font-size="14" fill="#646A73">二级索引叶子载荷</text>
+<text x="1140" y="323" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">6 B 物理指针 ctid</text>
+<line x1="632" y1="337" x2="1140" y2="337" stroke="#EFF0F1" stroke-width="1"/>
+<text x="632" y="361" font-size="14" fill="#646A73">半页写（Torn Page）防护</text>
+<text x="1140" y="361" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">full_page_writes 8 KiB</text>
+<line x1="632" y1="375" x2="1140" y2="375" stroke="#EFF0F1" stroke-width="1"/>
+<text x="632" y="399" font-size="14" fill="#646A73">主键随机插入代价</text>
+<rect x="952" y="384" width="188" height="24" rx="8" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1" data-role="value-chip"/>
+<text x="1132" y="399" font-size="14" fill="#D46B08" font-weight="bold" text-anchor="end">堆页尾追加，索引分裂</text>
+<text x="40" y="469" font-size="12" fill="#646A73" data-role="source">来源：MySQL 8.4 / PostgreSQL 17 官方文档与 tools/arith.py btree 复算</text>
+</svg>

@@ -1,0 +1,57 @@
+{
+  "type": "layers",
+  "title": "列式颗粒与倒排段各司其职，写合并与分片元数据是核心瓶颈",
+  "subtitle": "从上到下对比高频写入缓冲、不可变磁盘段、常驻内存稀疏索引与对象存储冷分层，右侧对应四个运维维度",
+  "source": "来源：ClickHouse MergeTree 与 Elasticsearch Lucene 架构文档整理",
+  "layers": [
+    {
+      "name": "攒批接入层",
+      "note": "控写入频次",
+      "tone": "main",
+      "items": [
+        { "label": "ClickHouse 攒批", "sub": "10,000–100,000 行/批" },
+        { "label": "异步插入缓冲", "sub": "async_insert = 1" },
+        { "label": "ES Refresh 窗口", "sub": "日志流调至 30s" }
+      ]
+    },
+    {
+      "name": "内存索引层",
+      "note": "严控常驻内存",
+      "tone": "contrast",
+      "items": [
+        { "label": "稀疏主键 primary.idx", "sub": "每 8192 行 1 条目录" },
+        { "label": "Lucene FST 词典", "sub": "前缀压缩驻留 JVM 堆" },
+        { "label": "DocValues 列存", "sub": "走 OS Page Cache" }
+      ]
+    },
+    {
+      "name": "不可变段层",
+      "note": "后台归并压放大",
+      "tone": "base",
+      "items": [
+        { "label": "MergeTree Part", "sub": "超 300 Parts 拒写" },
+        { "label": "Lucene Segment", "sub": "Tiered 合并回收删标" },
+        { "label": "Keeper / Master", "sub": "块去重与 ClusterState" }
+      ]
+    },
+    {
+      "name": "对象冷分层",
+      "note": "计算与容量解耦",
+      "tone": "good",
+      "items": [
+        { "label": "S3 零拷贝冷盘", "sub": "TTL 自动下沉历史分区" },
+        { "label": "可搜索快照 Frozen", "sub": "按需拉取字节范围缓存" }
+      ]
+    }
+  ],
+  "side": {
+    "title": "四个数据维度",
+    "tone": "base",
+    "items": [
+      "持久与事务",
+      "复制与共识",
+      "吞吐与放大",
+      "分片与恢复"
+    ]
+  }
+}

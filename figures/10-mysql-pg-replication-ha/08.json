@@ -1,0 +1,42 @@
+{
+  "type": "graph",
+  "title": "读写分离按一致性敏感度分流：写后读走位点屏障",
+  "subtitle": "盲目把所有 SELECT 发往从库必现「刚创建却查不到」；按事务语义拆成主库直读、GTID 屏障读与容忍滞后读",
+  "source": "来源：MySQL WAIT_FOR_EXECUTED_GTID_SET 与 ProxySQL 读写分离实践",
+  "stages": [
+    {
+      "name": "查询语义分类",
+      "nodes": [
+        { "id": "q_tx", "title": "资金与事务内读", "sub": "SELECT FOR UPDATE / 扣款", "tone": "main" },
+        { "id": "q_ryw", "title": "会话写后即读", "sub": "刚下单跳详情页（带 GTID）", "tone": "base" },
+        { "id": "q_ro", "title": "公共目录与报表", "sub": "容忍秒级滞后的大查询", "tone": "base" }
+      ]
+    },
+    {
+      "name": "代理与屏障路由",
+      "nodes": [
+        { "id": "r_w", "title": "Writer 组 (HG 10)", "sub": "100% 强制路由主库", "tone": "main" },
+        { "id": "r_bar", "title": "位点等待屏障", "sub": "等从库追上会话 GTID", "tone": "contrast" },
+        { "id": "r_r", "title": "Reader 组 (HG 20)", "sub": "轮询健康低延迟从库", "tone": "good" }
+      ]
+    },
+    {
+      "name": "数据节点与熔断",
+      "nodes": [
+        { "id": "db_p", "title": "Primary 主库", "sub": "提供最新线性快照", "tone": "main" },
+        { "id": "db_r1", "title": "健康从库", "sub": "50 ms 内追平即返回", "tone": "good" },
+        { "id": "db_lag", "title": "滞后 > 5 s 从库", "sub": "自动摘除防脏读与打挂主库", "tone": "risk" }
+      ]
+    }
+  ],
+  "edges": [
+    { "from": "q_tx", "to": "r_w", "label": "强一致" },
+    { "from": "q_ryw", "to": "r_bar", "label": "携带位点" },
+    { "from": "q_ro", "to": "r_r", "label": "最终一致" },
+    { "from": "r_w", "to": "db_p", "label": "直连主库" },
+    { "from": "r_bar", "to": "db_r1", "label": "未超时" },
+    { "from": "r_bar", "to": "db_p", "label": "超 50 ms 回退", "dashed": true },
+    { "from": "r_r", "to": "db_r1", "label": "正常分发" },
+    { "from": "r_r", "to": "db_lag", "label": "超阈值摘流", "dashed": true }
+  ]
+}

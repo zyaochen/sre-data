@@ -1,0 +1,49 @@
+{
+  "type": "tree",
+  "title": "异地多活异常按路由跑偏、复制积压、冲突漂移、逃逸护栏四路排障",
+  "subtitle": "先拦跨区穿回与双主脑裂，再压 CDC 复制水位，最后用准实时对账闭环存量差异",
+  "source": "来源：DATA-13 第 6 章 12 项异地多活排障 Runbook",
+  "root": {
+    "label": "异地多活数据面异常",
+    "sub": "12 项量化检查单",
+    "tone": "main",
+    "children": [
+      {
+        "label": "跨区路由跑偏",
+        "sub": "延迟翻十倍 / 写错区",
+        "tone": "base",
+        "children": [
+          { "label": "跨区 SQL > 0", "sub": "对齐网关与存储归属表" },
+          { "label": "旧主残留写入", "sub": "校验 epoch 与 read_only" }
+        ]
+      },
+      {
+        "label": "CDC 复制积压",
+        "sub": "切流门禁红灯",
+        "tone": "contrast",
+        "children": [
+          { "label": "延迟破 5 s 护栏", "sub": "熔断计划切流 + 并行回放" },
+          { "label": "双向回环死循环", "sub": "核查 ClusterID 过滤规则" }
+        ]
+      },
+      {
+        "label": "双向同步丢写",
+        "sub": "并发更新被静默覆盖",
+        "tone": "risk",
+        "children": [
+          { "label": "LWW 时钟偏斜", "sub": "chronyc 压偏斜 < 10 ms" },
+          { "label": "计数/集合失真", "sub": "迁 PN-Counter / OR-Set" }
+        ]
+      },
+      {
+        "label": "跨区对账不平",
+        "sub": "存量或灾后差异",
+        "tone": "good",
+        "children": [
+          { "label": "瞬时假阳性激增", "sub": "调 T_wait > p999 复制延迟" },
+          { "label": "灾后旧主重连", "sub": "严禁自动追平，先导差异单" }
+        ]
+      }
+    ]
+  }
+}

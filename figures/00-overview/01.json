@@ -1,0 +1,73 @@
+{
+  "type": "layers",
+  "title": "有状态数据底座换了五轮，SRE 始终死守四个数据维度",
+  "subtitle": "从下往上是从单机存储引擎到百 PB 级 AI 数据底座的五层演进；右侧是贯穿全书的四个排障与架构维度",
+  "source": "来源：SRE-Data 全书 22 篇结构整理",
+  "layers": [
+    {
+      "name": "AI 数据底座",
+      "note": "18–20 · 3 篇",
+      "tone": "main",
+      "items": [
+        { "label": "对象存储与缓存", "sub": "纠删码 / 预热加速" },
+        { "label": "湖仓与训练语料", "sub": "Lance / Iceberg" },
+        { "label": "向量与推理 KV", "sub": "HNSW / 分布式 KV 池" }
+      ]
+    },
+    {
+      "name": "缓存与流存储",
+      "note": "14–17 · 4 篇",
+      "tone": "base",
+      "items": [
+        { "label": "Redis 高可用", "sub": "大热 Key / fork CoW" },
+        { "label": "缓存数据库一致", "sub": "CDC 失效 / 租约护栏" },
+        { "label": "消息与流存储", "sub": "Kafka ISR / 页缓存" },
+        { "label": "列式与检索运维", "sub": "ClickHouse / ES 分片" }
+      ]
+    },
+    {
+      "name": "数据库与多活",
+      "note": "10–13 · 4 篇",
+      "tone": "base",
+      "items": [
+        { "label": "主从复制与切换", "sub": "半同步 / GTID 选主" },
+        { "label": "分片与无锁变更", "sub": "双写迁移 / gh-ost" },
+        { "label": "分布式 SQL", "sub": "分片分裂 / 2PC 尾延迟" },
+        { "label": "异地多活数据面", "sub": "单元路由 / 跨区对账" }
+      ]
+    },
+    {
+      "name": "共识与协调",
+      "note": "06–09 · 4 篇",
+      "tone": "base",
+      "items": [
+        { "label": "多数派共识算术", "sub": "Raft 选主 / ReadIndex" },
+        { "label": "时钟租约防脑裂", "sub": "Fencing / TrueTime" },
+        { "label": "元数据控制面", "sub": "etcd 配额 / ZK 会话" },
+        { "label": "跨服务一致性", "sub": "Outbox / Saga / 对账" }
+      ]
+    },
+    {
+      "name": "存储引擎层",
+      "note": "01–05 · 5 篇",
+      "tone": "base",
+      "items": [
+        { "label": "B+Tree 与 LSM", "sub": "页分裂 / WAL / 写放大" },
+        { "label": "MVCC 与锁隔离", "sub": "间隙锁 / 长事务膨胀" },
+        { "label": "后台回收雪崩", "sub": "Compaction / XID 回卷" },
+        { "label": "连接池与慢查询", "sub": "Little 定律 / SQL 熔断" },
+        { "label": "损坏与 PITR", "sub": "校验和 / 快照回放" }
+      ]
+    }
+  ],
+  "side": {
+    "title": "四个数据维度",
+    "tone": "contrast",
+    "items": [
+      "持久与事务",
+      "复制与共识",
+      "吞吐与放大",
+      "分片与恢复"
+    ]
+  }
+}

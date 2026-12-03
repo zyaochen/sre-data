@@ -1,0 +1,22 @@
+{
+  "type": "sequence",
+  "title": "Singleflight 叠加分布式租约锁将万级并发击穿收敛为 1 次回源",
+  "subtitle": "进程内合并消除同机冗余调用，跨实例互斥锁保证全局仅 1 个代表查询数据库",
+  "source": "来源：Go x/sync/singleflight 机制与 Facebook Lease 缓存防惊群设计",
+  "actors": [
+    { "name": "万级并发协程", "sub": "10,000 读请求", "tone": "base" },
+    { "name": "Singleflight 层", "sub": "应用进程内合并", "tone": "main" },
+    { "name": "Redis 缓存与锁", "sub": "数据键 + 租约锁", "tone": "base" },
+    { "name": "后端数据库", "sub": "受保护源库", "tone": "good" }
+  ],
+  "messages": [
+    { "from": "万级并发协程", "to": "Singleflight 层", "text": "10,000 协程并发读 hot_key 未命中" },
+    { "from": "Singleflight 层", "to": "Singleflight 层", "text": "按 key 挂起 9,999 协程，仅放行 1 个代表" },
+    { "from": "Singleflight 层", "to": "Redis 缓存与锁", "text": "SET lock:hot_key token NX PX 3000" },
+    { "from": "Redis 缓存与锁", "to": "Singleflight 层", "text": "获锁成功（其余应用实例退避或读旧值）", "reply": true },
+    { "from": "Singleflight 层", "to": "后端数据库", "text": "全局唯 1 次主键 SQL 回源查询" },
+    { "from": "后端数据库", "to": "Singleflight 层", "text": "2 ms 返回数据行", "reply": true },
+    { "from": "Singleflight 层", "to": "Redis 缓存与锁", "text": "回填新值（带随机 TTL）并 Lua 校验解锁" },
+    { "from": "Singleflight 层", "to": "万级并发协程", "text": "内存扇出共享结果，唤醒全部挂起协程", "reply": true }
+  ]
+}

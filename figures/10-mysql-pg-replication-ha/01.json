@@ -1,0 +1,58 @@
+{
+  "type": "layers",
+  "title": "主从高可用靠四层协同守住零丢数与单主边界",
+  "subtitle": "从连接代理路由、多数派选主围栏、半同步日志刷盘到并行回放引擎，任一层失守都会触发丢数或双主脑裂",
+  "source": "来源：MySQL 8.0 / PostgreSQL 17 官方文档与 GitHub 生产架构整理",
+  "layers": [
+    {
+      "name": "路由与连接层",
+      "note": "阻断陈旧双写",
+      "tone": "main",
+      "items": [
+        { "label": "ProxySQL / HAProxy", "sub": "秒级探活切流" },
+        { "label": "KILL 存量连接", "sub": "清旧主池化会话" },
+        { "label": "VIP / DNS 管控", "sub": "防 ARP 缓存滞留" }
+      ]
+    },
+    {
+      "name": "选主与围栏层",
+      "note": "防分区误晋升",
+      "tone": "base",
+      "items": [
+        { "label": "Orchestrator / Patroni", "sub": "拓扑仲裁晋升" },
+        { "label": "etcd 法定人数", "sub": "3/5 节点租约锁" },
+        { "label": "STONITH 与只读", "sub": "super_read_only" }
+      ]
+    },
+    {
+      "name": "传输与确认层",
+      "note": "控 RPO 丢数界",
+      "tone": "base",
+      "items": [
+        { "label": "AFTER_SYNC 半同步", "sub": "无损提交防幻读" },
+        { "label": "PG 五档同步写", "sub": "按事务调刷盘界" },
+        { "label": "MGR Paxos 组复制", "sub": "消除退化异步窗" }
+      ]
+    },
+    {
+      "name": "回放与位点层",
+      "note": "压复制滞后窗",
+      "tone": "good",
+      "items": [
+        { "label": "GTID / WAL LSN", "sub": "全局位点自对齐" },
+        { "label": "WRITESET 并行", "sub": "8 线程破单核墙" },
+        { "label": "位点等待屏障", "sub": "50 ms 强一致读" }
+      ]
+    }
+  ],
+  "side": {
+    "title": "四个数据维度",
+    "tone": "contrast",
+    "items": [
+      "持久与事务",
+      "复制与共识",
+      "吞吐与放大",
+      "分片与恢复"
+    ]
+  }
+}

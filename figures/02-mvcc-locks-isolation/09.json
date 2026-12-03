@@ -1,0 +1,49 @@
+{
+  "type": "tree",
+  "title": "锁等待冲顶、ERROR 1213 死锁、账务越界与表膨胀四路排障树",
+  "subtitle": "线上遇连接池打满、死锁风暴或磁盘暴涨时，按阻塞树、死锁环、隔离漏洞与孤儿快照逐路处置",
+  "source": "来源：DATA-02 第 6 章 12 步排障清单汇总",
+  "root": {
+    "label": "事务与并发故障",
+    "sub": "锁死 / 1213 / 越界 / 膨胀",
+    "tone": "main",
+    "children": [
+      {
+        "label": "活跃连接排队锁死",
+        "sub": "行锁 / MDL 阻塞树",
+        "tone": "risk",
+        "children": [
+          { "label": "抓根阻塞源头 PID", "sub": "pg_blocking_pids · data_lock_waits" },
+          { "label": "设锁等待硬超时", "sub": "lock_timeout = 3s 防雪崩" }
+        ]
+      },
+      {
+        "label": "高频死锁风暴",
+        "sub": "ERROR 1213 / 40P01",
+        "tone": "base",
+        "children": [
+          { "label": "读死锁节锁模式", "sub": "区分 Gap X 升级与交叉加锁" },
+          { "label": "OLTP 降 RC + 排序加锁", "sub": "配 binlog_format=ROW 消间隙锁" }
+        ]
+      },
+      {
+        "label": "余额超扣与双花",
+        "sub": "丢失更新 / 写偏序",
+        "tone": "base",
+        "children": [
+          { "label": "禁裸快照先读后写", "sub": "改原子 UPDATE 或 CAS 版本号" },
+          { "label": "跨行约束升 SSI", "sub": "或锁父表锚点行 + 40001 重试" }
+        ]
+      },
+      {
+        "label": "磁盘与回滚链暴涨",
+        "sub": "长事务钉死回收水位",
+        "tone": "base",
+        "children": [
+          { "label": "杀超 60s 空闲事务", "sub": "idle_in_transaction_timeout" },
+          { "label": "设 fillfactor=80 保 HOT", "sub": "盯紧 HLL < 10万 与 n_dead_tup" }
+        ]
+      }
+    ]
+  }
+}

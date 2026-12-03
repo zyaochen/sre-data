@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 420" width="1200" height="420">
+<rect x="0" y="0" width="1200" height="420" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">单调递增主键把全部新写入挤进最右侧单个尾部分片</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">按字典序切分的 Range 分片遇上自增主键时，分裂出的左半区立即冷却，热点永远锁死在最右端单核</text>
+<rect x="40" y="143.2" width="179.2" height="190" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="step"/>
+<circle cx="195.2" cy="169.2" r="13" fill="#F5F6F7" stroke="#BBBFC4" stroke-width="2"/>
+<text x="195.2" y="173.7" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">1</text>
+<text x="60" y="183.5" font-size="18" fill="#1F2329" font-weight="bold">业务自增</text>
+<text x="60" y="211.5" font-size="18" fill="#1F2329" font-weight="bold">写入</text>
+<text x="60" y="241.1" font-size="14" fill="#646A73">AUTO_INCREMENT</text>
+<text x="60" y="263.1" font-size="14" fill="#646A73">64,000 QPS 顺次</text>
+<text x="60" y="285.1" font-size="14" fill="#646A73">追加</text>
+<rect x="275.2" y="143.2" width="179.2" height="190" rx="12" fill="#FEF1F1" stroke="#F54A45" stroke-width="2" data-role="step"/>
+<circle cx="430.4" cy="169.2" r="13" fill="#FEF1F1" stroke="#F54A45" stroke-width="2"/>
+<text x="430.4" y="173.7" font-size="13" fill="#D83931" font-weight="bold" text-anchor="middle">2</text>
+<text x="295.2" y="183.5" font-size="18" fill="#1F2329" font-weight="bold">命中单一</text>
+<text x="295.2" y="211.5" font-size="18" fill="#1F2329" font-weight="bold">尾片</text>
+<text x="295.2" y="241.1" font-size="14" fill="#646A73">全部落入 [Max, +∞)</text>
+<text x="295.2" y="263.1" font-size="14" fill="#646A73">其余百个分片全闲置</text>
+<rect x="510.4" y="143.2" width="179.2" height="190" rx="12" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1.5" data-role="step"/>
+<circle cx="665.6" cy="169.2" r="13" fill="#FFF1E0" stroke="#FF8800" stroke-width="2"/>
+<text x="665.6" y="173.7" font-size="13" fill="#D46B08" font-weight="bold" text-anchor="middle">3</text>
+<text x="530.4" y="183.5" font-size="18" fill="#1F2329" font-weight="bold">触发被动</text>
+<text x="530.4" y="211.5" font-size="18" fill="#1F2329" font-weight="bold">分裂</text>
+<text x="530.4" y="241.1" font-size="14" fill="#646A73">涨满 96 MiB 一分</text>
+<text x="530.4" y="263.1" font-size="14" fill="#646A73">为二</text>
+<text x="530.4" y="285.1" font-size="14" fill="#646A73">左半历史区间瞬间</text>
+<text x="530.4" y="307.1" font-size="14" fill="#646A73">变冷</text>
+<rect x="745.6" y="143.2" width="179.2" height="190" rx="12" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1.5" data-role="step"/>
+<circle cx="900.8" cy="169.2" r="13" fill="#FEF1F1" stroke="#F54A45" stroke-width="2"/>
+<text x="900.8" y="173.7" font-size="13" fill="#D83931" font-weight="bold" text-anchor="middle">4</text>
+<text x="765.6" y="183.5" font-size="18" fill="#1F2329" font-weight="bold">新尾片继</text>
+<text x="765.6" y="211.5" font-size="18" fill="#1F2329" font-weight="bold">续过载</text>
+<text x="765.6" y="241.1" font-size="14" fill="#646A73">Raftstore 单核</text>
+<text x="765.6" y="263.1" font-size="14" fill="#646A73">100%</text>
+<text x="765.6" y="285.1" font-size="14" fill="#646A73">报 Server Is Busy</text>
+<rect x="980.8" y="143.2" width="179.2" height="190" rx="12" fill="#F0FBEF" stroke="#8EE085" stroke-width="1.5" data-role="step"/>
+<circle cx="1136" cy="169.2" r="13" fill="#E4FAE1" stroke="#34C724" stroke-width="2"/>
+<text x="1136" y="173.7" font-size="13" fill="#2EA121" font-weight="bold" text-anchor="middle">5</text>
+<text x="1000.8" y="183.5" font-size="18" fill="#1F2329" font-weight="bold">前缀哈希</text>
+<text x="1000.8" y="211.5" font-size="18" fill="#1F2329" font-weight="bold">打散</text>
+<text x="1000.8" y="241.1" font-size="14" fill="#646A73">AUTO_RANDOM +</text>
+<text x="1000.8" y="263.1" font-size="14" fill="#646A73">预分裂</text>
+<text x="1000.8" y="285.1" font-size="14" fill="#646A73">均摊至 16/64 个活</text>
+<text x="1000.8" y="307.1" font-size="14" fill="#646A73">跃片</text>
+<polyline points="225.2,238.2 259.2,238.2" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="259.2,232.2 269.2,238.2 259.2,244.2" fill="#8F959E"/>
+<polyline points="460.4,238.2 494.4,238.2" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="494.4,232.2 504.4,238.2 494.4,244.2" fill="#8F959E"/>
+<polyline points="695.6,238.2 729.6,238.2" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="729.6,232.2 739.6,238.2 729.6,244.2" fill="#8F959E"/>
+<polyline points="930.8,238.2 964.8,238.2" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="964.8,232.2 974.8,238.2 964.8,244.2" fill="#8F959E"/>
+<text x="40" y="396" font-size="12" fill="#646A73" data-role="source">来源：TiDB 热点问题排查手册与 CockroachDB 主键设计最佳实践</text>
+</svg>

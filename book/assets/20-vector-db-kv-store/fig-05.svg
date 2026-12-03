@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 568" width="1200" height="568">
+<rect x="0" y="0" width="1200" height="568" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">谓词选择率跌破 1% 时，传统前后置过滤召回双双跳水</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">固定 M=16、候选池 k'=100 的示意基准：ACORN 与租户子图跨越全选择率区间守住 94%+ 召回率</text>
+<text x="40" y="140" font-size="12" fill="#646A73">Recall@10（%）</text>
+<line x1="79.6" y1="452" x2="898.4" y2="452" stroke="#C9CDD4" stroke-width="1"/>
+<text x="69.6" y="456" font-size="12" fill="#646A73" text-anchor="end">0</text>
+<line x1="79.6" y1="392" x2="898.4" y2="392" stroke="#EFF0F1" stroke-width="1"/>
+<text x="69.6" y="396" font-size="12" fill="#646A73" text-anchor="end">25</text>
+<line x1="79.6" y1="332" x2="898.4" y2="332" stroke="#EFF0F1" stroke-width="1"/>
+<text x="69.6" y="336" font-size="12" fill="#646A73" text-anchor="end">50</text>
+<line x1="79.6" y1="272" x2="898.4" y2="272" stroke="#EFF0F1" stroke-width="1"/>
+<text x="69.6" y="276" font-size="12" fill="#646A73" text-anchor="end">75</text>
+<line x1="79.6" y1="212" x2="898.4" y2="212" stroke="#EFF0F1" stroke-width="1"/>
+<text x="69.6" y="216" font-size="12" fill="#646A73" text-anchor="end">100</text>
+<line x1="79.6" y1="152" x2="898.4" y2="152" stroke="#EFF0F1" stroke-width="1"/>
+<text x="69.6" y="156" font-size="12" fill="#646A73" text-anchor="end">125</text>
+<text x="79.6" y="474" font-size="12" fill="#646A73" text-anchor="middle">50%</text>
+<text x="216.1" y="474" font-size="12" fill="#646A73" text-anchor="middle">20%</text>
+<text x="352.5" y="474" font-size="12" fill="#646A73" text-anchor="middle">10%</text>
+<text x="489" y="474" font-size="12" fill="#646A73" text-anchor="middle">5%</text>
+<text x="625.5" y="474" font-size="12" fill="#646A73" text-anchor="middle">1%</text>
+<text x="761.9" y="474" font-size="12" fill="#646A73" text-anchor="middle">0.2%</text>
+<text x="898.4" y="474" font-size="12" fill="#646A73" text-anchor="middle">0.05%</text>
+<text x="489" y="498" font-size="12" fill="#646A73" text-anchor="middle">标量过滤谓词选择率 s（从高到低）</text>
+<polyline points="79.6,216.8 216.1,216.8 352.5,219.2 489,219.2 625.5,221.6 761.9,224 898.4,226.4" fill="none" stroke="#34C724" stroke-width="2.5"/>
+<circle cx="79.6" cy="216.8" r="4" fill="#FFFFFF" stroke="#34C724" stroke-width="2" data-role="series-point"/>
+<text x="87.6" y="206.8" font-size="12" fill="#2EA121" font-weight="bold">98%</text>
+<circle cx="216.1" cy="216.8" r="4" fill="#FFFFFF" stroke="#34C724" stroke-width="2" data-role="series-point"/>
+<text x="216.1" y="204.8" font-size="12" fill="#2EA121" font-weight="bold" text-anchor="middle">98%</text>
+<circle cx="352.5" cy="219.2" r="4" fill="#FFFFFF" stroke="#34C724" stroke-width="2" data-role="series-point"/>
+<text x="352.5" y="207.2" font-size="12" fill="#2EA121" font-weight="bold" text-anchor="middle">97%</text>
+<circle cx="489" cy="219.2" r="4" fill="#FFFFFF" stroke="#34C724" stroke-width="2" data-role="series-point"/>
+<text x="489" y="207.2" font-size="12" fill="#2EA121" font-weight="bold" text-anchor="middle">97%</text>
+<circle cx="625.5" cy="221.6" r="4" fill="#FFFFFF" stroke="#34C724" stroke-width="2" data-role="series-point"/>
+<text x="625.5" y="209.6" font-size="12" fill="#2EA121" font-weight="bold" text-anchor="middle">96%</text>
+<circle cx="761.9" cy="224" r="4" fill="#FFFFFF" stroke="#34C724" stroke-width="2" data-role="series-point"/>
+<text x="761.9" y="212" font-size="12" fill="#2EA121" font-weight="bold" text-anchor="middle">95%</text>
+<circle cx="898.4" cy="226.4" r="4" fill="#FFFFFF" stroke="#34C724" stroke-width="2" data-role="series-point"/>
+<polyline points="79.6,216.8 216.1,221.6 352.5,233.6 489,264.8 625.5,334.4 761.9,394.4 898.4,425.6" fill="none" stroke="#FF8800" stroke-width="2.5"/>
+<circle cx="79.6" cy="216.8" r="4" fill="#FFFFFF" stroke="#FF8800" stroke-width="2" data-role="series-point"/>
+<circle cx="216.1" cy="221.6" r="4" fill="#FFFFFF" stroke="#FF8800" stroke-width="2" data-role="series-point"/>
+<circle cx="352.5" cy="233.6" r="4" fill="#FFFFFF" stroke="#FF8800" stroke-width="2" data-role="series-point"/>
+<circle cx="489" cy="264.8" r="4" fill="#FFFFFF" stroke="#FF8800" stroke-width="2" data-role="series-point"/>
+<circle cx="625.5" cy="334.4" r="4" fill="#FFFFFF" stroke="#FF8800" stroke-width="2" data-role="series-point"/>
+<circle cx="761.9" cy="394.4" r="4" fill="#FFFFFF" stroke="#FF8800" stroke-width="2" data-role="series-point"/>
+<circle cx="898.4" cy="425.6" r="4" fill="#FFFFFF" stroke="#FF8800" stroke-width="2" data-role="series-point"/>
+<polyline points="79.6,216.8 216.1,219.2 352.5,224 489,245.6 625.5,351.2 761.9,432.8 898.4,447.2" fill="none" stroke="#F54A45" stroke-width="2.5"/>
+<circle cx="79.6" cy="216.8" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<circle cx="216.1" cy="219.2" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<circle cx="352.5" cy="224" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<circle cx="489" cy="245.6" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<circle cx="625.5" cy="351.2" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<circle cx="761.9" cy="432.8" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<circle cx="898.4" cy="447.2" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="910.4" y="227.4" font-size="13" fill="#2EA121" font-weight="bold">ACORN / Partition Key 子图</text>
+<text x="910.4" y="243.4" font-size="12" fill="#2EA121">94%</text>
+<text x="910.4" y="430.1" font-size="13" fill="#D46B08" font-weight="bold">朴素前置过滤（图断连）</text>
+<text x="910.4" y="464.1" font-size="13" fill="#D83931" font-weight="bold">后置过滤（Top-100 截断）</text>
+<text x="633.5" y="324.4" font-size="13" fill="#D46B08" font-weight="bold">s=1% 召回 49%</text>
+<text x="40" y="544" font-size="12" fill="#646A73" data-role="source">来源：ACORN (SIGMOD 2024) 过滤退化规律与本文第 2.1 节算例</text>
+</svg>

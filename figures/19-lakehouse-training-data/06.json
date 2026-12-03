@@ -1,0 +1,42 @@
+{
+  "type": "graph",
+  "title": "远端推式 Shuffle 将 1 亿随机小块合并为万路顺序流",
+  "subtitle": "10,000 Map × 10,000 Reduce 100 TB 洗牌场景下，消除本地磁盘 1 MB 随机寻道风暴",
+  "source": "来源：Apache Celeborn / Uber Magnet (VLDB 2020) 架构与本文算例",
+  "stages": [
+    {
+      "name": "Map 阶段",
+      "nodes": [
+        { "id": "m1", "title": "Mapper 1..k", "sub": "生成分桶签名" },
+        { "id": "m2", "title": "Mapper k..10,000", "sub": "内存批次缓冲" }
+      ]
+    },
+    {
+      "name": "传统拉式退化",
+      "nodes": [
+        { "id": "pull", "title": "本地盘 1 亿小块", "sub": "单块 1.0 MB 随机读", "tone": "risk" }
+      ]
+    },
+    {
+      "name": "远端推式聚合",
+      "nodes": [
+        { "id": "push", "title": "Celeborn 集群", "sub": "按分区网络推送汇聚", "tone": "main", "emph": true },
+        { "id": "seq", "title": "10,000 顺序文件", "sub": "每分区 10 GB 追加写", "tone": "good" }
+      ]
+    },
+    {
+      "name": "Reduce 阶段",
+      "nodes": [
+        { "id": "red", "title": "Reducer 去重", "sub": "大块顺序流拉取", "tone": "good" }
+      ]
+    }
+  ],
+  "edges": [
+    { "from": "m1", "to": "pull", "label": "旧路径落盘", "dashed": true },
+    { "from": "m1", "to": "push", "label": "Push 批次" },
+    { "from": "m2", "to": "push", "label": "Push 批次" },
+    { "from": "push", "to": "seq", "label": "同分区合并" },
+    { "from": "seq", "to": "red", "label": "顺序吞吐" },
+    { "from": "pull", "to": "red", "label": "Fetch 超时重算", "dashed": true }
+  ]
+}

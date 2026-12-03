@@ -1,0 +1,39 @@
+{
+  "type": "milestones",
+  "title": "AWS S3 US-EAST-1 索引子系统误摘超量节点，重启全量校验拖长恢复至 4 小时",
+  "subtitle": "复盘 2017 年 2 月 28 日公开事故：一条运维摘流参数手误如何击穿元数据法定容量并触发冷启动瓶颈",
+  "items": [
+    {
+      "when": "09:37 PST",
+      "title": "运维命令参数输错",
+      "lines": ["本意摘除少量慢节点排障计费延迟", "误匹配摘掉大批 Index 子系统实例"],
+      "tone": "risk"
+    },
+    {
+      "when": "09:40 PST",
+      "title": "索引容量跌破服务水线",
+      "lines": ["元数据路由全面失灵，读写返回 5xx", "状态大盘自身依赖 S3 图标而无法更新"],
+      "tone": "risk"
+    },
+    {
+      "when": "11:15 PST",
+      "title": "全子系统冷重启遇安全校验墙",
+      "lines": ["数据增长已远超上次全量重启规模", "启动强制校验元数据完整性耗时漫长"],
+      "tone": "contrast"
+    },
+    {
+      "when": "13:18 PST",
+      "title": "优先恢复读取与删除",
+      "lines": ["关闭部分后台重平衡腾出索引算力", "GET / LIST / DELETE 率先进恢复态"],
+      "tone": "main"
+    },
+    {
+      "when": "13:54 PST",
+      "title": "PUT 全面恢复（历时 4h 17m）",
+      "lines": ["事后拆细 Cell 爆炸半径并禁超比例摘机", "状态页彻底去除对本区域 S3 的自依赖"],
+      "tone": "good",
+      "now": true
+    }
+  ],
+  "source": "来源：AWS Summary of the Amazon S3 Service Disruption in US-EAST-1 (2017-03-02)"
+}

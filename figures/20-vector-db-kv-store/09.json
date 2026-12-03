@@ -1,0 +1,49 @@
+{
+  "type": "tree",
+  "title": "向量检索引擎与推理 KV 缓存池线上异常四路定界树",
+  "subtitle": "按内存溢出、召回率跳水、点查长尾毛刺与首字延迟劣化四类症状定位存储根因",
+  "source": "来源：本文第 6 章排障 Runbook 汇总",
+  "root": {
+    "label": "向量与 KV 池异常",
+    "sub": "先分清精度、容量与尾延迟",
+    "tone": "main",
+    "children": [
+      {
+        "label": "OOM 与构建冻结",
+        "sub": "容量与建索引参数",
+        "tone": "risk",
+        "children": [
+          { "label": "FP32 HNSW 超界", "sub": "切 SQ8 或 DiskANN" },
+          { "label": "PG 构建落盘抖动", "sub": "调高 maintenance_work_mem" }
+        ]
+      },
+      {
+        "label": "Recall@K 骤降",
+        "sub": "过滤断连与近似度",
+        "tone": "contrast",
+        "children": [
+          { "label": "选择率 < 1% 双杀", "sub": "启 Partition Key / ACORN" },
+          { "label": "搜索宽度过窄", "sub": "上调 ef_search 或重排" }
+        ]
+      },
+      {
+        "label": "检索 p99 飙升",
+        "sub": "合并抢核与闪存 GC",
+        "tone": "base",
+        "children": [
+          { "label": "Growing 段积压", "sub": "隔离 IndexNode 绑核" },
+          { "label": "DiskANN 读超时", "sub": "查 NVMe GC 与 IOPS 限流" }
+        ]
+      },
+      {
+        "label": "TTFT 倒挂或乱码",
+        "sub": "KV 传输与哈希契约",
+        "tone": "base",
+        "children": [
+          { "label": "拉取慢于本地重算", "sub": "触发带宽水位熔断回退" },
+          { "label": "前缀块张量错位", "sub": "哈希补齐模型与父块签名" }
+        ]
+      }
+    ]
+  }
+}

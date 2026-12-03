@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 628" width="1200" height="628">
+<rect x="0" y="0" width="1200" height="628" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">单元化数据面分四层治理路由归属与跨区数据分类</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">从七层单元网关染色代转，到底层单元私有表、全局配置表与流式准实时对账协同</text>
+<rect x="40" y="128" width="926.4" height="88" rx="12" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="168.8" font-size="18" fill="#245BDB" font-weight="bold">七层单元网关</text>
+<text x="60" y="190.2" font-size="12" fill="#646A73">路由与染色</text>
+<rect x="217.6" y="144" width="236.3" height="56" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="layer-chip"/>
+<text x="335.7" y="167" font-size="14" fill="#1F2329" text-anchor="middle">uid_hash 归属表</text>
+<text x="335.7" y="187" font-size="12" fill="#646A73" text-anchor="middle">秒级热更新版本号</text>
+<rect x="465.9" y="144" width="236.3" height="56" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="layer-chip"/>
+<text x="584" y="167" font-size="14" fill="#1F2329" text-anchor="middle">跑偏代转 1 RTT</text>
+<text x="584" y="187" font-size="12" fill="#646A73" text-anchor="middle">30–150 ms 跨区归位</text>
+<rect x="714.1" y="144" width="236.3" height="56" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="layer-chip"/>
+<text x="832.3" y="167" font-size="14" fill="#1F2329" text-anchor="middle">透传 cell_id</text>
+<text x="832.3" y="187" font-size="12" fill="#646A73" text-anchor="middle">防下游跨区穿回</text>
+<polyline points="503.2,219 503.2,231" fill="none" stroke="#8F959E" stroke-width="1.5"/>
+<polygon points="497.2,231 503.2,241 509.2,231" fill="#8F959E"/>
+<rect x="40" y="244" width="926.4" height="88" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="284.8" font-size="18" fill="#646A73" font-weight="bold">单元应用服务</text>
+<text x="60" y="306.2" font-size="12" fill="#646A73">本区闭环</text>
+<rect x="217.6" y="260" width="236.3" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="335.7" y="283" font-size="14" fill="#1F2329" text-anchor="middle">无状态业务实例</text>
+<text x="335.7" y="303" font-size="12" fill="#646A73" text-anchor="middle">强制只连本单元库</text>
+<rect x="465.9" y="260" width="236.3" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="584" y="283" font-size="14" fill="#1F2329" text-anchor="middle">本地配置只读池</text>
+<text x="584" y="303" font-size="12" fill="#646A73" text-anchor="middle">毫秒级命中全局表</text>
+<rect x="714.1" y="260" width="236.3" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="832.3" y="283" font-size="14" fill="#1F2329" text-anchor="middle">单元禁写阀门</text>
+<text x="832.3" y="303" font-size="12" fill="#646A73" text-anchor="middle">切流窗口秒级冻结</text>
+<polyline points="503.2,335 503.2,347" fill="none" stroke="#8F959E" stroke-width="1.5"/>
+<polygon points="497.2,347 503.2,357 509.2,347" fill="#8F959E"/>
+<rect x="40" y="360" width="926.4" height="88" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="400.8" font-size="18" fill="#646A73" font-weight="bold">四类数据分治</text>
+<text x="60" y="422.2" font-size="12" fill="#646A73">按写模式隔离</text>
+<rect x="217.6" y="376" width="236.3" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="335.7" y="399" font-size="14" fill="#1F2329" text-anchor="middle">单元私有表</text>
+<text x="335.7" y="419" font-size="12" fill="#646A73" text-anchor="middle">＜ 2 ms 本地独占写</text>
+<rect x="465.9" y="376" width="236.3" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="584" y="399" font-size="14" fill="#1F2329" text-anchor="middle">全局广播配置表</text>
+<text x="584" y="419" font-size="12" fill="#646A73" text-anchor="middle">单中心写异步分发</text>
+<rect x="714.1" y="376" width="236.3" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="832.3" y="399" font-size="14" fill="#1F2329" text-anchor="middle">跨单元交互状态</text>
+<text x="832.3" y="419" font-size="12" fill="#646A73" text-anchor="middle">Outbox 异步投递</text>
+<polyline points="503.2,451 503.2,463" fill="none" stroke="#8F959E" stroke-width="1.5"/>
+<polygon points="497.2,463 503.2,473 509.2,463" fill="#8F959E"/>
+<rect x="40" y="476" width="926.4" height="88" rx="12" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="516.8" font-size="18" fill="#D46B08" font-weight="bold">复制与对账层</text>
+<text x="60" y="538.2" font-size="12" fill="#646A73">CDC 与兜底</text>
+<rect x="217.6" y="492" width="236.3" height="56" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="layer-chip"/>
+<text x="335.7" y="515" font-size="14" fill="#1F2329" text-anchor="middle">CDC 双向增量流</text>
+<text x="335.7" y="535" font-size="12" fill="#646A73" text-anchor="middle">ClusterID 防回环</text>
+<rect x="465.9" y="492" width="236.3" height="56" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="layer-chip"/>
+<text x="584" y="515" font-size="14" fill="#1F2329" text-anchor="middle">水位探针门禁</text>
+<text x="584" y="535" font-size="12" fill="#646A73" text-anchor="middle">切流校验 RPO = 0</text>
+<rect x="714.1" y="492" width="236.3" height="56" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="layer-chip"/>
+<text x="832.3" y="515" font-size="14" fill="#1F2329" text-anchor="middle">准实时流式对账</text>
+<text x="832.3" y="535" font-size="12" fill="#646A73" text-anchor="middle">5 s 复核 + 树校验</text>
+<rect x="978.4" y="128" width="181.6" height="436" rx="12" fill="#F0FBEF" stroke="#8EE085" stroke-width="1.5" data-role="side"/>
+<text x="1069.2" y="162" font-size="18" fill="#2EA121" font-weight="bold" text-anchor="middle">四个数据维度</text>
+<rect x="994.4" y="184" width="149.6" height="44" rx="8" fill="#FFFFFF" stroke="#8EE085" stroke-width="1"/>
+<text x="1069.2" y="211" font-size="14" fill="#1F2329" text-anchor="middle">持久与事务</text>
+<rect x="994.4" y="238" width="149.6" height="44" rx="8" fill="#FFFFFF" stroke="#8EE085" stroke-width="1"/>
+<text x="1069.2" y="265" font-size="14" fill="#1F2329" text-anchor="middle">复制与共识</text>
+<rect x="994.4" y="292" width="149.6" height="44" rx="8" fill="#FFFFFF" stroke="#8EE085" stroke-width="1"/>
+<text x="1069.2" y="319" font-size="14" fill="#1F2329" text-anchor="middle">吞吐与放大</text>
+<rect x="994.4" y="346" width="149.6" height="44" rx="8" fill="#FFFFFF" stroke="#8EE085" stroke-width="1"/>
+<text x="1069.2" y="373" font-size="14" fill="#1F2329" text-anchor="middle">分片与恢复</text>
+<text x="40" y="604" font-size="12" fill="#646A73" data-role="source">来源：AWS Well-Architected Cell-Based 指南与 Debezium 架构整理</text>
+</svg>

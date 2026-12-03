@@ -1,0 +1,52 @@
+{
+  "type": "table",
+  "title": "RF=3 下须配齐 acks=all、min.insync=2 与禁脏选主才零丢数",
+  "subtitle": "三副本（RF=3）集群在不同确认级别、最小同步副本数与选主策略下的 RPO 与可用性契约对比",
+  "source": "来源：Apache Kafka Broker & Producer Configuration Reference",
+  "columns": [
+    "参数组合（RF=3）",
+    "Broker 返回成功条件",
+    "单节点掉电 RPO",
+    "容忍故障节点数",
+    "线上典型风险"
+  ],
+  "rows": [
+    [
+      "acks=0",
+      "写入客户端 Socket 缓冲区即返",
+      { "text": "在途批次全丢", "tone": "risk" },
+      "2 节点（无持久保证）",
+      "网卡闪断或 Broker 队列满时静默丢数"
+    ],
+    [
+      "acks=1",
+      "仅 Leader 写入本地页缓存即返",
+      { "text": "丢数秒未复制尾部", "tone": "risk" },
+      "2 节点（有损切主）",
+      "Leader 在 Follower 拉取前崩溃即丢已确认消息"
+    ],
+    [
+      "acks=all + min.isr=1",
+      "等待当前 ISR（可退化至仅剩 1 副本）",
+      { "text": "孤岛单副本挂则丢", "tone": "contrast" },
+      "2 节点（退化同 acks=1）",
+      "两从掉出 ISR 后丧失多副本冗余保护"
+    ],
+    [
+      "acks=all + min.isr=2 + unclean=true",
+      "至少 2 个 ISR 副本写成功，允许脏选主",
+      { "text": "双挂脏恢复截断丢数", "tone": "risk" },
+      "1 节点无损 / 双挂有损",
+      "落后非 ISR 副本升主，抹除已提交位点"
+    ],
+    [
+      "acks=all + min.isr=2 + unclean=false",
+      "至少 2 个 ISR 副本追加成功，禁脏选主",
+      { "text": "RPO = 0（宁停不脏）", "tone": "good", "bold": true },
+      "1 节点故障零丢数",
+      "同时挂 2 节点时拒写报 NotEnoughReplicas"
+    ]
+  ],
+  "highlight_row": 4,
+  "tone": "good"
+}

@@ -1,0 +1,46 @@
+{
+  "type": "graph",
+  "title": "统计信息失真经基数误判放大万倍，诱发嵌套循环全表级灾难",
+  "subtitle": "从左至右拆解四类常见统计失真怎样欺骗基于代价的优化器（CBO）并击穿缓冲池",
+  "source": "来源：Leis et al. How Good Are Query Optimizers, Really? (PVLDB 2015) 与生产案例整理",
+  "stages": [
+    {
+      "name": "四类统计失真源",
+      "nodes": [
+        { "id": "skew", "title": "长尾倾斜大租户", "sub": "高频值漏采样或桶精度不够", "tone": "base" },
+        { "id": "corr", "title": "多列强相关条件", "sub": "独立假设 0.01×0.01 连乘过小", "tone": "base" },
+        { "id": "empty", "title": "空表突发灌入数据", "sub": "统计仍停留在 0 行旧快照", "tone": "contrast" },
+        { "id": "peek", "title": "绑定变量首参窥探", "sub": "小客户首查生成缓存计划", "tone": "contrast" }
+      ]
+    },
+    {
+      "name": "基数与代价坍塌",
+      "nodes": [
+        { "id": "card", "title": "估算行数严重偏小", "sub": "真实 500,000 行误估为 50 行", "tone": "contrast", "emph": true }
+      ]
+    },
+    {
+      "name": "算子与索引跳变",
+      "nodes": [
+        { "id": "nlj", "title": "误选 Nested Loop", "sub": "小表假象致百万次随机回表", "tone": "risk" },
+        { "id": "idx", "title": "误选低效排序索引", "sub": "LIMIT 诱导扫千万级无关行", "tone": "risk" }
+      ]
+    },
+    {
+      "name": "存储引擎过载",
+      "nodes": [
+        { "id": "melt", "title": "Latch 争用与池耗尽", "sub": "耗时从 5 ms 飙至 45 s 拖垮全库", "tone": "risk", "emph": true }
+      ]
+    }
+  ],
+  "edges": [
+    { "from": "skew", "to": "card" },
+    { "from": "corr", "to": "card" },
+    { "from": "empty", "to": "card" },
+    { "from": "peek", "to": "card" },
+    { "from": "card", "to": "nlj" },
+    { "from": "card", "to": "idx" },
+    { "from": "nlj", "to": "melt" },
+    { "from": "idx", "to": "melt" }
+  ]
+}

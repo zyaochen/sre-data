@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 628" width="1200" height="628">
+<rect x="0" y="0" width="1200" height="628" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">大 Key 与 500,000 QPS 热 Key 靠拆分加盐与客户端 L1 逐层消峰</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">在 100 分片集群中避免单核 CPU 100% 或 10 Gbps 网卡打满的四层治理防线</text>
+<rect x="40" y="128" width="1120" height="88" rx="12" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="168.8" font-size="18" fill="#245BDB" font-weight="bold">客户端本地 L1</text>
+<text x="60" y="190.2" font-size="12" fill="#646A73">吸收极热读</text>
+<rect x="232.1" y="144" width="296" height="56" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="layer-chip"/>
+<text x="380.1" y="167" font-size="14" fill="#1F2329" text-anchor="middle">进程内 TinyLFU</text>
+<text x="380.1" y="187" font-size="12" fill="#646A73" text-anchor="middle">就地消化 500,000 QPS</text>
+<rect x="540.1" y="144" width="296" height="56" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="layer-chip"/>
+<text x="688.1" y="167" font-size="14" fill="#1F2329" text-anchor="middle">CLIENT TRACKING</text>
+<text x="688.1" y="187" font-size="12" fill="#646A73" text-anchor="middle">RESP3 BCAST 毫秒失效</text>
+<rect x="848" y="144" width="296" height="56" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="layer-chip"/>
+<text x="996" y="167" font-size="14" fill="#1F2329" text-anchor="middle">短 TTL 硬兜底</text>
+<text x="996" y="187" font-size="12" fill="#646A73" text-anchor="middle">2–5 s 防失联陈旧读</text>
+<polyline points="600,219 600,231" fill="none" stroke="#8F959E" stroke-width="1.5"/>
+<polygon points="594,231 600,241 606,231" fill="#8F959E"/>
+<rect x="40" y="244" width="1120" height="88" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="284.8" font-size="18" fill="#646A73" font-weight="bold">分桶与加盐层</text>
+<text x="60" y="306.2" font-size="12" fill="#646A73">打散单槽热点</text>
+<rect x="232.1" y="260" width="296" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="380.1" y="283" font-size="14" fill="#1F2329" text-anchor="middle">热键副本加盐</text>
+<text x="380.1" y="303" font-size="12" fill="#646A73" text-anchor="middle">key#0..15 摊至 16 分片</text>
+<rect x="540.1" y="260" width="296" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="688.1" y="283" font-size="14" fill="#1F2329" text-anchor="middle">大 Hash 拆桶</text>
+<text x="688.1" y="303" font-size="12" fill="#646A73" text-anchor="middle">100 万字段拆 1,000 桶</text>
+<rect x="848" y="260" width="296" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="996" y="283" font-size="14" fill="#1F2329" text-anchor="middle">HSCAN 游标分页</text>
+<text x="996" y="303" font-size="12" fill="#646A73" text-anchor="middle">每次 100 项禁全量读</text>
+<polyline points="600,335 600,347" fill="none" stroke="#8F959E" stroke-width="1.5"/>
+<polygon points="594,347 600,357 606,347" fill="#8F959E"/>
+<rect x="40" y="360" width="1120" height="88" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="400.8" font-size="18" fill="#646A73" font-weight="bold">Redis 分片层</text>
+<text x="60" y="422.2" font-size="12" fill="#646A73">100 分片池</text>
+<rect x="232.1" y="376" width="296" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="380.1" y="399" font-size="14" fill="#1F2329" text-anchor="middle">String ＜= 10 KiB</text>
+<text x="380.1" y="419" font-size="12" fill="#646A73" text-anchor="middle">超限压缩或拆分存储</text>
+<rect x="540.1" y="376" width="296" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="688.1" y="399" font-size="14" fill="#1F2329" text-anchor="middle">集合 ＜= 5,000 项</text>
+<text x="688.1" y="419" font-size="12" fill="#646A73" text-anchor="middle">防退化为哈希表慢扫</text>
+<rect x="848" y="376" width="296" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="996" y="399" font-size="14" fill="#1F2329" text-anchor="middle">lazyfree 四项全开</text>
+<text x="996" y="419" font-size="12" fill="#646A73" text-anchor="middle">驱逐与过期全部异步化</text>
+<polyline points="600,451 600,463" fill="none" stroke="#8F959E" stroke-width="1.5"/>
+<polygon points="594,463 600,473 606,463" fill="#8F959E"/>
+<rect x="40" y="476" width="1120" height="88" rx="12" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="516.8" font-size="18" fill="#D46B08" font-weight="bold">旁路观测护栏</text>
+<text x="60" y="538.2" font-size="12" fill="#646A73">秒级定位倾斜</text>
+<rect x="232.1" y="492" width="296" height="56" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="layer-chip"/>
+<text x="380.1" y="515" font-size="14" fill="#1F2329" text-anchor="middle">旁路抓包 Top-K</text>
+<text x="380.1" y="535" font-size="12" fill="#646A73" text-anchor="middle">Count-Min Sketch 识热键</text>
+<rect x="540.1" y="492" width="296" height="56" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="layer-chip"/>
+<text x="688.1" y="515" font-size="14" fill="#1F2329" text-anchor="middle">从库 --bigkeys</text>
+<text x="688.1" y="535" font-size="12" fill="#646A73" text-anchor="middle">MEMORY USAGE 离线巡检</text>
+<rect x="848" y="492" width="296" height="56" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="layer-chip"/>
+<text x="996" y="515" font-size="14" fill="#1F2329" text-anchor="middle">allkeys-lfu 策略</text>
+<text x="996" y="535" font-size="12" fill="#646A73" text-anchor="middle">OBJECT FREQ 读热度值</text>
+<text x="40" y="604" font-size="12" fill="#646A73" data-role="source">来源：Redis Client-side Caching 规范与高并发缓存分片工程实践</text>
+</svg>

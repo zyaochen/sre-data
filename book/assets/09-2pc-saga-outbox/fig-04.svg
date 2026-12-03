@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 420" width="1200" height="420">
+<rect x="0" y="0" width="1200" height="420" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">应用层双写无论先提交库还是先发消息都有丢单盲区</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">数据库与消息队列分属两个独立持久域，应用进程在两步之间崩溃或回滚必然破坏状态原子性</text>
+<text x="144" y="162.2" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">业务请求</text>
+<text x="448" y="162.2" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">第一步写入</text>
+<text x="752" y="162.2" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">异常中断窗口</text>
+<text x="1056" y="162.2" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">永久不一致态</text>
+<polyline points="252,252.2 293,252.2 293,209.7 330,209.7" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="330,203.7 340,209.7 330,215.7" fill="#8F959E"/>
+<polyline points="252,252.2 293,252.2 293,294.7 330,294.7" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="330,288.7 340,294.7 330,300.7" fill="#8F959E"/>
+<polyline points="556,209.7 634,209.7" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="634,203.7 644,209.7 634,215.7" fill="#8F959E"/>
+<polyline points="556,294.7 634,294.7" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="634,288.7 644,294.7 634,300.7" fill="#8F959E"/>
+<polyline points="860,209.7 938,209.7" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="938,203.7 948,209.7 938,215.7" fill="#8F959E"/>
+<polyline points="860,294.7 938,294.7" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="938,288.7 948,294.7 938,300.7" fill="#8F959E"/>
+<rect x="40" y="219.7" width="208" height="65" rx="8" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="node"/>
+<text x="144" y="247.6" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">订单支付请求</text>
+<text x="144" y="267.4" font-size="12" fill="#646A73" text-anchor="middle">需改库并通知下游</text>
+<rect x="344" y="177.2" width="208" height="65" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="node"/>
+<text x="448" y="205.1" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">路径 A：先提交 DB</text>
+<text x="448" y="224.9" font-size="12" fill="#646A73" text-anchor="middle">COMMIT 已落盘生效</text>
+<rect x="344" y="262.2" width="208" height="65" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="node"/>
+<text x="448" y="290.1" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">路径 B：先发 Kafka</text>
+<text x="448" y="309.9" font-size="12" fill="#646A73" text-anchor="middle">Broker 已确认接收</text>
+<rect x="648" y="177.2" width="208" height="65" rx="8" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1.5" data-role="node"/>
+<text x="752" y="205.1" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">发 MQ 前宕机</text>
+<text x="752" y="224.9" font-size="12" fill="#646A73" text-anchor="middle">OOM / 网络闪断</text>
+<rect x="648" y="262.2" width="208" height="65" rx="8" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1.5" data-role="node"/>
+<text x="752" y="290.1" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">DB 提交失败回滚</text>
+<text x="752" y="309.9" font-size="12" fill="#646A73" text-anchor="middle">唯一键冲突 / 死锁</text>
+<rect x="952" y="177.2" width="208" height="65" rx="8" fill="#FEF1F1" stroke="#F54A45" stroke-width="2" data-role="node"/>
+<text x="1056" y="205.1" font-size="14" fill="#D83931" font-weight="bold" text-anchor="middle">静默漏单</text>
+<text x="1056" y="224.9" font-size="12" fill="#646A73" text-anchor="middle">已扣款却永不发货</text>
+<rect x="952" y="262.2" width="208" height="65" rx="8" fill="#FEF1F1" stroke="#F54A45" stroke-width="2" data-role="node"/>
+<text x="1056" y="290.1" font-size="14" fill="#D83931" font-weight="bold" text-anchor="middle">幽灵消息</text>
+<text x="1056" y="309.9" font-size="12" fill="#646A73" text-anchor="middle">未成单却触发发货</text>
+<text x="311.5" y="200.7" font-size="12" fill="#646A73" text-anchor="middle">写法一</text>
+<text x="311.5" y="312.7" font-size="12" fill="#646A73" text-anchor="middle">写法二</text>
+<text x="595" y="200.7" font-size="12" fill="#646A73" text-anchor="middle">崩溃窗口</text>
+<text x="595" y="285.7" font-size="12" fill="#646A73" text-anchor="middle">回滚窗口</text>
+<text x="899" y="200.7" font-size="12" fill="#646A73" text-anchor="middle">无事件发出</text>
+<text x="899" y="285.7" font-size="12" fill="#646A73" text-anchor="middle">消息撤不回</text>
+<text x="40" y="396" font-size="12" fill="#646A73" data-role="source">来源：Microservices Patterns（Richardson, 2018）双写反模式归纳</text>
+</svg>

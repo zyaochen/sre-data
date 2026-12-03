@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 457" width="1200" height="457">
+<rect x="0" y="0" width="1200" height="457" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">不对称分区 A 通 B、B 通 C、A 断 C 会触发连环抢主活锁</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">A 与 C 断连却都能经桥接节点 B 凑够 2/3 多数派，未加租约护栏时会乒乓抢夺主权</text>
+<text x="180" y="143" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">桥接拓扑故障</text>
+<text x="600" y="143" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">乒乓抢主活锁</text>
+<text x="1020" y="143" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">破局护栏机制</text>
+<polyline points="294,190.5 427.7,190.5 427.7,233 476,233" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="476,227 486,233 476,239" fill="#8F959E"/>
+<polyline points="294,275.5 346.3,275.5 346.3,233 476,233" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="476,227 486,233 476,239" fill="#8F959E"/>
+<polyline points="294,275.5 346.3,275.5 346.3,318 476,318" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="476,312 486,318 476,324" fill="#8F959E"/>
+<polyline points="294,360.5 387,360.5 387,318 476,318" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="476,312 486,318 476,324" fill="#8F959E"/>
+<polyline points="714,233 896,233" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="896,227 906,233 896,239" fill="#8F959E"/>
+<polyline points="714,318 896,318" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="896,312 906,318 896,324" fill="#8F959E"/>
+<rect x="70" y="158" width="220" height="65" rx="8" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="node"/>
+<text x="180" y="185.9" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">节点 A（原主）</text>
+<text x="180" y="205.7" font-size="12" fill="#646A73" text-anchor="middle">A 与 C 链路全断</text>
+<rect x="70" y="243" width="220" height="65" rx="8" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1.5" data-role="node"/>
+<text x="180" y="270.9" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">桥接节点 B</text>
+<text x="180" y="290.7" font-size="12" fill="#646A73" text-anchor="middle">双向连通 A 与 C</text>
+<rect x="70" y="328" width="220" height="65" rx="8" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1.5" data-role="node"/>
+<text x="180" y="355.9" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">节点 C（挑战者）</text>
+<text x="180" y="375.7" font-size="12" fill="#646A73" text-anchor="middle">收不到 A 的心跳</text>
+<rect x="490" y="200.5" width="220" height="65" rx="8" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1.5" data-role="node"/>
+<text x="600" y="228.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">A 超时反抢 B</text>
+<text x="600" y="248.2" font-size="12" fill="#646A73" text-anchor="middle">A 升 Term 夺回主权</text>
+<rect x="490" y="285.5" width="220" height="65" rx="8" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1.5" data-role="node"/>
+<text x="600" y="313.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">C 拉走 B 选票</text>
+<text x="600" y="333.2" font-size="12" fill="#646A73" text-anchor="middle">无租约时抢主成功</text>
+<rect x="910" y="200.5" width="220" height="65" rx="8" fill="#F0FBEF" stroke="#8EE085" stroke-width="1.5" data-role="node"/>
+<text x="1020" y="228.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">主动让位桥接点</text>
+<text x="1020" y="248.2" font-size="12" fill="#646A73" text-anchor="middle">禅让全连通节点 B</text>
+<rect x="910" y="285.5" width="220" height="65" rx="8" fill="#E4FAE1" stroke="#34C724" stroke-width="2" data-role="node"/>
+<text x="1020" y="313.4" font-size="14" fill="#2EA121" font-weight="bold" text-anchor="middle">Pre-Vote 租约拒票</text>
+<text x="1020" y="333.2" font-size="12" fill="#646A73" text-anchor="middle">B 见主存活拒投 C</text>
+<text x="40" y="433" font-size="12" fill="#646A73" data-role="source">来源：Alquraan et al. USENIX OSDI 2018 与 Ongaro 博士论文 §6.2</text>
+</svg>

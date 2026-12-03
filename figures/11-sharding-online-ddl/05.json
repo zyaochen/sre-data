@@ -1,0 +1,25 @@
+{
+  "type": "sequence",
+  "title": "一条未提交长查询借 MDL 排他锁在 3 秒内堵死全表",
+  "subtitle": "MDL 排他锁优先级高于共享读写锁，一旦排在长事务后面，后续全部正常读写瞬间陪葬",
+  "source": "来源：MySQL 8.0 Metadata Locking 官方文档与线上锁阻塞复盘",
+  "actors": [
+    { "name": "慢查询会话 A", "sub": "未提交事务 60 s", "tone": "contrast" },
+    { "name": "MDL 锁调度器", "sub": "排他锁高优插队", "tone": "risk" },
+    { "name": "变更会话 B", "sub": "0.1 s 加列 DDL", "tone": "main" },
+    { "name": "业务会话群 C", "sub": "1000 QPS 读写", "tone": "base" }
+  ],
+  "sections": [
+    { "at": 0, "label": "T=0 s：长查询持有共享读锁未释放" },
+    { "at": 2, "label": "T=10 s：DDL 请求排他锁进入队列头部阻塞" },
+    { "at": 4, "label": "T=10–13 s：3000 个后续读写连接全部被拦截" }
+  ],
+  "messages": [
+    { "from": "慢查询会话 A", "to": "MDL 锁调度器", "text": "BEGIN; SELECT 大表 (获 SHARED_READ)" },
+    { "from": "MDL 锁调度器", "to": "慢查询会话 A", "text": "授予读锁，事务挂起未 COMMIT", "reply": true },
+    { "from": "变更会话 B", "to": "MDL 锁调度器", "text": "ALTER TABLE 请求 EXCLUSIVE 锁" },
+    { "from": "MDL 锁调度器", "to": "变更会话 B", "text": "受阻于会话 A，挂在等待队列最前端", "reply": true },
+    { "from": "业务会话群 C", "to": "MDL 锁调度器", "text": "常规 SELECT / INSERT 请求共享锁" },
+    { "from": "MDL 锁调度器", "to": "业务会话群 C", "text": "排在 EXCLUSIVE 之后，3 s 积压 3000 线程", "reply": true }
+  ]
+}

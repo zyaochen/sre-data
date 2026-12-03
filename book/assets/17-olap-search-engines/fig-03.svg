@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 634" width="1200" height="634">
+<rect x="0" y="0" width="1200" height="634" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">高频微批写入击穿 300 Parts 水线，触发慢写节流至拒绝</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">单分片每写一批生成独立 Part，产速超过后台归并速率时依次跨过 150 延迟线与 300 拒写线</text>
+<rect x="40" y="128" width="1120" height="46" rx="8" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1" data-role="callout"/>
+<rect x="40" y="128" width="4" height="46" rx="2" fill="#3370FF"/>
+<text x="60" y="155.9" font-size="14" fill="#245BDB" font-weight="bold">排障红线：</text>
+<text x="148" y="155.9" font-size="14" fill="#1F2329">严禁盲目把 parts_to_throw_insert 调至数千，数千碎 Part 会让 SELECT 打开上万文件句柄并耗尽目录元数据内存</text>
+<rect x="40" y="198" width="336" height="158" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="step"/>
+<circle cx="352" cy="224" r="13" fill="#F5F6F7" stroke="#BBBFC4" stroke-width="2"/>
+<text x="352" y="228.5" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">1</text>
+<text x="60" y="238.3" font-size="18" fill="#1F2329" font-weight="bold">高频微批直写</text>
+<text x="60" y="275.1" font-size="26" fill="#646A73" font-weight="bold">200 Parts/s</text>
+<text x="60" y="307.9" font-size="14" fill="#646A73">每秒 200 次单批 100 行</text>
+<text x="60" y="329.9" font-size="14" fill="#646A73">每秒新产 200 个碎 Part</text>
+<rect x="432" y="198" width="336" height="158" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="step"/>
+<circle cx="744" cy="224" r="13" fill="#F5F6F7" stroke="#BBBFC4" stroke-width="2"/>
+<text x="744" y="228.5" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">2</text>
+<text x="452" y="238.3" font-size="18" fill="#1F2329" font-weight="bold">后台归并饱和</text>
+<text x="452" y="275.1" font-size="26" fill="#646A73" font-weight="bold">WAF ＞ 10x</text>
+<text x="452" y="307.9" font-size="14" fill="#646A73">合并线程池满载重写列块</text>
+<text x="452" y="329.9" font-size="14" fill="#646A73">写放大飙升但净减少赶不上</text>
+<rect x="824" y="198" width="336" height="158" rx="12" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1.5" data-role="step"/>
+<circle cx="1136" cy="224" r="13" fill="#FFF1E0" stroke="#FF8800" stroke-width="2"/>
+<text x="1136" y="228.5" font-size="13" fill="#D46B08" font-weight="bold" text-anchor="middle">3</text>
+<text x="844" y="238.3" font-size="18" fill="#1F2329" font-weight="bold">跨过 150 节流线</text>
+<text x="844" y="275.1" font-size="26" fill="#D46B08" font-weight="bold">最高延迟 1 s</text>
+<text x="844" y="307.9" font-size="14" fill="#646A73">parts_to_delay_insert=150</text>
+<text x="844" y="329.9" font-size="14" fill="#646A73">插入被人为注入指数级休眠</text>
+<rect x="40" y="412" width="336" height="158" rx="12" fill="#FEF1F1" stroke="#F54A45" stroke-width="2" data-role="step"/>
+<circle cx="352" cy="438" r="13" fill="#FEF1F1" stroke="#F54A45" stroke-width="2"/>
+<text x="352" y="442.5" font-size="13" fill="#D83931" font-weight="bold" text-anchor="middle">4</text>
+<text x="60" y="452.3" font-size="18" fill="#1F2329" font-weight="bold">触碰 300 拒写墙</text>
+<text x="60" y="489.1" font-size="26" fill="#D83931" font-weight="bold">Code: 252</text>
+<text x="60" y="521.9" font-size="14" fill="#646A73">parts_to_throw_insert=300</text>
+<text x="60" y="543.9" font-size="14" fill="#646A73">抛出 Too many parts 异常</text>
+<rect x="432" y="412" width="336" height="158" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="step"/>
+<circle cx="744" cy="438" r="13" fill="#F5F6F7" stroke="#BBBFC4" stroke-width="2"/>
+<text x="744" y="442.5" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">5</text>
+<text x="452" y="452.3" font-size="18" fill="#1F2329" font-weight="bold">客户端重试堆积</text>
+<text x="452" y="489.1" font-size="26" fill="#646A73" font-weight="bold">级联阻塞</text>
+<text x="452" y="521.9" font-size="14" fill="#646A73">无退避重试继续冲击协调器</text>
+<text x="452" y="543.9" font-size="14" fill="#646A73">上游队列堆积蔓延全链路</text>
+<rect x="824" y="412" width="336" height="158" rx="12" fill="#F0FBEF" stroke="#8EE085" stroke-width="1.5" data-role="step"/>
+<circle cx="1136" cy="438" r="13" fill="#E4FAE1" stroke="#34C724" stroke-width="2"/>
+<text x="1136" y="442.5" font-size="13" fill="#2EA121" font-weight="bold" text-anchor="middle">6</text>
+<text x="844" y="452.3" font-size="18" fill="#1F2329" font-weight="bold">攒批或异步收敛</text>
+<text x="844" y="489.1" font-size="26" fill="#2EA121" font-weight="bold">＜ 50 Parts</text>
+<text x="844" y="521.9" font-size="14" fill="#646A73">攒够 10,000–100,000 行/批</text>
+<text x="844" y="543.9" font-size="14" fill="#646A73">或开 async_insert=1 聚合</text>
+<polyline points="382,277 416,277" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="416,271 426,277 416,283" fill="#8F959E"/>
+<polyline points="774,277 808,277" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="808,271 818,277 808,283" fill="#8F959E"/>
+<polyline points="992,360 992,384 208,384 208,398" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="202,398 208,408 214,398" fill="#8F959E"/>
+<polyline points="382,491 416,491" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="416,485 426,491 416,497" fill="#8F959E"/>
+<polyline points="774,491 808,491" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="808,485 818,491 808,497" fill="#8F959E"/>
+<text x="40" y="610" font-size="12" fill="#646A73" data-role="source">来源：ClickHouse MergeTree Settings 文档与 Cloudflare 日志入库实践</text>
+</svg>

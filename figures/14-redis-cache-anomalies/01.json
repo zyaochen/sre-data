@@ -1,0 +1,41 @@
+{
+  "type": "graph",
+  "title": "Redis I/O 多线程仅卸载收发包，命令执行一旦阻塞仍卡死全核",
+  "subtitle": "Redis 6.0+ / Valkey 多线程读写 Socket，但内存状态机修改在主事件循环严格串行",
+  "source": "来源：Redis 7.2 / Valkey 8.0 事件循环与 bio 后台线程源码架构",
+  "stages": [
+    {
+      "name": "并发连接接入",
+      "nodes": [
+        { "id": "cli", "title": "万级客户端", "sub": "epoll_wait 多路复用", "tone": "base" }
+      ]
+    },
+    {
+      "name": "I/O 读写线程池",
+      "nodes": [
+        { "id": "ior", "title": "并行读与解析", "sub": "io-threads 4 拆请求", "tone": "main" },
+        { "id": "iow", "title": "并行写回包", "sub": "分担大流量 Socket 写", "tone": "main" }
+      ]
+    },
+    {
+      "name": "单线程串行咽喉",
+      "nodes": [
+        { "id": "main", "title": "主线程执行器", "sub": "O(N) 慢命令 / Lua / DEL", "tone": "risk", "emph": true },
+        { "id": "sys", "title": "系统调用阻塞", "sub": "fork 拷页表 / 慢盘 write", "tone": "risk" }
+      ]
+    },
+    {
+      "name": "bio 异步卸载池",
+      "nodes": [
+        { "id": "bio", "title": "lazyfree 与刷盘", "sub": "UNLINK / everysec fsync", "tone": "good" }
+      ]
+    }
+  ],
+  "edges": [
+    { "from": "cli", "to": "ior", "label": "RESP 请求" },
+    { "from": "ior", "to": "main", "label": "命令队列" },
+    { "from": "main", "to": "iow", "label": "写缓冲区" },
+    { "from": "main", "to": "sys", "label": "同步陷阱" },
+    { "from": "main", "to": "bio", "label": "异步摘除" }
+  ]
+}

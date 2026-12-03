@@ -1,0 +1,28 @@
+{
+  "type": "sequence",
+  "title": "Raft Figure 8 陷阱：按副本数直接提交旧任期日志会被新主覆盖",
+  "subtitle": "S1 在 Term 4 把旧条目 (index=2, term=2) 复制满 3 台，若未追加 Term 4 新条目即提交将被 S5 抹除",
+  "source": "来源：Ongaro & Ousterhout USENIX ATC 2014 Figure 8 (§5.4.2)",
+  "actors": [
+    { "name": "S1", "sub": "Term 2 / 4 主", "tone": "main" },
+    { "name": "S2", "sub": "跟随节点" },
+    { "name": "S3", "sub": "摇摆节点", "tone": "contrast" },
+    { "name": "S4", "sub": "跟随节点" },
+    { "name": "S5", "sub": "Term 3 / 5 主", "tone": "risk" }
+  ],
+  "sections": [
+    { "at": 0, "label": "阶段一：旧任期交替留下冲突未提交条目" },
+    { "at": 3, "label": "阶段二：若按副本数直接提交旧任期日志将引发覆写" },
+    { "at": 6, "label": "阶段三：Raft 正解——仅靠本任期 no-op 条目间接锁定历史" }
+  ],
+  "messages": [
+    { "from": "S1", "to": "S2", "text": "Term 2：写 (idx=2, t=2) 后崩溃" },
+    { "from": "S3", "to": "S5", "text": "Term 3：S3/S4 投票选出 S5" },
+    { "from": "S5", "to": "S5", "text": "本地写 (idx=2, t=3) 后崩溃" },
+    { "from": "S1", "to": "S3", "text": "Term 4：推 (idx=2, t=2) 满 3 台" },
+    { "from": "S3", "to": "S5", "text": "错误分支：S5 凭 t=3 赢选票" },
+    { "from": "S5", "to": "S2", "text": "后果：(idx=2, t=3) 覆写全集群" },
+    { "from": "S1", "to": "S3", "text": "正解：先提交 (idx=3, t=4) no-op" },
+    { "from": "S3", "to": "S1", "text": "t=4 封死 S5，间接锁定 idx=2", "reply": true }
+  ]
+}

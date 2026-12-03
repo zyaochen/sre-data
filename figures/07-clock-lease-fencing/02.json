@@ -1,0 +1,39 @@
+{
+  "type": "compare",
+  "title": "超时与耗时测量必须绑定单调时钟而非可回拨墙上时钟",
+  "subtitle": "对比 POSIX 两类核心时钟源在 NTP 校准、闰秒处置与分布式租约计时上的行为差异",
+  "cards": [
+    {
+      "id": "①",
+      "icon": "✗",
+      "title": "CLOCK_REALTIME（墙上时钟）",
+      "subtitle": "对齐 UTC 日历时间，仅用于日志时间戳与证书有效期",
+      "tone": "base",
+      "verdict": "严禁用于超时判定与延迟差值计算",
+      "rows": [
+        ["回拨风险", "NTP Step 或闰秒插入可瞬间回跳数毫秒至数秒"],
+        ["演进速率", "受 settimeofday 与步进校准直接改写绝对值"],
+        ["闰秒行为", "STEP 模式下 23:59:59 重播或时钟回退 1 s"],
+        ["故障后果", "耗时算出负数触发 panic，或租约提前/延后过期"],
+        ["典型接口", "gettimeofday() / Go 1.8 前纯墙上时钟"]
+      ]
+    },
+    {
+      "id": "②",
+      "icon": "✓",
+      "title": "CLOCK_MONOTONIC（单调时钟）",
+      "subtitle": "自系统启动单调递增，所有租约、心跳与超时计时唯一底座",
+      "tone": "main",
+      "primary": true,
+      "verdict": "生产超时与 Lease 测量的强制标准",
+      "rows": [
+        ["回拨风险", "绝不回拨，保证任意两次采样 t2 >= t1"],
+        ["演进速率", "允许 NTP 通过 adjtimex 微调斜率（Slew）"],
+        ["闰秒行为", "不受 UTC 日历闰秒跳变干扰，平滑连续推进"],
+        ["故障后果", "仍受 VM 挂起与最大 ±500 ppm 频偏速率误差约束"],
+        ["典型接口", "clock_gettime(MONOTONIC) / Go 1.9+ time.Now()"]
+      ]
+    }
+  ],
+  "source": "来源：Linux man-pages clock_gettime(2) 与 Go Monotonic Time Design"
+}

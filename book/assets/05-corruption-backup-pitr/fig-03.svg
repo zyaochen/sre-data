@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 420" width="1200" height="420">
+<rect x="0" y="0" width="1200" height="420" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">ZFS 把校验和存在父块指针中，单靠页内校验漏检丢失写</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">上方自校验页在固件漏写整页时仍通过旧页校验；下方父指针 Merkle 树可立即识破旧版本页</text>
+<text x="180" y="162.2" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">写入预期</text>
+<text x="600" y="162.2" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">固件丢失写</text>
+<text x="1020" y="162.2" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">读取校验结果</text>
+<polyline points="294,209.7 476,209.7" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="476,203.7 486,209.7 476,215.7" fill="#8F959E"/>
+<polyline points="294,294.7 476,294.7" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="476,288.7 486,294.7 476,300.7" fill="#8F959E"/>
+<polyline points="714,209.7 896,209.7" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="896,203.7 906,209.7 896,215.7" fill="#8F959E"/>
+<polyline points="714,294.7 896,294.7" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="896,288.7 906,294.7 896,300.7" fill="#8F959E"/>
+<rect x="70" y="177.2" width="220" height="65" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="node"/>
+<text x="180" y="205.1" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">页内自校验</text>
+<text x="180" y="224.9" font-size="12" fill="#646A73" text-anchor="middle">写入新页 LSN=200</text>
+<rect x="70" y="262.2" width="220" height="65" rx="8" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="node"/>
+<text x="180" y="290.1" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">父子分离校验</text>
+<text x="180" y="309.9" font-size="12" fill="#646A73" text-anchor="middle">CoW 写新块 v2</text>
+<rect x="490" y="177.2" width="220" height="65" rx="8" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1.5" data-role="node"/>
+<text x="600" y="205.1" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">盘片留旧页</text>
+<text x="600" y="224.9" font-size="12" fill="#646A73" text-anchor="middle">旧页 LSN=100 完好</text>
+<rect x="490" y="262.2" width="220" height="65" rx="8" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="node"/>
+<text x="600" y="290.1" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">父指针已更新</text>
+<text x="600" y="309.9" font-size="12" fill="#646A73" text-anchor="middle">blkptr 存 v2 哈希</text>
+<rect x="910" y="177.2" width="220" height="65" rx="8" fill="#FEF1F1" stroke="#F54A45" stroke-width="2" data-role="node"/>
+<text x="1020" y="205.1" font-size="14" fill="#D83931" font-weight="bold" text-anchor="middle">旧 CRC 仍合法</text>
+<text x="1020" y="224.9" font-size="12" fill="#646A73" text-anchor="middle">静默返回过期脏数据</text>
+<rect x="910" y="262.2" width="220" height="65" rx="8" fill="#E4FAE1" stroke="#34C724" stroke-width="2" data-role="node"/>
+<text x="1020" y="290.1" font-size="14" fill="#2EA121" font-weight="bold" text-anchor="middle">父哈希对比失配</text>
+<text x="1020" y="309.9" font-size="12" fill="#646A73" text-anchor="middle">256-bit 拦截并镜像自愈</text>
+<text x="385" y="200.7" font-size="12" fill="#646A73" text-anchor="middle">虚假刷盘成功</text>
+<text x="805" y="200.7" font-size="12" fill="#646A73" text-anchor="middle">页头页尾自洽</text>
+<text x="385" y="285.7" font-size="12" fill="#646A73" text-anchor="middle">收敛至 Uberblock</text>
+<text x="805" y="285.7" font-size="12" fill="#646A73" text-anchor="middle">读出旧块 v1</text>
+<text x="40" y="396" font-size="12" fill="#646A73" data-role="source">来源：Bairavasundaram FAST 2008 与 OpenZFS 块指针规范</text>
+</svg>

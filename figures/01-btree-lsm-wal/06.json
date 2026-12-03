@@ -1,0 +1,27 @@
+{
+  "type": "sequence",
+  "title": "双 1 组提交借三阶段队列把 32 笔事务合并为单次 fsync",
+  "subtitle": "MySQL 内部 XA 两阶段提交：Leader 线程代全队刷盘，2.0 ms 云盘吞吐从 500.0 升至 16000.0 TPS",
+  "source": "来源：MySQL 8.4 Binary Log Group Commit 源码机制与 tools/arith.py wal_sync",
+  "actors": [
+    { "name": "32 并发会话", "sub": "提交事务请求" },
+    { "name": "InnoDB Redo", "sub": "trx_commit=1", "tone": "contrast" },
+    { "name": "Binlog 队列", "sub": "Flush / Sync", "tone": "main" },
+    { "name": "NVMe 存储", "sub": "2.0 ms fsync", "tone": "good" }
+  ],
+  "messages": [
+    { "from": "32 并发会话", "to": "InnoDB Redo", "text": "1. Prepare 写 Redo 缓冲" },
+    { "from": "InnoDB Redo", "to": "NVMe 存储", "text": "批量刷 Redo 至持久化 LSN" },
+    { "from": "32 并发会话", "to": "Binlog 队列", "text": "2. 入 Flush 队列选出 Leader" },
+    { "from": "Binlog 队列", "to": "Binlog 队列", "text": "合并 32 笔事件一次 write()" },
+    { "from": "Binlog 队列", "to": "NVMe 存储", "text": "3. Sync 阶段单次 fdatasync()" },
+    { "from": "NVMe 存储", "to": "Binlog 队列", "text": "落盘完成（耗时 2.0 ms）", "reply": true },
+    { "from": "Binlog 队列", "to": "InnoDB Redo", "text": "4. Commit 阶段依序写提交标记" },
+    { "from": "InnoDB Redo", "to": "32 并发会话", "text": "释放行锁返回客户端成功", "reply": true }
+  ],
+  "sections": [
+    { "at": 0, "label": "阶段一：Redo Prepare" },
+    { "at": 2, "label": "阶段二：Binlog Flush & Sync 合并刷盘" },
+    { "at": 6, "label": "阶段三：引擎内部有序 Commit" }
+  ]
+}

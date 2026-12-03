@@ -1,0 +1,16 @@
+{
+  "type": "cycle",
+  "title": "慢查询占池与客户端重试耦合，把数据库锁死在亚稳态崩溃循环",
+  "subtitle": "一旦踏入正反馈闭环，即便外部真实用户流量跌回日常水位的 30%，数据库仍会维持 100% CPU 假死",
+  "source": "来源：Bronson et al. Metastable Failures in Distributed Systems (HotOS 2021) 数据库场景映射",
+  "center": "亚稳态过载死锁",
+  "numbered": true,
+  "steps": [
+    { "title": "局部扰动触发", "sub": "计划跳变或热点行锁拉长耗时", "tone": "contrast" },
+    { "title": "连接池瞬间打满", "sub": "活跃连接冲顶 100% 占住槽位", "tone": "contrast" },
+    { "title": "排队越过客户端超时", "sub": "上游等满 1000 ms 报错断开", "tone": "risk" },
+    { "title": "盲目重试放大 3 倍", "sub": "客户端立即重发相同重查询", "tone": "risk", "emph": true },
+    { "title": "幽灵旧查询叠罗汉", "sub": "未杀旧 SQL 与重试并发争抢锁与缓存", "tone": "risk" },
+    { "title": "流量回落仍无法自愈", "sub": "好功趋近于 0，CPU 全耗在超时废功", "tone": "base" }
+  ]
+}

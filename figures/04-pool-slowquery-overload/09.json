@@ -1,0 +1,40 @@
+{
+  "type": "tree",
+  "title": "数据库连接打满与延迟飙升按池耗尽、锁阻塞、计划跳变分流止血",
+  "subtitle": "严禁第一反应调大 max_connections 或重启主库；先看库内活跃等待事件再决定杀会话、绑计划或熔断",
+  "source": "来源：本文第 6 章连接池与慢查询过载应急 Runbook",
+  "root": {
+    "label": "连接耗尽 / DB CPU 100%",
+    "sub": "5 分钟止血分流",
+    "tone": "main",
+    "children": [
+      {
+        "label": "活跃连接多为 Lock 等待",
+        "sub": "CPU 低而活跃会话满",
+        "tone": "contrast",
+        "children": [
+          { "label": "MDL / 表锁阻塞链", "sub": "查 blocking_pids 杀源头 DDL" },
+          { "label": "热点行锁排队", "sub": "代理层按主键哈希限流止血" }
+        ]
+      },
+      {
+        "label": "单类 SQL 烧满 CPU/I/O",
+        "sub": "执行计划突变或缺索引",
+        "tone": "risk",
+        "children": [
+          { "label": "估算行数差百倍以上", "sub": "立即 ANALYZE + 绑 Hint 固化" },
+          { "label": "全表烂查询突袭", "sub": "ProxySQL 按 digest 秒级熔断" }
+        ]
+      },
+      {
+        "label": "海量 Idle 连接占满槽位",
+        "sub": "应用扩容直连撑爆上限",
+        "tone": "base",
+        "children": [
+          { "label": "客户端池总和超标", "sub": "收紧 idleTimeout 并切事务池" },
+          { "label": "重试风暴亚稳态", "sub": "降客户端重试 + 临时削流 50% 破环" }
+        ]
+      }
+    ]
+  }
+}

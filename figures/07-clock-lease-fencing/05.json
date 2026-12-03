@@ -1,0 +1,43 @@
+{
+  "type": "bars",
+  "title": "GC 停顿升至 750 ms 会将 1000 ms 租约余量压近警戒线",
+  "subtitle": "基于 tools/arith.py raft_lease 复算不同频偏、网络 RTT 与 GC 停顿下的有效安全窗口",
+  "unit": " ms",
+  "rows": [
+    {
+      "label": "1000 ms 租约 (200 ppm, RTT 2 ms, GC 50 ms)",
+      "value": 947.6,
+      "tone": "good",
+      "note": "漂移护栏 0.40 ms，同城低停顿稳态"
+    },
+    {
+      "label": "1000 ms 租约 (500 ppm, RTT 10 ms, GC 200 ms)",
+      "value": 789.0,
+      "tone": "good",
+      "note": "漂移护栏 1.00 ms，常规生产安全配置"
+    },
+    {
+      "label": "1000 ms 租约 (500 ppm, RTT 50 ms, GC 500 ms)",
+      "value": 449.0,
+      "tone": "main",
+      "note": "跨区 RTT 叠加中等 GC，余量折半"
+    },
+    {
+      "label": "1000 ms 租约 (500 ppm, RTT 10 ms, GC 750 ms)",
+      "value": 239.0,
+      "tone": "contrast",
+      "note": "重度 GC 停顿逼近 200 ms 安全红线"
+    },
+    {
+      "label": "500 ms 租约 (500 ppm, RTT 50 ms, GC 400 ms)",
+      "value": 49.5,
+      "tone": "risk",
+      "note": "短租约遇 400 ms GC 随时跌破零界脑裂"
+    }
+  ],
+  "ref": {
+    "value": 200.0,
+    "label": "200 ms 生产最小安全窗口线"
+  },
+  "source": "来源：tools/arith.py raft_lease 复算结果"
+}

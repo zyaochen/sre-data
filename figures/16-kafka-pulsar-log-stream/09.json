@@ -1,0 +1,40 @@
+{
+  "type": "tree",
+  "title": "流存储告警按 ISR 缩水、页缓存冷读与消费重平衡三路定界",
+  "subtitle": "值班接警 5 分钟内切分是 Broker 副本失步、冷消费击穿页缓存，还是消费端活锁与毒丸卡死",
+  "source": "来源：本书第 6 章分布式消息与流存储排障 Runbook 决策树",
+  "root": {
+    "label": "Kafka / 流存储告警",
+    "sub": "5 分钟定界与止血",
+    "tone": "main",
+    "children": [
+      {
+        "label": "UnderReplicated > 0",
+        "sub": "ISR 缩水或分区离线",
+        "tone": "risk",
+        "children": [
+          { "label": "严守禁开脏选主", "sub": "保持 unclean=false 宁停不丢" },
+          { "label": "查坏盘与拉取阻塞", "sub": "盘 await > 20 ms 摘除并限流修复" }
+        ]
+      },
+      {
+        "label": "Produce p99 暴涨",
+        "sub": "从 3 ms 飙至 400 ms",
+        "tone": "contrast",
+        "children": [
+          { "label": "滞后回溯击穿页缓存", "sub": "Lag > 64 GiB 时限速回溯消费组" },
+          { "label": "脏页回写墙或网卡满", "sub": "锁 dirty_bytes=1 GiB 并查跨机架流" }
+        ]
+      },
+      {
+        "label": "Consumer Lag 飙升",
+        "sub": "积压发散不收敛",
+        "tone": "base",
+        "children": [
+          { "label": "Rebalance 死循环", "sub": "poll.records 压至 50，切增量协议" },
+          { "label": "毒丸阻塞或热键倾斜", "sub": "3 次失败转 DLQ，热键加盐打散" }
+        ]
+      }
+    ]
+  }
+}

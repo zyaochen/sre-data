@@ -1,0 +1,66 @@
+{
+  "type": "graph",
+  "title": "4096 卡齐写同一前缀撞穿 3500 PUT/s，哈希散列扩出百倍吞吐",
+  "subtitle": "对象存储按字典序切分元数据索引分区，单前缀热点触发 503 SlowDown，首层加 2 位十六进制盐值可线性扩展",
+  "stages": [
+    {
+      "name": "万卡训练集群",
+      "nodes": [
+        {
+          "id": "ranks",
+          "title": "4,096 张 GPU",
+          "sub": "同一秒触发保存分片状态",
+          "tone": "main",
+          "emph": true
+        }
+      ]
+    },
+    {
+      "name": "键名前缀设计",
+      "nodes": [
+        {
+          "id": "hot",
+          "title": "单一路径前缀",
+          "sub": "ckpt/step_1000/rank_*",
+          "tone": "risk"
+        },
+        {
+          "id": "hashed",
+          "title": "256 桶哈希前缀",
+          "sub": "00..ff/ckpt/step_1000/*",
+          "tone": "good",
+          "emph": true
+        }
+      ]
+    },
+    {
+      "name": "元数据索引分区",
+      "nodes": [
+        {
+          "id": "single_p",
+          "title": "打爆单个分区",
+          "sub": "超 3,500 PUT/s 返 503",
+          "tone": "risk"
+        },
+        {
+          "id": "multi_p",
+          "title": "均匀铺开 256 分区",
+          "sub": "聚合上限 896,000 PUT/s",
+          "tone": "good"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    { "from": "ranks", "to": "hot", "label": "反模式直写" },
+    { "from": "hot", "to": "single_p", "label": "503 SlowDown" },
+    { "from": "ranks", "to": "hashed", "label": "哈希打散路径" },
+    { "from": "hashed", "to": "multi_p", "label": "每桶仅 16 PUT/s" }
+  ],
+  "callout": {
+    "label": "配对优化",
+    "text": "除打散前缀外，每个节点先在内存聚合小张量为数 GB 分片文件再按 16 MiB 分段上传，并严禁用高频 LIST 轮询替代完成标记文件",
+    "tone": "main"
+  },
+  "source": "来源：AWS S3 Performance Guidelines（3,500 PUT/s & 5,500 GET/s per prefix）"
+}

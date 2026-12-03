@@ -1,0 +1,19 @@
+{
+  "type": "bars",
+  "title": "线上写入逼近回放上限时，在线 DDL 追平窗口呈非线性发散",
+  "subtitle": "200,000,000 行表（块拷贝 20,000 行/s、增量回放上限 15,000 行/s）在不同业务写入速率下的总耗时",
+  "source": "来源：tools/arith.py ddl_copy 复算模型",
+  "unit": " min",
+  "rows": [
+    { "label": "静默期 0 行/s", "value": 166.7, "tone": "good", "note": "纯拷贝 10000 s" },
+    { "label": "低谷期 3,000 行/s", "value": 208.3, "tone": "good", "note": "追平 2500 s" },
+    { "label": "平峰期 6,000 行/s", "value": 277.8, "tone": "main", "note": "追平 6667 s" },
+    { "label": "中负载 9,000 行/s", "value": 416.7, "tone": "contrast", "note": "追平 15000 s" },
+    { "label": "晚高峰 12,000 行/s", "value": 833.3, "tone": "risk", "note": "追平 40000 s" },
+    { "label": "临界态 13,500 行/s", "value": 1666.7, "tone": "risk", "note": "追平 90000 s (27.8 h)" }
+  ],
+  "ref": {
+    "value": 360.0,
+    "label": "6 小时低谷变更窗口红线 (360 min)"
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "type": "compare",
+  "title": "S3 分层与 BookKeeper 双盘隔离均可消除冷读污染与搬迁瓶颈",
+  "subtitle": "经典本地盘 Kafka、KIP-405 分层存储与 Pulsar/BookKeeper 存算分离在运维与尾延迟上的工程对照",
+  "source": "来源：Apache Kafka KIP-405 / KIP-500 与 Apache Pulsar / BookKeeper 架构规范",
+  "cards": [
+    {
+      "id": "①",
+      "icon": "✗",
+      "title": "经典本地盘 Kafka",
+      "tone": "base",
+      "verdict": "纯热流低延迟基线",
+      "rows": [
+        ["元数据", "KRaft 百万级分区"],
+        ["冷热读", "共享缓存易被污染"],
+        ["扩缩容", "搬迁 TB 级历史段"],
+        ["热延迟", "p99 < 5 ms 少 1 跳"]
+      ]
+    },
+    {
+      "id": "②",
+      "icon": "✓",
+      "title": "Kafka + S3 分层",
+      "primary": true,
+      "tone": "main",
+      "verdict": "存量集群升级首选",
+      "rows": [
+        ["元数据", "KRaft 百万级分区"],
+        ["冷热读", "KIP-405 卸载至 S3"],
+        ["扩缩容", "仅迁数小时热数据"],
+        ["热延迟", "热读 < 5 ms 冷读 S3"]
+      ]
+    },
+    {
+      "id": "③",
+      "icon": "✓",
+      "title": "Pulsar + BookKeeper",
+      "tone": "base",
+      "verdict": "原生无状态存算分离",
+      "rows": [
+        ["元数据", "按 Ledger 分段切分"],
+        ["冷热读", "WAL 与 Ledger 分盘"],
+        ["扩缩容", "0 搬迁即刻接新写"],
+        ["热延迟", "多 1 跳约 5–10 ms"]
+      ]
+    }
+  ]
+}

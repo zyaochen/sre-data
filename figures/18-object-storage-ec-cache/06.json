@@ -1,0 +1,62 @@
+{
+  "type": "flow",
+  "title": "JuiceFS 将文件切为 64 MiB Chunk 与 4 MiB Block，借本地 NVMe 扛住重读",
+  "subtitle": "元数据走独立低延迟 KV 引擎，数据块经本地 NVMe 缓存池命中直返，消除跨网络重复拉取对象存储开销",
+  "direction": "right",
+  "per_row": 3,
+  "numbered": true,
+  "steps": [
+    {
+      "title": "训练前并发预热",
+      "lines": [
+        "执行 juicefs warmup -p 32",
+        "提前把样本块拉入本地盘"
+      ],
+      "metric": "消除首轮冷读",
+      "tone": "main"
+    },
+    {
+      "title": "POSIX 读系统调用",
+      "lines": [
+        "DataLoader 调 read() 切片",
+        "经 FUSE 或客户端 SDK 拦截"
+      ],
+      "metric": "微秒级转发",
+      "tone": "base"
+    },
+    {
+      "title": "强一致元数据寻址",
+      "lines": [
+        "查 Redis / TiKV 元数据集群",
+        "解析 64 MiB Chunk 与 Slice"
+      ],
+      "metric": "< 0.5 ms",
+      "tone": "contrast"
+    },
+    {
+      "title": "本地 NVMe 块命中",
+      "lines": [
+        "按 4 MiB Block 查本地缓存目录",
+        "RAID0 直返 3.5–12.0 GB/s"
+      ],
+      "metric": "命中率 > 98%",
+      "tone": "good",
+      "emph": true
+    },
+    {
+      "title": "未命中回源回填",
+      "lines": [
+        "向对象存储发起 Range GET",
+        "返回算子同时异步落盘缓存"
+      ],
+      "metric": "4 MiB 对齐",
+      "tone": "base"
+    }
+  ],
+  "callout": {
+    "label": "FUSE 守护进程边界",
+    "text": "挂载容器必须预留充足内存（建议 >= 8–16 GiB）并开启 --writeback 或只读挂载，防止 FUSE 进程因高并发读缓冲被 cgroups OOM Kill 导致训练断流",
+    "tone": "risk"
+  },
+  "source": "来源：JuiceFS Architecture & Cache 官方文档"
+}

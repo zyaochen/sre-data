@@ -1,0 +1,38 @@
+{
+  "type": "table",
+  "title": "两阶段分片索引将 10 亿键元数据常驻内存从 1.38 GiB 压至百 MiB",
+  "subtitle": "对比全量单体加载、放入块缓存不锁顶层与分片索引锁顶层三种 RocksDB 元数据管理模式",
+  "source": "来源：RocksDB Partitioned Index/Filters 文档与 tools/arith.py bloom 复算",
+  "columns": [
+    "配置模式",
+    "1 亿键 Bloom",
+    "10 亿键总元数据",
+    "常驻锁定内存",
+    "打开新 SST 毛刺"
+  ],
+  "rows": [
+    [
+      "单体加载并全量常驻",
+      "114.3 MiB",
+      { "text": "1.38 GiB", "tone": "risk", "bold": true },
+      { "text": "1.38 GiB 易 OOM", "tone": "risk" },
+      "集中加载数 MiB 卡顿"
+    ],
+    [
+      "单体进缓存且不锁驻",
+      "114.3 MiB",
+      "1.38 GiB",
+      "0 MiB (全靠竞争)",
+      { "text": "大块驱逐致读 p99 跳变", "tone": "contrast" }
+    ],
+    [
+      "分片索引 + 锁顶层目录",
+      "114.3 MiB",
+      "1.38 GiB (切 4 KiB 块)",
+      { "text": "< 64 MiB 顶层常驻", "tone": "good", "bold": true },
+      { "text": "按需读 4 KiB 无毛刺", "tone": "good" }
+    ]
+  ],
+  "highlight_row": 2,
+  "tone": "good"
+}

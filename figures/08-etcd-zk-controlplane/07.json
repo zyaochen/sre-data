@@ -1,0 +1,47 @@
+{
+  "type": "table",
+  "title": "控制面六项黄金 SLI 的生产健康目标、告警红线与失守后果",
+  "subtitle": "控制面对磁盘尾延迟与配额水位极度敏感，指标跨过红线往往在数分钟内演变为全集群瘫痪",
+  "columns": ["核心监控指标", "健康稳态目标", "紧急告警红线", "失守后的连锁反应"],
+  "rows": [
+    [
+      "etcd wal_fsync_duration p99",
+      { "text": "< 10 ms（独占本地 NVMe）", "tone": "good" },
+      { "text": "> 25 ms", "tone": "risk", "bold": true },
+      "心跳发送停滞，触发无故 Leader 改选与写入超时"
+    ],
+    [
+      "etcd backend_commit_duration p99",
+      { "text": "< 25 ms", "tone": "good" },
+      { "text": "> 50 ms", "tone": "risk", "bold": true },
+      "bbolt CoW 页写阻塞 Apply 协程，堆积待提交事务"
+    ],
+    [
+      "db_total_size / quota_bytes",
+      "< 60%（开启每 5 min 压缩）",
+      { "text": "> 85%（触及 100% 锁死）", "tone": "risk", "bold": true },
+      "报 NOSPACE 告警，拒绝一切 Put/Delete（集群只读）"
+    ],
+    [
+      "network_peer_round_trip_time p99",
+      "< 10 ms（同城低延迟网络）",
+      "> 50 ms（跨区须调优心跳）",
+      "默认 100 ms 心跳 / 1000 ms 选举超时下频繁闪断"
+    ],
+    [
+      "leader_changes_seen_total (1h)",
+      "0 次",
+      ">= 1 次（非变更窗口）",
+      "ReadIndex 与正在处理的分布式事务大面积报错重试"
+    ],
+    [
+      "zk_outstanding_requests",
+      "< 10",
+      { "text": "> 100（且延迟陡增）", "tone": "contrast", "bold": true },
+      "磁盘 sync 或全量 getChildren 风暴堵死请求管线"
+    ]
+  ],
+  "highlight_row": 2,
+  "tone": "risk",
+  "source": "来源：etcd Official Operations Guide & Apache ZooKeeper Monitoring Guide"
+}

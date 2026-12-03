@@ -1,0 +1,58 @@
+{
+  "type": "layers",
+  "title": "缓存一致性靠失效时序、租约令牌与 CDC 对账四层收敛",
+  "subtitle": "从上往下依次拦截读写路由错配、并发旧值回填、同步删缓存失败与极端长尾数据漂移",
+  "source": "来源：Nishtala et al. (NSDI 2013) 与缓存数据库一致性工程实践整理",
+  "layers": [
+    {
+      "name": "读写路由层",
+      "note": "客户端侧",
+      "tone": "main",
+      "items": [
+        { "label": "Cache-Aside 旁路读", "sub": "先更主库再删缓存" },
+        { "label": "写后强读路由主库", "sub": "规避主从复制延迟窗" },
+        { "label": "TTL 随机抖动退避", "sub": "10%–20% 抖动防同刻雪崩" }
+      ]
+    },
+    {
+      "name": "并发护栏层",
+      "note": "防旧值回填",
+      "tone": "good",
+      "items": [
+        { "label": "64-bit Lease 租约", "sub": "delete 即作废在途令牌" },
+        { "label": "10 ms 惊群节流", "sub": "Hot-Miss 抑制重复回源" },
+        { "label": "CAS 单调版本号", "sub": "仅 new_ver > old_ver 可写" }
+      ]
+    },
+    {
+      "name": "异步失效层",
+      "note": "最终一致",
+      "tone": "base",
+      "items": [
+        { "label": "Binlog 顺序捕获", "sub": "ROW 模式提取变更主键" },
+        { "label": "主键哈希有序流", "sub": "同 Key 路由同 Kafka 分区" },
+        { "label": "退避重试与 DLQ", "sub": "3 次失败落死信防阻塞" }
+      ]
+    },
+    {
+      "name": "持久真值层",
+      "note": "唯一数据源",
+      "tone": "base",
+      "items": [
+        { "label": "事务 WAL 提交", "sub": "InnoDB / PG 持久化落盘" },
+        { "label": "GTID 主从复制", "sub": "监控复制延迟 < 500 ms" },
+        { "label": "5 分钟准实时对账", "sub": "比对差异并闭环清理漂移" }
+      ]
+    }
+  ],
+  "side": {
+    "title": "四个数据维度",
+    "tone": "contrast",
+    "items": [
+      "持久与事务",
+      "复制与共识",
+      "吞吐与放大",
+      "分片与恢复"
+    ]
+  }
+}

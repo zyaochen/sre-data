@@ -1,0 +1,36 @@
+{
+  "type": "compare",
+  "title": "InnoDB 16 KiB 聚簇页与 PostgreSQL 8 KiB 堆页各有取舍",
+  "subtitle": "两套主流关系引擎在页尺寸、索引载荷与半页写防护上的物理差异（1 亿行，填充率 0.7）",
+  "source": "来源：MySQL 8.4 / PostgreSQL 17 官方文档与 tools/arith.py btree 复算",
+  "cards": [
+    {
+      "title": "InnoDB 聚簇 B+Tree",
+      "subtitle": "索引组织表（IOT）",
+      "id": "①",
+      "tone": "base",
+      "verdict": "主键点查单次遍历",
+      "rows": [
+        ["默认页大小", "16 KiB"],
+        ["1 亿行扇出 / 树高", "477 / 4 层"],
+        ["二级索引叶子载荷", "主键值（需回表）"],
+        ["半页写（Torn Page）防护", "Doublewrite 2×16 KiB"],
+        ["主键随机插入代价", { "v": "50% 页分裂搬移", "tone": "risk" }]
+      ]
+    },
+    {
+      "title": "PostgreSQL 堆表 + B+Tree",
+      "subtitle": "堆组织表（Heap）",
+      "id": "②",
+      "tone": "base",
+      "verdict": "非索引列更新可走 HOT",
+      "rows": [
+        ["默认页大小", "8 KiB"],
+        ["1 亿行扇出 / 树高", "238 / 4 层"],
+        ["二级索引叶子载荷", "6 B 物理指针 ctid"],
+        ["半页写（Torn Page）防护", "full_page_writes 8 KiB"],
+        ["主键随机插入代价", { "v": "堆页尾追加，索引分裂", "tone": "contrast" }]
+      ]
+    }
+  ]
+}

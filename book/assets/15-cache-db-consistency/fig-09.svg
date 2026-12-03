@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 606" width="1200" height="606">
+<rect x="0" y="0" width="1200" height="606" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">缓存脏读与回源打满按复制延迟、CDC 积压与热键三路定界</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">值班接警后 5 分钟内区分是旧值回填常驻、异步失效管道滞后，还是集中失效击穿源库</text>
+<rect x="118" y="305.5" width="204" height="59" rx="8" fill="#E1EAFF" stroke="#3370FF" stroke-width="2" data-role="node"/>
+<text x="220" y="330.4" font-size="14" fill="#245BDB" font-weight="bold" text-anchor="middle">缓存一致性与回源告警</text>
+<text x="220" y="350.2" font-size="12" fill="#646A73" text-anchor="middle">5 分钟止血分流</text>
+<polyline points="322,335 402,335" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="402,193 402,477" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="402,193 482,193" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="482" y="163.5" width="200" height="59" rx="8" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1" data-role="node"/>
+<text x="582" y="188.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">脏数据常驻不退</text>
+<text x="582" y="208.2" font-size="12" fill="#646A73" text-anchor="middle">主库已改但读仍旧值</text>
+<polyline points="682,193 762,193" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="762,157.5 762,228.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="762,157.5 842,157.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="842" y="128" width="240" height="59" rx="8" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="node"/>
+<text x="962" y="152.9" font-size="14" fill="#1F2329" text-anchor="middle">漏设 TTL 或双写乱序</text>
+<text x="962" y="172.7" font-size="12" fill="#646A73" text-anchor="middle">排查 TTL==-1 与直接写缓存代码</text>
+<polyline points="762,228.5 842,228.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="842" y="199" width="240" height="59" rx="8" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="node"/>
+<text x="962" y="223.9" font-size="14" fill="#1F2329" text-anchor="middle">从库延迟回填旧值</text>
+<text x="962" y="243.7" font-size="12" fill="#646A73" text-anchor="middle">延迟 ＞ 500 ms 切主库或加版本 CAS</text>
+<polyline points="402,335 482,335" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="482" y="305.5" width="200" height="59" rx="8" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1" data-role="node"/>
+<text x="582" y="330.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">CDC 失效滞后</text>
+<text x="582" y="350.2" font-size="12" fill="#646A73" text-anchor="middle">不一致窗口 ＞ 1 s</text>
+<polyline points="682,335 762,335" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="762,299.5 762,370.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="762,299.5 842,299.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="842" y="270" width="240" height="59" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="node"/>
+<text x="962" y="294.9" font-size="14" fill="#1F2329" text-anchor="middle">Binlog 消费积压</text>
+<text x="962" y="314.7" font-size="12" fill="#646A73" text-anchor="middle">扩分区消费者压回 p99 ＜ 50 ms</text>
+<polyline points="762,370.5 842,370.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="842" y="341" width="240" height="59" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="node"/>
+<text x="962" y="365.9" font-size="14" fill="#1F2329" text-anchor="middle">Redis 超时进 DLQ</text>
+<text x="962" y="385.7" font-size="12" fill="#646A73" text-anchor="middle">重放 DLQ 并触发 5 分钟对账</text>
+<polyline points="402,477 482,477" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="482" y="447.5" width="200" height="59" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="node"/>
+<text x="582" y="472.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">源库连接池打满</text>
+<text x="582" y="492.2" font-size="12" fill="#646A73" text-anchor="middle">回源翻 10.00x 以上</text>
+<polyline points="682,477 762,477" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="762,441.5 762,512.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="762,441.5 842,441.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="842" y="412" width="240" height="59" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="node"/>
+<text x="962" y="436.9" font-size="14" fill="#1F2329" text-anchor="middle">批量 TTL 同刻过期</text>
+<text x="962" y="456.7" font-size="12" fill="#646A73" text-anchor="middle">注入 10%–20% 随机抖动打散</text>
+<polyline points="762,512.5 842,512.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="842" y="483" width="240" height="59" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="node"/>
+<text x="962" y="507.9" font-size="14" fill="#1F2329" text-anchor="middle">单热 Key 失效击穿</text>
+<text x="962" y="527.7" font-size="12" fill="#646A73" text-anchor="middle">启用 Singleflight 或 10 ms Lease</text>
+<text x="40" y="582" font-size="12" fill="#646A73" data-role="source">来源：本书第 6 章缓存一致性排障 Runbook 决策树</text>
+</svg>

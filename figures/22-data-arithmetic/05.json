@@ -1,0 +1,51 @@
+{
+  "type": "matrix",
+  "title": "Zipf 倾斜度 1.2 让最热分片吞吐飙至均值 13.37 倍",
+  "subtitle": "按数据倾斜度（Zipf s）与变更回放净余量划分的分片与在线变更治理象限",
+  "source": "来源：tools/arith.py shard_hotspot / repl_lag / ddl_copy 复算输出",
+  "x": {
+    "label": "键分布倾斜度 (Zipf s)",
+    "low": "均匀哈希 (s=0.0, 1.06x)",
+    "high": "强热点倾斜 (s=1.2, 13.37x)"
+  },
+  "y": {
+    "label": "回放净速率余量",
+    "low": "低余量",
+    "high": "高余量"
+  },
+  "quadrants": [
+    {
+      "title": "常规分片与在线变更",
+      "items": [
+        "64 分片均值 2000.0 QPS，最热 2129.0 QPS",
+        "2 亿行 DDL 拷贝加追赶 208.3 min 收敛"
+      ],
+      "tone": "good"
+    },
+    {
+      "title": "热键打散与分片分裂",
+      "items": [
+        "最热分片冲至 26746.7 QPS (13.37x)",
+        "加盐拆桶或本地短 TTL 缓存挡流"
+      ],
+      "tone": "main",
+      "highlight": true
+    },
+    {
+      "title": "提升并发回放度",
+      "items": [
+        "10 min 突发积压 3,600,000 tx (滞后 450 s)",
+        "开启 WRITESET 并行回放压短 60.0 min 追赶"
+      ],
+      "tone": "contrast"
+    },
+    {
+      "title": "雪崩禁区：熔断禁跑 DDL",
+      "items": [
+        "热点打满单分片且新写速率逼近回放上限",
+        "先限流削峰，严禁发起 gh-ost 切表"
+      ],
+      "tone": "risk"
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "type": "graph",
+  "title": "RocksDB 三道背压阈值任一越界，前台写入即刻降速或停摆",
+  "subtitle": "从左至右追踪前台写进入 MemTable 后，在内存刷盘、L0 文件数与待合并字节三处触发的限速与停写",
+  "source": "来源：RocksDB Write Stall 官方文档默认阈值（6 / 20 / 36 / 64 GiB / 256 GiB）",
+  "stages": [
+    {
+      "name": "前台写入入口",
+      "nodes": [
+        { "id": "put", "title": "Put / WriteBatch", "sub": "写 WAL 与活跃 MemTable", "tone": "main" }
+      ]
+    },
+    {
+      "name": "三道积压水线",
+      "nodes": [
+        { "id": "mem", "title": "MemTable 队列", "sub": "满 5 个限速 / 满 6 个停写", "tone": "base" },
+        { "id": "l0", "title": "L0 SST 文件数", "sub": "达 20 限速 / 达 36 停写", "tone": "contrast" },
+        { "id": "pend", "title": "待合并字节数", "sub": "64 GiB 限速 / 256 GiB 停写", "tone": "contrast" }
+      ]
+    },
+    {
+      "name": "WriteController 裁决",
+      "nodes": [
+        { "id": "delay", "title": "Delayed 限速态", "sub": "起步 16 MiB/s 逐级退避", "tone": "contrast" },
+        { "id": "stop", "title": "Stalled 停写态", "sub": "条件变量挂起，吞吐归 0", "tone": "risk", "emph": true }
+      ]
+    },
+    {
+      "name": "泄洪依赖线程",
+      "nodes": [
+        { "id": "bg", "title": "Flush / Compaction", "sub": "排空 Immutable 与 L0", "tone": "good" }
+      ]
+    }
+  ],
+  "edges": [
+    { "from": "put", "to": "mem" },
+    { "from": "put", "to": "l0" },
+    { "from": "put", "to": "pend" },
+    { "from": "mem", "to": "delay" },
+    { "from": "l0", "to": "delay" },
+    { "from": "pend", "to": "delay" },
+    { "from": "mem", "to": "stop" },
+    { "from": "l0", "to": "stop" },
+    { "from": "pend", "to": "stop" },
+    { "from": "delay", "to": "bg", "label": "让路" },
+    { "from": "stop", "to": "bg", "label": "等泄洪" }
+  ]
+}

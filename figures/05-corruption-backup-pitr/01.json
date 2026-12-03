@@ -1,0 +1,57 @@
+{
+  "type": "layers",
+  "title": "端到端校验和、连续归档与对象锁闭合三类数据防线",
+  "subtitle": "从下往上逐层补齐硬件冗余漏掉的静默位衰减、逻辑误删与凭证损毁缺口",
+  "source": "来源：Bairavasundaram FAST 2008、PostgreSQL 17 与 AWS S3 Object Lock 文档",
+  "layers": [
+    {
+      "name": "防毁与演练层",
+      "note": "防勒索与假备份",
+      "tone": "main",
+      "items": [
+        { "label": "WORM 合规锁", "sub": "保留期 30 天禁删" },
+        { "label": "跨账号隔离桶", "sub": "独立 KMS 密钥" },
+        { "label": "自动恢复沙箱", "sub": "周级实测 RTO 117.0 min" }
+      ]
+    },
+    {
+      "name": "连续归档层",
+      "note": "防逻辑误删",
+      "tone": "base",
+      "items": [
+        { "label": "物理基线快照", "sub": "XtraBackup / pgBackRest" },
+        { "label": "连续日志流", "sub": "WAL / Binlog 秒级上传" },
+        { "label": "延迟复制备库", "sub": "滞后 3600 s 拦截 DROP" }
+      ]
+    },
+    {
+      "name": "引擎校验层",
+      "note": "防静默损坏",
+      "tone": "base",
+      "items": [
+        { "label": "页内 CRC32C", "sub": "InnoDB / PG / RocksDB" },
+        { "label": "父指针哈希树", "sub": "ZFS 256-bit 抓丢失写" },
+        { "label": "后台巡检 Scrub", "sub": "周期全盘校验修复" }
+      ]
+    },
+    {
+      "name": "硬件冗余层",
+      "note": "仅防整盘离线",
+      "tone": "risk",
+      "items": [
+        { "label": "RAID 阵列重建", "sub": "48 TB 扫盘遇 URE 97.85%" },
+        { "label": "主从实时复制", "sub": "10 ms 内同步 DROP TABLE" }
+      ]
+    }
+  ],
+  "side": {
+    "title": "覆盖的四类灾难",
+    "tone": "contrast",
+    "items": [
+      "整盘断电暴毙",
+      "静默位衰减与丢失写",
+      "人为逻辑误删表",
+      "凭证泄露与勒索清库"
+    ]
+  }
+}

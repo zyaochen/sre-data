@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 788" width="1200" height="788">
+<rect x="0" y="0" width="1200" height="788" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">JVM 15 s Full GC 超越会话阈值会引爆千级客户端惊群风暴</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">ZooKeeper 一次性 Watcher 叠加临时节点闪断，将单机 GC 毛刺放大为 O(N²) 级别的全网流量洪峰</text>
+<line x1="180" y1="186" x2="180" y2="724" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="80" y="128" width="200" height="58" rx="8" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1.5" data-role="actor"/>
+<text x="180" y="153" font-size="14" fill="#D83931" font-weight="bold" text-anchor="middle">服务节点 A</text>
+<text x="180" y="172" font-size="12" fill="#646A73" text-anchor="middle">发生 15 s GC</text>
+<line x1="460" y1="186" x2="460" y2="724" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="360" y="128" width="200" height="58" rx="8" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="actor"/>
+<text x="460" y="153" font-size="14" fill="#245BDB" font-weight="bold" text-anchor="middle">ZK Leader</text>
+<text x="460" y="172" font-size="12" fill="#646A73" text-anchor="middle">Timeout = 10 s</text>
+<line x1="740" y1="186" x2="740" y2="724" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="640" y="128" width="200" height="58" rx="8" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1.5" data-role="actor"/>
+<text x="740" y="153" font-size="14" fill="#D46B08" font-weight="bold" text-anchor="middle">临时节点树</text>
+<text x="740" y="172" font-size="12" fill="#646A73" text-anchor="middle">/svc/node-A</text>
+<line x1="1020" y1="186" x2="1020" y2="724" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="920" y="128" width="200" height="58" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="actor"/>
+<text x="1020" y="153" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">1000 订阅端</text>
+<text x="1020" y="172" font-size="12" fill="#646A73" text-anchor="middle">注册 getChildren</text>
+<text x="190" y="220.6" font-size="13" fill="#1F2329">陷入 15 s JVM STW Full GC，心跳中断</text>
+<polyline points="180,229 206,229 206,247 194,247" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="194,241 184,247 194,253" fill="#8F959E"/>
+<rect x="40" y="271" width="314.6" height="24" rx="12" fill="#F5F6F7" stroke="#DEE0E3" stroke-width="1" data-role="pill"/>
+<text x="197.3" y="287.2" font-size="12" fill="#646A73" text-anchor="middle" data-role="pill">第一波冲击：会话超时删临时节点引发千端并发拉取</text>
+<line x1="362.6" y1="283" x2="1160" y2="283" stroke="#EFF0F1" stroke-width="1"/>
+<text x="470" y="321.6" font-size="13" fill="#1F2329">t = 10 s 判定过期，提议删除</text>
+<text x="470" y="341.6" font-size="13" fill="#1F2329">/svc/node-A</text>
+<polyline points="460,350 728,350" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="728,344 738,350 728,356" fill="#8F959E"/>
+<text x="750" y="382.6" font-size="13" fill="#1F2329">广播 1000 条 NodeChildrenChanged</text>
+<text x="750" y="402.6" font-size="13" fill="#1F2329">通知</text>
+<polyline points="740,411 1008,411" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="1008,405 1018,411 1008,417" fill="#8F959E"/>
+<text x="1010" y="443.6" font-size="13" fill="#1F2329" text-anchor="end">1000 客户端同时调 getChildren 并重绑</text>
+<text x="1010" y="463.6" font-size="13" fill="#1F2329" text-anchor="end">Watch！</text>
+<polyline points="1020,472 472,472" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="472,466 462,472 472,478" fill="#8F959E"/>
+<text x="470" y="504.6" font-size="13" fill="#1F2329">全量返回剩余 999 个节点列表（带宽激</text>
+<text x="470" y="524.5" font-size="13" fill="#1F2329">增）</text>
+<polyline points="460,533 1008,533" fill="none" stroke="#8F959E" stroke-width="2" stroke-dasharray="6 4"/>
+<polygon points="1008,527 1018,533 1008,539" fill="#8F959E"/>
+<rect x="40" y="549" width="314.6" height="24" rx="12" fill="#F5F6F7" stroke="#DEE0E3" stroke-width="1" data-role="pill"/>
+<text x="197.3" y="565.2" font-size="12" fill="#646A73" text-anchor="middle" data-role="pill">第二波冲击：节点苏醒重注册在数秒内二次引爆惊群</text>
+<line x1="362.6" y1="561" x2="1160" y2="561" stroke="#EFF0F1" stroke-width="1"/>
+<text x="190" y="599.5" font-size="13" fill="#1F2329">t = 15 s GC 结束，收到 SessionExpired</text>
+<polyline points="180,608 448,608" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="448,602 458,608 448,614" fill="#8F959E"/>
+<text x="190" y="640.5" font-size="13" fill="#1F2329">重建会话并重新注册 /svc/node-A</text>
+<polyline points="180,649 728,649" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="728,643 738,649 728,655" fill="#8F959E"/>
+<text x="750" y="681.5" font-size="13" fill="#1F2329">再次触发 1000 路通知与第二轮全量拉</text>
+<text x="750" y="701.5" font-size="13" fill="#1F2329">取！</text>
+<polyline points="740,710 1008,710" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="1008,704 1018,710 1008,716" fill="#8F959E"/>
+<text x="40" y="764" font-size="12" fill="#646A73" data-role="source">来源：Apache ZooKeeper Internals (Watches &amp; Sessions) 与生产惊群效应分析</text>
+</svg>

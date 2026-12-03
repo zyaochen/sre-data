@@ -1,0 +1,18 @@
+{
+  "type": "bars",
+  "title": "命中率从 99.5% 跌至 95.0% 会给源库制造 10 倍回源洪峰",
+  "subtitle": "总入口流量 100,000 QPS 下不同失效幅度与 TTL 随机抖动系数的源库负载对比（arith.py cache_miss）",
+  "source": "来源：tools/arith.py cache_miss 100000 99.5 95.0 复算结果",
+  "unit": " QPS",
+  "rows": [
+    { "label": "稳态基线（命中率 99.5%）", "value": 500, "tone": "good", "note": "1.00x 正常回源" },
+    { "label": "失效至 95.0% + 10x 抖动打散", "value": 950, "tone": "main", "note": "1.90x 平滑可控" },
+    { "label": "失效至 95.0% + 5x 抖动打散", "value": 1400, "tone": "contrast", "note": "2.80x 水位抬升" },
+    { "label": "无抖动集中失效（跌至 95.0%）", "value": 5000, "tone": "risk", "note": "10.00x 冲垮连接池" },
+    { "label": "大面积冷启或雪崩（跌至 90.0%）", "value": 10000, "tone": "risk", "note": "20.00x 源库雪崩" }
+  ],
+  "ref": {
+    "value": 2000,
+    "label": "源库安全承载水位 2000 QPS"
+  }
+}

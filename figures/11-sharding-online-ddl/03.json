@@ -1,0 +1,37 @@
+{
+  "type": "graph",
+  "title": "跨分片二级索引靠异步映射表把扇出读收束为两跳点查",
+  "subtitle": "按非分片键 order_no 查询时，先查轻量映射分片定位 user_id，避免向全部 64 个分片广播扫描",
+  "source": "来源：Vitess Lookup Vindex 与大规模分库索引实践",
+  "stages": [
+    {
+      "name": "业务请求",
+      "nodes": [
+        { "id": "req", "title": "非分片键点查", "sub": "WHERE order_no = ?", "tone": "main" },
+        { "id": "wreq", "title": "订单主表写入", "sub": "含 user_id 与 order_no", "tone": "base" }
+      ]
+    },
+    {
+      "name": "索引路由层",
+      "nodes": [
+        { "id": "vindex", "title": "二级索引分片", "sub": "按 order_no 哈希存 user_id", "tone": "main", "emph": true },
+        { "id": "scatter", "title": "全分片扇出反模式", "sub": "64 路并发慢一即卡", "tone": "risk" }
+      ]
+    },
+    {
+      "name": "数据存储层",
+      "nodes": [
+        { "id": "target", "title": "目标数据分片", "sub": "按 user_id 命中唯一分片", "tone": "good" },
+        { "id": "cdc", "title": "Binlog 异步补写", "sub": "Outbox 同步索引映射行", "tone": "contrast" }
+      ]
+    }
+  ],
+  "edges": [
+    { "from": "req", "to": "vindex", "label": "第 1 跳查映射" },
+    { "from": "vindex", "to": "target", "label": "第 2 跳精确点查" },
+    { "from": "req", "to": "scatter", "label": "无映射退化", "dashed": true },
+    { "from": "wreq", "to": "target", "label": "本地事务落盘" },
+    { "from": "target", "to": "cdc", "label": "订阅行日志" },
+    { "from": "cdc", "to": "vindex", "label": "幂等更新映射", "dashed": true }
+  ]
+}

@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 484" width="1200" height="484">
+<rect x="0" y="0" width="1200" height="484" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">有状态加载器随权重原子落盘游标，续训零重训零漏训</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">解耦预取缓冲与实际前向步数，支持故障重启与弹性扩缩容下的 O(1) 全局样本偏移对齐</text>
+<rect x="40" y="128" width="336" height="118" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="step"/>
+<circle cx="352" cy="154" r="13" fill="#F5F6F7" stroke="#BBBFC4" stroke-width="2"/>
+<text x="352" y="158.5" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">1</text>
+<text x="60" y="168.3" font-size="18" fill="#1F2329" font-weight="bold">确定性置换</text>
+<text x="60" y="197.9" font-size="14" fill="#646A73">seed + epoch 组合</text>
+<text x="60" y="219.9" font-size="14" fill="#646A73">Feistel O(1) 块映射</text>
+<rect x="432" y="128" width="336" height="118" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="step"/>
+<circle cx="744" cy="154" r="13" fill="#F5F6F7" stroke="#BBBFC4" stroke-width="2"/>
+<text x="744" y="158.5" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">2</text>
+<text x="452" y="168.3" font-size="18" fill="#1F2329" font-weight="bold">多进程预取</text>
+<text x="452" y="197.9" font-size="14" fill="#646A73">Worker 异步拉取</text>
+<text x="452" y="219.9" font-size="14" fill="#646A73">队列残留不计入游标</text>
+<rect x="824" y="128" width="336" height="118" rx="12" fill="#E1EAFF" stroke="#3370FF" stroke-width="2" data-role="step"/>
+<circle cx="1136" cy="154" r="13" fill="#E1EAFF" stroke="#3370FF" stroke-width="2"/>
+<text x="1136" y="158.5" font-size="13" fill="#245BDB" font-weight="bold" text-anchor="middle">3</text>
+<text x="844" y="168.3" font-size="18" fill="#1F2329" font-weight="bold">原子协同快照</text>
+<text x="844" y="197.9" font-size="14" fill="#646A73">DCP 权重与游标同目录</text>
+<text x="844" y="219.9" font-size="14" fill="#646A73">提交 step=42,000</text>
+<rect x="40" y="302" width="336" height="118" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="step"/>
+<circle cx="352" cy="328" r="13" fill="#F5F6F7" stroke="#BBBFC4" stroke-width="2"/>
+<text x="352" y="332.5" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">4</text>
+<text x="60" y="342.3" font-size="18" fill="#1F2329" font-weight="bold">崩溃秒级快进</text>
+<text x="60" y="371.9" font-size="14" fill="#646A73">支持 DP 128→96 变轨</text>
+<text x="60" y="393.9" font-size="14" fill="#646A73">快进耗时 ＜ 1 s</text>
+<rect x="432" y="302" width="336" height="118" rx="12" fill="#F0FBEF" stroke="#8EE085" stroke-width="1.5" data-role="step"/>
+<circle cx="744" cy="328" r="13" fill="#E4FAE1" stroke="#34C724" stroke-width="2"/>
+<text x="744" y="332.5" font-size="13" fill="#2EA121" font-weight="bold" text-anchor="middle">5</text>
+<text x="452" y="342.3" font-size="18" fill="#1F2329" font-weight="bold">精确样本续训</text>
+<text x="452" y="371.9" font-size="14" fill="#646A73">严格衔接第 42,001 步</text>
+<text x="452" y="393.9" font-size="14" fill="#646A73">0 重复样本 / 0 遗漏</text>
+<polyline points="382,187 416,187" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="416,181 426,187 416,193" fill="#8F959E"/>
+<polyline points="774,187 808,187" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="808,181 818,187 808,193" fill="#8F959E"/>
+<polyline points="992,250 992,274 208,274 208,288" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="202,288 208,298 214,288" fill="#8F959E"/>
+<polyline points="382,361 416,361" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="416,355 426,361 416,367" fill="#8F959E"/>
+<text x="40" y="460" font-size="12" fill="#646A73" data-role="source">来源：PyTorch StatefulDataLoader 与 MosaicML StreamingDataset 设计</text>
+</svg>

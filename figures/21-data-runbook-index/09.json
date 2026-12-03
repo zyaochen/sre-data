@@ -1,0 +1,34 @@
+{
+  "type": "cycle",
+  "title": "将每次数据事故转化为自动化门禁与恢复演练的五步闭环",
+  "subtitle": "未经季度真实回放校验的备份等于没有备份，靠闭环消除亚稳态盲区",
+  "source": "来源：本文第 6 章有状态数据面季度审计与变更上线总门禁方法论",
+  "center": "RPO=0 与 RTO 可控",
+  "numbered": true,
+  "steps": [
+    {
+      "title": "60 秒只读定界",
+      "sub": "保现场并 30 s 停自动清理",
+      "tone": "main",
+      "emph": true
+    },
+    {
+      "title": "隔离脑裂与破坏源",
+      "sub": "Fencing 旧主与熔断重试"
+    },
+    {
+      "title": "快照回放与对账",
+      "sub": "PITR 恢复与差异补偿修补"
+    },
+    {
+      "title": "算术与参数门禁",
+      "sub": "arith.py 锁死配额与池上限",
+      "tone": "good"
+    },
+    {
+      "title": "季度盲测演练",
+      "sub": "实测备份回放与分区切主",
+      "tone": "contrast"
+    }
+  ]
+}

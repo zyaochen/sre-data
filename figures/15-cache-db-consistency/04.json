@@ -1,0 +1,44 @@
+{
+  "type": "timeline",
+  "title": "主从延迟冲上 450 s 时，固定 500 ms 延迟双删彻底失效",
+  "subtitle": "即便单次抖动令从库延迟达 830 ms（大促突发可达 450 s），540 ms 执行的二次删除也会沦为无效空操作",
+  "source": "来源：读写分离拓扑下延迟双删盲区时序与 arith.py repl_lag 复算",
+  "axis": {
+    "min": 0,
+    "max": 1000,
+    "ticks": [0, 200, 540, 850, 1000],
+    "unit": " ms"
+  },
+  "lanes": [
+    {
+      "label": "写线程 W",
+      "spans": [
+        { "start": 0, "end": 40, "text": "写主库 v=2", "tone": "main" },
+        { "start": 40, "end": 540, "text": "sleep 500 ms", "tone": "base", "dashed": true },
+        { "start": 540, "end": 560, "text": "二次 DEL", "tone": "main" }
+      ]
+    },
+    {
+      "label": "MySQL 从库",
+      "spans": [
+        { "start": 20, "end": 850, "text": "复制延迟 830 ms（从库仍为旧值 v=1）", "tone": "risk", "emph": true },
+        { "start": 850, "end": 1000, "text": "追平 v=2", "tone": "good" }
+      ]
+    },
+    {
+      "label": "并发读线程 R",
+      "spans": [
+        { "start": 580, "end": 640, "text": "二次删后查从库 v=1 回填缓存", "tone": "risk" }
+      ]
+    }
+  ],
+  "markers": [
+    { "at": 540, "label": "540 ms 二次删过早完成", "tone": "contrast" },
+    { "at": 850, "label": "850 ms 从库才完成回放", "tone": "risk" }
+  ],
+  "legend": [
+    { "label": "主库写与二次删除", "tone": "main", "style": "solid" },
+    { "label": "从库滞后与脏回填窗口", "tone": "risk", "style": "solid" },
+    { "label": "固定休眠等待", "tone": "base", "style": "dashed" }
+  ]
+}

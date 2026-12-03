@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 769" width="1200" height="769">
+<rect x="0" y="0" width="1200" height="769" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">2PC 协调者崩溃把参与者锁进孤立悬挂窗口</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">一旦跨越 XA PREPARE 进入就绪态，参与者无权单方面提交或回滚，行锁与 MVCC 快照水位被持续钉死</text>
+<rect x="40" y="128" width="1120" height="46" rx="8" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1" data-role="callout"/>
+<rect x="40" y="128" width="4" height="46" rx="2" fill="#F54A45"/>
+<text x="60" y="155.9" font-size="14" fill="#D83931" font-weight="bold">结论：</text>
+<text x="114.4" y="155.9" font-size="14" fill="#1F2329">稳态 45.0 ms 跨网持锁把单热行吞吐压至 25.0 TPS；协调者失联 1800 s 将堆积 9,000,000 死元组</text>
+<line x1="226.7" y1="256" x2="226.7" y2="705" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="126.7" y="198" width="200" height="58" rx="8" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="actor"/>
+<text x="226.7" y="223" font-size="14" fill="#245BDB" font-weight="bold" text-anchor="middle">协调者 TM</text>
+<text x="226.7" y="242" font-size="12" fill="#646A73" text-anchor="middle">事务管理器</text>
+<line x1="600" y1="256" x2="600" y2="705" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="500" y="198" width="200" height="58" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="actor"/>
+<text x="600" y="223" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">订单库 RM1</text>
+<text x="600" y="242" font-size="12" fill="#646A73" text-anchor="middle">参与者 1</text>
+<line x1="973.3" y1="256" x2="973.3" y2="705" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="873.3" y="198" width="200" height="58" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="actor"/>
+<text x="973.3" y="223" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">库存库 RM2</text>
+<text x="973.3" y="242" font-size="12" fill="#646A73" text-anchor="middle">参与者 2</text>
+<rect x="40" y="274" width="291" height="24" rx="12" fill="#F5F6F7" stroke="#DEE0E3" stroke-width="1" data-role="pill"/>
+<text x="185.5" y="290.2" font-size="12" fill="#646A73" text-anchor="middle" data-role="pill">阶段一：投票准备（持排他行锁 + 刷盘持久化）</text>
+<line x1="339" y1="286" x2="1160" y2="286" stroke="#EFF0F1" stroke-width="1"/>
+<text x="236.7" y="324.6" font-size="13" fill="#1F2329">XA PREPARE xid_01（锁行+刷 WAL）</text>
+<polyline points="226.7,333 588,333" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="588,327 598,333 588,339" fill="#8F959E"/>
+<text x="236.7" y="365.6" font-size="13" fill="#1F2329">XA PREPARE xid_01（锁行+刷 WAL）</text>
+<polyline points="226.7,374 961.3,374" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="961.3,368 971.3,374 961.3,380" fill="#8F959E"/>
+<text x="590" y="406.6" font-size="13" fill="#1F2329" text-anchor="end">VOTE_COMMIT（已就绪）</text>
+<polyline points="600,415 238.7,415" fill="none" stroke="#8F959E" stroke-width="2" stroke-dasharray="6 4"/>
+<polygon points="238.7,409 228.7,415 238.7,421" fill="#8F959E"/>
+<text x="963.3" y="447.6" font-size="13" fill="#1F2329" text-anchor="end">VOTE_COMMIT（已就绪）</text>
+<polyline points="973.3,456 238.7,456" fill="none" stroke="#8F959E" stroke-width="2" stroke-dasharray="6 4"/>
+<polygon points="238.7,450 228.7,456 238.7,462" fill="#8F959E"/>
+<rect x="40" y="472" width="291.3" height="24" rx="12" fill="#F5F6F7" stroke="#DEE0E3" stroke-width="1" data-role="pill"/>
+<text x="185.6" y="488.2" font-size="12" fill="#646A73" text-anchor="middle" data-role="pill">阶段二：协调者宕机触发孤立悬挂（In-Doubt）</text>
+<line x1="339.3" y1="484" x2="1160" y2="484" stroke="#EFF0F1" stroke-width="1"/>
+<text x="236.7" y="522.5" font-size="13" fill="#1F2329">写提交日志前进程崩溃失联</text>
+<polyline points="226.7,531 252.7,531 252.7,549 240.7,549" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="240.7,543 230.7,549 240.7,555" fill="#8F959E"/>
+<text x="610" y="589.5" font-size="13" fill="#1F2329">悬挂 1800 s：热行吞吐跌至 0 TPS</text>
+<polyline points="600,598 626,598 626,616 614,616" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="614,610 604,616 614,622" fill="#8F959E"/>
+<text x="963.3" y="656.5" font-size="13" fill="#1F2329" text-anchor="end">钉死 xmin：攒出 2.15 GiB 死元组</text>
+<polyline points="973.3,665 947.3,665 947.3,683 959.3,683" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="959.3,677 969.3,683 959.3,689" fill="#8F959E"/>
+<text x="40" y="745" font-size="12" fill="#646A73" data-role="source">来源：X/Open XA 规范、PostgreSQL PREPARE TRANSACTION 文档与本文算例</text>
+</svg>

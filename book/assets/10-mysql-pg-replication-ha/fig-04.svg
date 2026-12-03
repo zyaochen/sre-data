@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 568" width="1200" height="568">
+<rect x="0" y="0" width="1200" height="568" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">主库 8000 TPS 突刺 10 分钟，单线程从库需 60 分钟追平</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">0–10 min 主库 8000 TPS 突刺攒出 450 s 峰值延迟；10 min 后主库回落至 1000 TPS，净追赶 60.0 min 于第 70 min 归零</text>
+<text x="40" y="140" font-size="12" fill="#646A73">复制延迟 Seconds_Behind (s)</text>
+<line x1="79.6" y1="452" x2="962.2" y2="452" stroke="#C9CDD4" stroke-width="1"/>
+<text x="69.6" y="456" font-size="12" fill="#646A73" text-anchor="end">0</text>
+<line x1="79.6" y1="392" x2="962.2" y2="392" stroke="#EFF0F1" stroke-width="1"/>
+<text x="69.6" y="396" font-size="12" fill="#646A73" text-anchor="end">100</text>
+<line x1="79.6" y1="332" x2="962.2" y2="332" stroke="#EFF0F1" stroke-width="1"/>
+<text x="69.6" y="336" font-size="12" fill="#646A73" text-anchor="end">200</text>
+<line x1="79.6" y1="272" x2="962.2" y2="272" stroke="#EFF0F1" stroke-width="1"/>
+<text x="69.6" y="276" font-size="12" fill="#646A73" text-anchor="end">300</text>
+<line x1="79.6" y1="212" x2="962.2" y2="212" stroke="#EFF0F1" stroke-width="1"/>
+<text x="69.6" y="216" font-size="12" fill="#646A73" text-anchor="end">400</text>
+<line x1="79.6" y1="152" x2="962.2" y2="152" stroke="#EFF0F1" stroke-width="1"/>
+<text x="69.6" y="156" font-size="12" fill="#646A73" text-anchor="end">500</text>
+<text x="79.6" y="474" font-size="12" fill="#646A73" text-anchor="middle">2 min</text>
+<text x="226.7" y="474" font-size="12" fill="#646A73" text-anchor="middle">6 min</text>
+<text x="373.8" y="474" font-size="12" fill="#646A73" text-anchor="middle">10 min</text>
+<text x="520.9" y="474" font-size="12" fill="#646A73" text-anchor="middle">20 min</text>
+<text x="668" y="474" font-size="12" fill="#646A73" text-anchor="middle">30 min</text>
+<text x="815.1" y="474" font-size="12" fill="#646A73" text-anchor="middle">50 min</text>
+<text x="962.2" y="474" font-size="12" fill="#646A73" text-anchor="middle">60 min</text>
+<text x="520.9" y="498" font-size="12" fill="#646A73" text-anchor="middle">时间轴（第 70 min 完全归零；WRITESET 8 线程并行全程 0 s 无积压）</text>
+<polygon points="79.6,398 226.7,290 373.8,182 520.9,227 668,272 815.1,362 962.2,407 962.2,452 79.6,452" fill="#FEF1F1" fill-opacity="0.6"/>
+<polyline points="79.6,398 226.7,290 373.8,182 520.9,227 668,272 815.1,362 962.2,407" fill="none" stroke="#F54A45" stroke-width="2.5"/>
+<circle cx="79.6" cy="398" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="87.6" y="418" font-size="12" fill="#D83931" font-weight="bold">90</text>
+<circle cx="226.7" cy="290" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="234.7" y="310" font-size="12" fill="#D83931" font-weight="bold">270</text>
+<circle cx="373.8" cy="182" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="373.8" y="170" font-size="12" fill="#D83931" font-weight="bold" text-anchor="middle">450</text>
+<circle cx="520.9" cy="227" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="520.9" y="215" font-size="12" fill="#D83931" font-weight="bold" text-anchor="middle">375</text>
+<circle cx="668" cy="272" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="668" y="260" font-size="12" fill="#D83931" font-weight="bold" text-anchor="middle">300</text>
+<circle cx="815.1" cy="362" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="815.1" y="384" font-size="12" fill="#D83931" font-weight="bold" text-anchor="middle">150</text>
+<circle cx="962.2" cy="407" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="974.2" y="408" font-size="13" fill="#D83931" font-weight="bold">单线程回放 (2000 TPS)</text>
+<text x="974.2" y="424" font-size="12" fill="#D83931">75</text>
+<text x="954.2" y="427" font-size="13" fill="#D83931" font-weight="bold" text-anchor="end">余 75 s，第 70 min 彻底追平</text>
+<text x="40" y="544" font-size="12" fill="#646A73" data-role="source">来源：tools/arith.py repl_lag 8000 2000 10 1000 复算结果</text>
+</svg>

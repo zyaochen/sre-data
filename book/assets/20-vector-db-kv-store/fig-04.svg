@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 457" width="1200" height="457">
+<rect x="0" y="0" width="1200" height="457" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">稀有标量过滤切断 HNSW 边连通性，引发前后置双杀</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">当租户或权限谓词选择率仅 0.2% 时，后置截断凑不够结果，朴素前置掩码把图切成死胡同孤岛</text>
+<text x="180" y="143" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">混合查询入口</text>
+<text x="600" y="143" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">三类执行路径</text>
+<text x="1020" y="143" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">检索结果与退化</text>
+<polyline points="294,275.5 387,275.5 387,190.5 476,190.5" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="476,184.5 486,190.5 476,196.5" fill="#8F959E"/>
+<polyline points="294,275.5 476,275.5" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="476,269.5 486,275.5 476,281.5" fill="#8F959E"/>
+<polyline points="294,275.5 387,275.5 387,360.5 476,360.5" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="476,354.5 486,360.5 476,366.5" fill="#8F959E"/>
+<polyline points="714,190.5 896,190.5" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="896,184.5 906,190.5 896,196.5" fill="#8F959E"/>
+<polyline points="714,275.5 896,275.5" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="896,269.5 906,275.5 896,281.5" fill="#8F959E"/>
+<polyline points="714,360.5 896,360.5" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="896,354.5 906,360.5 896,366.5" fill="#8F959E"/>
+<rect x="70" y="243" width="220" height="65" rx="8" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="node"/>
+<text x="180" y="270.9" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">向量 + 谓词</text>
+<text x="180" y="290.7" font-size="12" fill="#646A73" text-anchor="middle">选择率 s = 0.2%</text>
+<rect x="490" y="158" width="220" height="65" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="node"/>
+<text x="600" y="185.9" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">后置过滤</text>
+<text x="600" y="205.7" font-size="12" fill="#646A73" text-anchor="middle">先取全局 Top-100</text>
+<rect x="490" y="243" width="220" height="65" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="node"/>
+<text x="600" y="270.9" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">朴素前置掩码</text>
+<text x="600" y="290.7" font-size="12" fill="#646A73" text-anchor="middle">位图拦截非命中边</text>
+<rect x="490" y="328" width="220" height="65" rx="8" fill="#E1EAFF" stroke="#3370FF" stroke-width="2" data-role="node"/>
+<text x="600" y="355.9" font-size="14" fill="#245BDB" font-weight="bold" text-anchor="middle">ACORN / 子图</text>
+<text x="600" y="375.7" font-size="12" fill="#646A73" text-anchor="middle">双跳展开或租户独立图</text>
+<rect x="910" y="158" width="220" height="65" rx="8" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1.5" data-role="node"/>
+<text x="1020" y="185.9" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">81.8% 概率空集</text>
+<text x="1020" y="205.7" font-size="12" fill="#646A73" text-anchor="middle">Recall@10 跌至 8%</text>
+<rect x="910" y="243" width="220" height="65" rx="8" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1.5" data-role="node"/>
+<text x="1020" y="270.9" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">有效邻居 0.064 个</text>
+<text x="1020" y="290.7" font-size="12" fill="#646A73" text-anchor="middle">断连孤岛或退化全扫</text>
+<rect x="910" y="328" width="220" height="65" rx="8" fill="#F0FBEF" stroke="#8EE085" stroke-width="1.5" data-role="node"/>
+<text x="1020" y="355.9" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">连通导航直达</text>
+<text x="1020" y="375.7" font-size="12" fill="#646A73" text-anchor="middle">Recall@10 稳守 95%</text>
+<text x="805" y="181.5" font-size="12" fill="#646A73" text-anchor="middle">期望 0.2 条</text>
+<text x="805" y="266.5" font-size="12" fill="#646A73" text-anchor="middle">度数 ＜ 1</text>
+<text x="805" y="351.5" font-size="12" fill="#646A73" text-anchor="middle">保持连通</text>
+<text x="40" y="433" font-size="12" fill="#646A73" data-role="source">来源：ACORN (SIGMOD 2024) 与 Qdrant Filtered HNSW 机制</text>
+</svg>

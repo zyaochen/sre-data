@@ -1,0 +1,48 @@
+{
+  "type": "compare",
+  "title": "CDC 加版本 CAS 兼顾低延迟与防乱序，社交图谱宜选写穿透缓存",
+  "subtitle": "三种生产级高一致缓存架构在写路径耦合、不一致窗口与乱序防护机制上的工程选型边界",
+  "source": "来源：Meta Memcache (NSDI 2013)、Meta TAO (ATC 2013) 与 CDC 架构对比",
+  "cards": [
+    {
+      "id": "①",
+      "icon": "✓",
+      "title": "Cache-Aside + Lease",
+      "tone": "base",
+      "verdict": "读密集通用基线",
+      "rows": [
+        ["写路径", "写 DB + 1 次 DEL"],
+        ["延迟窗", "< 10 ms 租约护栏"],
+        ["防乱序", "64-bit 令牌作废"],
+        ["场景", "通用 KV 与配置读"]
+      ]
+    },
+    {
+      "id": "②",
+      "icon": "✓",
+      "title": "CDC + Lua 版本 CAS",
+      "primary": true,
+      "tone": "main",
+      "verdict": "核心交易与商品首选",
+      "rows": [
+        ["写路径", "仅写 DB（0 耦合）"],
+        ["延迟窗", "p99 < 50 ms 收敛"],
+        ["防乱序", "version 单调递增"],
+        ["场景", "商品库存与账户读"]
+      ]
+    },
+    {
+      "id": "③",
+      "icon": "✓",
+      "title": "Write-Through 图缓存",
+      "tone": "base",
+      "verdict": "高扇出社交图谱专用",
+      "rows": [
+        ["写路径", "Leader 同步写穿 DB"],
+        ["延迟窗", "本区读已写 0 ms"],
+        ["防乱序", "分片主节点串行化"],
+        ["场景", "Meta TAO 关系流"]
+      ]
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 606" width="1200" height="606">
+<rect x="0" y="0" width="1200" height="606" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">Iceberg 四级元数据树隔离快照，小文件撑爆清单层</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">每次提交原子切换顶层指针；流式微批日积 1,179 万碎文件会让 Driver 解析清单耗时超 32 s OOM</text>
+<rect x="125.2" y="305.5" width="200" height="59" rx="8" fill="#E1EAFF" stroke="#3370FF" stroke-width="2" data-role="node"/>
+<text x="225.2" y="330.4" font-size="14" fill="#245BDB" font-weight="bold" text-anchor="middle">Catalog 原子指针</text>
+<text x="225.2" y="350.2" font-size="12" fill="#646A73" text-anchor="middle">CAS 切换 metadata.json</text>
+<polyline points="325.2,335 405.2,335" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="405.2,193 405.2,477" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="405.2,193 485.2,193" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="485.2" y="163.5" width="229.5" height="59" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="node"/>
+<text x="600" y="188.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">快照 s10（历史读）</text>
+<text x="600" y="208.2" font-size="12" fill="#646A73" text-anchor="middle">snap-10.avro 清单列表</text>
+<polyline points="714.8,193 794.8,193" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="794.8,157.5 794.8,228.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="794.8,157.5 874.8,157.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="874.8" y="128" width="200" height="59" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="node"/>
+<text x="974.8" y="152.9" font-size="14" fill="#1F2329" text-anchor="middle">历史 Manifest</text>
+<text x="974.8" y="172.7" font-size="12" fill="#646A73" text-anchor="middle">保留供时间旅行回溯</text>
+<polyline points="794.8,228.5 874.8,228.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="874.8" y="199" width="200" height="59" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="node"/>
+<text x="974.8" y="223.9" font-size="14" fill="#1F2329" text-anchor="middle">512 MiB 数据文件</text>
+<text x="974.8" y="243.7" font-size="12" fill="#646A73" text-anchor="middle">已合并列存大文件</text>
+<polyline points="405.2,335 485.2,335" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="485.2" y="305.5" width="229.5" height="59" rx="8" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1" data-role="node"/>
+<text x="600" y="330.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">快照 s11（流式膨胀）</text>
+<text x="600" y="350.2" font-size="12" fill="#646A73" text-anchor="middle">堆积 4,800 个 Manifest</text>
+<polyline points="714.8,335 794.8,335" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="794.8,299.5 794.8,370.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="794.8,299.5 874.8,299.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="874.8" y="270" width="200" height="59" rx="8" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="node"/>
+<text x="974.8" y="294.9" font-size="14" fill="#1F2329" text-anchor="middle">1.5 MiB 碎数据文件</text>
+<text x="974.8" y="314.7" font-size="12" fill="#646A73" text-anchor="middle">60 s 微批高频落盘</text>
+<polyline points="794.8,370.5 874.8,370.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="874.8" y="341" width="200" height="59" rx="8" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="node"/>
+<text x="974.8" y="365.9" font-size="14" fill="#1F2329" text-anchor="middle">Position Delete</text>
+<text x="974.8" y="385.7" font-size="12" fill="#646A73" text-anchor="middle">读时合并放大开销</text>
+<polyline points="405.2,477 485.2,477" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="485.2" y="447.5" width="229.5" height="59" rx="8" fill="#F0FBEF" stroke="#8EE085" stroke-width="1" data-role="node"/>
+<text x="600" y="472.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">快照 s12（Binpack 后）</text>
+<text x="600" y="492.2" font-size="12" fill="#646A73" text-anchor="middle">重写收敛清单与数据</text>
+<polyline points="714.8,477 794.8,477" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="794.8,441.5 794.8,512.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="794.8,441.5 874.8,441.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="874.8" y="412" width="200" height="59" rx="8" fill="#FFFFFF" stroke="#8EE085" stroke-width="1" data-role="node"/>
+<text x="974.8" y="436.9" font-size="14" fill="#1F2329" text-anchor="middle">聚合 Manifest</text>
+<text x="974.8" y="456.7" font-size="12" fill="#646A73" text-anchor="middle">计划耗时压回 ＜ 0.5 s</text>
+<polyline points="794.8,512.5 874.8,512.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="874.8" y="483" width="200" height="59" rx="8" fill="#FFFFFF" stroke="#8EE085" stroke-width="1" data-role="node"/>
+<text x="974.8" y="507.9" font-size="14" fill="#1F2329" text-anchor="middle">512 MiB 目标文件</text>
+<text x="974.8" y="527.7" font-size="12" fill="#646A73" text-anchor="middle">顺序吞吐满载供给</text>
+<text x="40" y="582" font-size="12" fill="#646A73" data-role="source">来源：Apache Iceberg Table Spec v2 与本文第 2.2 节算例</text>
+</svg>

@@ -1,0 +1,36 @@
+{
+  "type": "flow",
+  "title": "跨账号拉取加 WORM 合规锁切断生产凭证连环毁备路径",
+  "subtitle": "生产网即便丢失最高 IAM 权限，也无法篡改或提前缩短独立备份账号下的保留期对象",
+  "source": "来源：AWS Backup Vault Lock 与 NIST SP 800-209 存储安全准则",
+  "numbered": true,
+  "per_row": 3,
+  "steps": [
+    {
+      "title": "生产加密归档",
+      "lines": ["XtraBackup / WAL-G", "RPO <= 60 s 流式上传"],
+      "tone": "base"
+    },
+    {
+      "title": "跨号单向投递",
+      "lines": ["禁配 DeleteObject", "独立备份云账号"],
+      "tone": "main"
+    },
+    {
+      "title": "WORM 合规锁死",
+      "lines": ["Compliance 锁 30 天", "Root 账号亦不可删"],
+      "tone": "good",
+      "emph": true
+    },
+    {
+      "title": "独立 KMS 密钥",
+      "lines": ["生产密钥吊销不连坐", "阻断加密勒索锁死"],
+      "tone": "base"
+    },
+    {
+      "title": "周级沙箱演练",
+      "lines": ["自动拉起实测 RTO", "全表行数 100% 校验"],
+      "tone": "contrast"
+    }
+  ]
+}

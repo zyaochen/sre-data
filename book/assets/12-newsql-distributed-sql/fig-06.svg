@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 422" width="1200" height="422">
+<rect x="0" y="0" width="1200" height="422" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">并行提交与异步提交把客户端等待压缩至单轮多数派落盘</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">同城跨可用区（RTT 2 ms、本地落盘 1 ms，单轮共识 3 ms）下三种分布式提交路径的关键路径对比</text>
+<rect x="40" y="129" width="14" height="14" rx="3" fill="#E4FAE1" stroke="#8EE085" stroke-width="1.5"/>
+<text x="62" y="141" font-size="13" fill="#646A73">单轮关键路径达标</text>
+<rect x="204.2" y="129" width="14" height="14" rx="3" fill="#FFF1E0" stroke="#FFBA6B" stroke-width="1.5"/>
+<text x="226.2" y="141" font-size="13" fill="#646A73">多轮等待或时钟等待</text>
+<rect x="382.3" y="129" width="14" height="14" rx="3" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="404.3" y="141" font-size="13" fill="#646A73">客户端返回后异步收尾</text>
+<line x1="487.3" y1="186" x2="487.3" y2="322" stroke="#34C724" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="487.3" y="180" font-size="12" fill="#2EA121" font-weight="bold" text-anchor="middle">1 轮共识返回点 (4 ms)</text>
+<line x1="786.6" y1="186" x2="786.6" y2="322" stroke="#F54A45" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="786.6" y="180" font-size="12" fill="#D83931" font-weight="bold" text-anchor="middle">传统 2PC 返回点 (8 ms)</text>
+<text x="174.1" y="214" font-size="14" fill="#1F2329" text-anchor="end">经典串行 2PC</text>
+<rect x="189.1" y="192" width="72.8" height="34" rx="6" fill="#F5F6F7" stroke="#DEE0E3" stroke-width="1.5" data-role="span"/>
+<rect x="263.9" y="192" width="222.4" height="34" rx="6" fill="#FFF1E0" stroke="#FFBA6B" stroke-width="1.5" data-role="span"/>
+<text x="375.1" y="213.5" font-size="13" fill="#D46B08" text-anchor="middle">Prewrite 共识 (3 ms)</text>
+<rect x="488.3" y="192" width="72.8" height="34" rx="6" fill="#F5F6F7" stroke="#DEE0E3" stroke-width="1.5" data-role="span"/>
+<rect x="563.2" y="192" width="222.4" height="34" rx="6" fill="#FEF1F1" stroke="#F54A45" stroke-width="2" data-role="span"/>
+<text x="674.4" y="213.5" font-size="13" fill="#D83931" text-anchor="middle">主锁提交共识 (8 ms 返回)</text>
+<text x="174.1" y="258" font-size="14" fill="#1F2329" text-anchor="end">CRDB 并行提交</text>
+<rect x="189.1" y="236" width="72.8" height="34" rx="6" fill="#F5F6F7" stroke="#DEE0E3" stroke-width="1.5" data-role="span"/>
+<rect x="263.9" y="236" width="222.4" height="34" rx="6" fill="#E4FAE1" stroke="#34C724" stroke-width="2" data-role="span"/>
+<text x="375.1" y="257.5" font-size="12" fill="#2EA121" text-anchor="middle">并发写意图与 STAGING (4 ms 返回)</text>
+<rect x="488.3" y="236" width="222.4" height="34" rx="6" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" stroke-dasharray="6 4" data-role="span"/>
+<text x="599.6" y="257.5" font-size="13" fill="#646A73" text-anchor="middle">后台异步转正</text>
+<text x="174.1" y="302" font-size="14" fill="#1F2329" text-anchor="end">Spanner 提交等待</text>
+<rect x="189.1" y="280" width="297.2" height="34" rx="6" fill="#E1EAFF" stroke="#82A7FC" stroke-width="1.5" data-role="span"/>
+<text x="337.7" y="301.5" font-size="13" fill="#245BDB" text-anchor="middle">2PC Prepare 共识 (4 ms)</text>
+<rect x="488.3" y="280" width="521.6" height="34" rx="6" fill="#FFF1E0" stroke="#FF8800" stroke-width="2" data-role="span"/>
+<text x="749.2" y="301.5" font-size="13" fill="#D46B08" text-anchor="middle">Commit Wait 等 2ε=7 ms (重叠落盘)</text>
+<polyline points="188.1,332 1103.8,332" fill="none" stroke="#8F959E" stroke-width="1.5"/>
+<polygon points="1103.8,326 1113.8,332 1103.8,338" fill="#8F959E"/>
+<line x1="188.1" y1="328" x2="188.1" y2="332" stroke="#8F959E" stroke-width="1.5"/>
+<text x="188.1" y="352" font-size="12" fill="#646A73" text-anchor="middle">0</text>
+<line x1="337.7" y1="328" x2="337.7" y2="332" stroke="#8F959E" stroke-width="1.5"/>
+<text x="337.7" y="352" font-size="12" fill="#646A73" text-anchor="middle">2</text>
+<line x1="487.3" y1="328" x2="487.3" y2="332" stroke="#8F959E" stroke-width="1.5"/>
+<text x="487.3" y="352" font-size="12" fill="#646A73" text-anchor="middle">4</text>
+<line x1="637" y1="328" x2="637" y2="332" stroke="#8F959E" stroke-width="1.5"/>
+<text x="637" y="352" font-size="12" fill="#646A73" text-anchor="middle">6</text>
+<line x1="786.6" y1="328" x2="786.6" y2="332" stroke="#8F959E" stroke-width="1.5"/>
+<text x="786.6" y="352" font-size="12" fill="#646A73" text-anchor="middle">8</text>
+<line x1="936.2" y1="328" x2="936.2" y2="332" stroke="#8F959E" stroke-width="1.5"/>
+<text x="936.2" y="352" font-size="12" fill="#646A73" text-anchor="middle">10</text>
+<line x1="1085.8" y1="328" x2="1085.8" y2="332" stroke="#8F959E" stroke-width="1.5"/>
+<text x="1085.8" y="352" font-size="12" fill="#646A73" text-anchor="middle">12</text>
+<text x="1121.8" y="336.5" font-size="12" fill="#646A73"> ms</text>
+<text x="40" y="398" font-size="12" fill="#646A73" data-role="source">来源：CockroachDB Parallel Commits (SIGMOD 2020) 与 Spanner 论文</text>
+</svg>

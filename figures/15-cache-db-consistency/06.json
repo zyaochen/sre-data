@@ -1,0 +1,44 @@
+{
+  "type": "graph",
+  "title": "CDC 按主键有序消费 Binlog 失效缓存，彻底解耦写路径",
+  "subtitle": "业务服务仅提交数据库事务，由独立管道保证同主键顺序失效、失败退避重试与 5 分钟准实时对账",
+  "source": "来源：Debezium / MySQL Binlog CDC 缓存失效生产拓扑",
+  "stages": [
+    {
+      "name": "事务源",
+      "nodes": [
+        { "id": "db", "title": "MySQL 主库", "sub": "提交事务写 ROW Binlog", "tone": "main" }
+      ]
+    },
+    {
+      "name": "有序变更流",
+      "nodes": [
+        { "id": "cdc", "title": "CDC 采集器", "sub": "解析主键路由至 Kafka", "tone": "base" },
+        { "id": "mq", "title": "Kafka 分区流", "sub": "按主键 Hash 单分区保序", "tone": "base" }
+      ]
+    },
+    {
+      "name": "幂等失效与容错",
+      "nodes": [
+        { "id": "inv", "title": "Invalidator 集群", "sub": "DEL 或 Lua CAS 校验版本", "tone": "good", "emph": true },
+        { "id": "dlq", "title": "重试与 DLQ", "sub": "3 次退避失败入死信队列", "tone": "risk" }
+      ]
+    },
+    {
+      "name": "缓存与闭环核验",
+      "nodes": [
+        { "id": "redis", "title": "Redis 集群", "sub": "端到端失效 p99 < 50 ms", "tone": "good" },
+        { "id": "recon", "title": "5 分钟对账器", "sub": "抽样比对主库修复漂移", "tone": "contrast" }
+      ]
+    }
+  ],
+  "edges": [
+    { "from": "db", "to": "cdc", "label": "Binlog" },
+    { "from": "cdc", "to": "mq" },
+    { "from": "mq", "to": "inv" },
+    { "from": "inv", "to": "redis", "label": "DEL" },
+    { "from": "inv", "to": "dlq", "label": "超时" },
+    { "from": "dlq", "to": "recon" },
+    { "from": "redis", "to": "recon", "dashed": true }
+  ]
+}

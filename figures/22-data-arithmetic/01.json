@@ -1,0 +1,66 @@
+{
+  "type": "compare",
+  "title": "Leveled 写放大 32.0x 换 1.11x 空间，Tiered 反之",
+  "subtitle": "4 层 LSM-Tree（层间容量比 10、WAL 因子 1）下两种合并策略的放大率对比",
+  "source": "来源：tools/arith.py lsm_waf 4 10 1 复算输出",
+  "cards": [
+    {
+      "title": "Leveled 合并策略",
+      "subtitle": "RocksDB 默认策略",
+      "id": "①",
+      "icon": "✓",
+      "primary": true,
+      "tone": "main",
+      "verdict": "点查与空间敏感首选",
+      "rows": [
+        [
+          "写放大倍率 WAF",
+          {
+            "v": "32.0x",
+            "tone": "risk"
+          }
+        ],
+        [
+          "空间放大倍率 SAF",
+          "1.11x"
+        ],
+        [
+          "树层数与容量比",
+          "4 层 / T=10"
+        ],
+        [
+          "WAL 刷盘因子",
+          "1.0x"
+        ]
+      ]
+    },
+    {
+      "title": "Tiered 合并策略",
+      "subtitle": "Cassandra STCS 策略",
+      "id": "②",
+      "icon": "✓",
+      "verdict": "高吞吐顺序写首选",
+      "rows": [
+        [
+          "写放大倍率 WAF",
+          "5.0x"
+        ],
+        [
+          "空间放大倍率 SAF",
+          {
+            "v": "10.0x",
+            "tone": "risk"
+          }
+        ],
+        [
+          "树层数与容量比",
+          "4 层 / T=10"
+        ],
+        [
+          "WAL 刷盘因子",
+          "1.0x"
+        ]
+      ]
+    }
+  ]
+}

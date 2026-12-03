@@ -1,0 +1,23 @@
+{
+  "type": "sequence",
+  "title": "先删缓存再更库时，并发读会在事务提交前把旧值回填常驻",
+  "subtitle": "读请求查库加写缓存仅需 1–2 ms，极易穿插进耗时 8 ms 的数据库写事务窗口内",
+  "source": "来源：Cache-Aside 经典读写竞态时序拆解",
+  "actors": [
+    { "name": "写线程 W", "sub": "更新 v=1→2", "tone": "main" },
+    { "name": "读线程 R", "sub": "并发查询", "tone": "contrast" },
+    { "name": "Redis 缓存", "sub": "TTL=3600 s", "tone": "base" },
+    { "name": "MySQL 数据库", "sub": "初始 v=1", "tone": "base" }
+  ],
+  "messages": [
+    { "from": "写线程 W", "to": "Redis 缓存", "text": "1. DEL key（缓存先被清空）" },
+    { "from": "读线程 R", "to": "Redis 缓存", "text": "2. GET key -> 缓存未命中 Miss" },
+    { "from": "读线程 R", "to": "MySQL 数据库", "text": "3. SELECT 读到未提交前旧值 v=1（耗时 1–2 ms）" },
+    { "from": "写线程 W", "to": "MySQL 数据库", "text": "4. UPDATE v=2 并 COMMIT 刷盘（耗时 8 ms）" },
+    { "from": "读线程 R", "to": "Redis 缓存", "text": "5. SET key=1 EX 3600（旧值覆盖并常驻 3600 s）" }
+  ],
+  "callout": {
+    "text": "数据库已成为 v=2，但缓存被锁死在旧值 v=1 长达 3600 s；若未设 TTL 则成永久脏数据",
+    "tone": "risk"
+  }
+}

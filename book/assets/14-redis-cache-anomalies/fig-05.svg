@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 568" width="1200" height="568">
+<rect x="0" y="0" width="1200" height="568" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">缓存命中率从 99.5% 跌至 95% 即可将源库负载瞬间放大 10 倍</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">总流量 100,000 QPS、稳态回源 500 QPS 下，集中失效（jitter=1）与 5 倍窗口抖动打散后的源库 QPS</text>
+<text x="40" y="140" font-size="12" fill="#646A73">回源数据库 QPS</text>
+<line x1="97.8" y1="452" x2="931.6" y2="452" stroke="#C9CDD4" stroke-width="1"/>
+<text x="87.8" y="456" font-size="12" fill="#646A73" text-anchor="end">0</text>
+<line x1="97.8" y1="392" x2="931.6" y2="392" stroke="#EFF0F1" stroke-width="1"/>
+<text x="87.8" y="396" font-size="12" fill="#646A73" text-anchor="end">5,000</text>
+<line x1="97.8" y1="332" x2="931.6" y2="332" stroke="#EFF0F1" stroke-width="1"/>
+<text x="87.8" y="336" font-size="12" fill="#646A73" text-anchor="end">10,000</text>
+<line x1="97.8" y1="272" x2="931.6" y2="272" stroke="#EFF0F1" stroke-width="1"/>
+<text x="87.8" y="276" font-size="12" fill="#646A73" text-anchor="end">15,000</text>
+<line x1="97.8" y1="212" x2="931.6" y2="212" stroke="#EFF0F1" stroke-width="1"/>
+<text x="87.8" y="216" font-size="12" fill="#646A73" text-anchor="end">20,000</text>
+<line x1="97.8" y1="152" x2="931.6" y2="152" stroke="#EFF0F1" stroke-width="1"/>
+<text x="87.8" y="156" font-size="12" fill="#646A73" text-anchor="end">25,000</text>
+<text x="97.8" y="474" font-size="12" fill="#646A73" text-anchor="middle">99.5%</text>
+<text x="264.6" y="474" font-size="12" fill="#646A73" text-anchor="middle">99.0%</text>
+<text x="431.3" y="474" font-size="12" fill="#646A73" text-anchor="middle">98.0%</text>
+<text x="598.1" y="474" font-size="12" fill="#646A73" text-anchor="middle">95.0%</text>
+<text x="764.9" y="474" font-size="12" fill="#646A73" text-anchor="middle">90.0%</text>
+<text x="931.6" y="474" font-size="12" fill="#646A73" text-anchor="middle">80.0%</text>
+<text x="514.7" y="498" font-size="12" fill="#646A73" text-anchor="middle">退化后的实际缓存命中率</text>
+<polyline points="97.8,446 264.6,440 431.3,428 598.1,392 764.9,332 931.6,212" fill="none" stroke="#F54A45" stroke-width="2.5"/>
+<circle cx="97.8" cy="446" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="105.8" y="436" font-size="12" fill="#D83931" font-weight="bold">500QPS</text>
+<circle cx="264.6" cy="440" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="264.6" y="428" font-size="12" fill="#D83931" font-weight="bold" text-anchor="middle">1,000QPS</text>
+<circle cx="431.3" cy="428" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="423.3" y="418" font-size="12" fill="#D83931" font-weight="bold" text-anchor="end">2,000QPS</text>
+<circle cx="598.1" cy="392" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="598.1" y="414" font-size="12" fill="#D83931" font-weight="bold" text-anchor="middle">5,000QPS</text>
+<circle cx="764.9" cy="332" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="772.9" y="352" font-size="12" fill="#D83931" font-weight="bold">10,000QPS</text>
+<circle cx="931.6" cy="212" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<polyline points="97.8,446 264.6,444.8 431.3,442.4 598.1,435.2 764.9,423.2 931.6,399.2" fill="none" stroke="#34C724" stroke-width="2.5"/>
+<circle cx="97.8" cy="446" r="4" fill="#FFFFFF" stroke="#34C724" stroke-width="2" data-role="series-point"/>
+<circle cx="264.6" cy="444.8" r="4" fill="#FFFFFF" stroke="#34C724" stroke-width="2" data-role="series-point"/>
+<circle cx="431.3" cy="442.4" r="4" fill="#FFFFFF" stroke="#34C724" stroke-width="2" data-role="series-point"/>
+<circle cx="598.1" cy="435.2" r="4" fill="#FFFFFF" stroke="#34C724" stroke-width="2" data-role="series-point"/>
+<circle cx="764.9" cy="423.2" r="4" fill="#FFFFFF" stroke="#34C724" stroke-width="2" data-role="series-point"/>
+<text x="764.9" y="411.2" font-size="12" fill="#2EA121" font-weight="bold" text-anchor="middle">2,400QPS</text>
+<circle cx="931.6" cy="399.2" r="4" fill="#FFFFFF" stroke="#34C724" stroke-width="2" data-role="series-point"/>
+<text x="943.6" y="213" font-size="13" fill="#D83931" font-weight="bold">集中失效（jitter = 1）</text>
+<text x="943.6" y="229" font-size="12" fill="#D83931">20,000QPS</text>
+<text x="943.6" y="400.2" font-size="13" fill="#2EA121" font-weight="bold">均匀抖动打散（jitter = 5）</text>
+<text x="943.6" y="416.2" font-size="12" fill="#2EA121">4,400QPS</text>
+<text x="590.1" y="382" font-size="13" fill="#D83931" font-weight="bold" text-anchor="end">跌 4.5 个百分点即涨至 5,000 QPS（10.00x）</text>
+<text x="40" y="544" font-size="12" fill="#646A73" data-role="source">来源：tools/arith.py cache_miss 100000 99.5 ＜99.5..80.0＞ ＜1|5＞ 精确复算</text>
+</svg>

@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 618" width="1200" height="618">
+<rect x="0" y="0" width="1200" height="618" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">统计信息失真经基数误判放大万倍，诱发嵌套循环全表级灾难</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">从左至右拆解四类常见统计失真怎样欺骗基于代价的优化器（CBO）并击穿缓冲池</text>
+<text x="144" y="143" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">四类统计失真源</text>
+<text x="448" y="143" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">基数与代价坍塌</text>
+<text x="752" y="143" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">算子与索引跳变</text>
+<text x="1056" y="143" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">存储引擎过载</text>
+<polyline points="252,200 293,200 293,356 330,356" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="330,350 340,356 330,362" fill="#8F959E"/>
+<polyline points="252,304 293,304 293,356 330,356" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="330,350 340,356 330,362" fill="#8F959E"/>
+<polyline points="252,408 293,408 293,356 330,356" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="330,350 340,356 330,362" fill="#8F959E"/>
+<polyline points="252,512 293,512 293,356 330,356" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="330,350 340,356 330,362" fill="#8F959E"/>
+<polyline points="556,356 597,356 597,304 634,304" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="634,298 644,304 634,310" fill="#8F959E"/>
+<polyline points="556,356 597,356 597,408 634,408" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="634,402 644,408 634,414" fill="#8F959E"/>
+<polyline points="860,304 901,304 901,356 938,356" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="938,350 948,356 938,362" fill="#8F959E"/>
+<polyline points="860,408 901,408 901,356 938,356" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="938,350 948,356 938,362" fill="#8F959E"/>
+<rect x="40" y="158" width="208" height="84" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="node"/>
+<text x="144" y="195.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">长尾倾斜大租户</text>
+<text x="144" y="215.2" font-size="12" fill="#646A73" text-anchor="middle">高频值漏采样或桶精度不够</text>
+<rect x="40" y="262" width="208" height="84" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="node"/>
+<text x="144" y="299.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">多列强相关条件</text>
+<text x="144" y="319.2" font-size="12" fill="#646A73" text-anchor="middle">独立假设 0.01×0.01 连乘过小</text>
+<rect x="40" y="366" width="208" height="84" rx="8" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1.5" data-role="node"/>
+<text x="144" y="403.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">空表突发灌入数据</text>
+<text x="144" y="423.2" font-size="12" fill="#646A73" text-anchor="middle">统计仍停留在 0 行旧快照</text>
+<rect x="40" y="470" width="208" height="84" rx="8" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1.5" data-role="node"/>
+<text x="144" y="507.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">绑定变量首参窥探</text>
+<text x="144" y="527.2" font-size="12" fill="#646A73" text-anchor="middle">小客户首查生成缓存计划</text>
+<rect x="344" y="314" width="208" height="84" rx="8" fill="#FFF1E0" stroke="#FF8800" stroke-width="2" data-role="node"/>
+<text x="448" y="351.4" font-size="14" fill="#D46B08" font-weight="bold" text-anchor="middle">估算行数严重偏小</text>
+<text x="448" y="371.2" font-size="12" fill="#646A73" text-anchor="middle">真实 500,000 行误估为 50 行</text>
+<rect x="648" y="262" width="208" height="84" rx="8" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1.5" data-role="node"/>
+<text x="752" y="299.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">误选 Nested Loop</text>
+<text x="752" y="319.2" font-size="12" fill="#646A73" text-anchor="middle">小表假象致百万次随机回表</text>
+<rect x="648" y="366" width="208" height="84" rx="8" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1.5" data-role="node"/>
+<text x="752" y="403.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">误选低效排序索引</text>
+<text x="752" y="423.2" font-size="12" fill="#646A73" text-anchor="middle">LIMIT 诱导扫千万级无关行</text>
+<rect x="952" y="314" width="208" height="84" rx="8" fill="#FEF1F1" stroke="#F54A45" stroke-width="2" data-role="node"/>
+<text x="1056" y="341.9" font-size="14" fill="#D83931" font-weight="bold" text-anchor="middle">Latch 争用与池耗尽</text>
+<text x="1056" y="361.7" font-size="12" fill="#646A73" text-anchor="middle">耗时从 5 ms 飙至 45 s 拖垮</text>
+<text x="1056" y="380.7" font-size="12" fill="#646A73" text-anchor="middle">全库</text>
+<text x="40" y="594" font-size="12" fill="#646A73" data-role="source">来源：Leis et al. How Good Are Query Optimizers, Really? (PVLDB 2015) 与生产案例整理</text>
+</svg>

@@ -1,0 +1,37 @@
+{
+  "type": "line",
+  "title": "并发绕过缓存全量 LIST 会将控制面内存瞬间推爆数十 GiB",
+  "subtitle": "设 5,000 节点集群 Pod 原始状态为 200 MiB，对比穿透 etcd（2.5x 序列化放大）与命中 API Server Watch Cache 的内存占用",
+  "x": {
+    "labels": ["1", "10", "50", "100", "250", "500"],
+    "title": "并发全量 LIST 客户端数（DaemonSet 重启风暴）"
+  },
+  "y": {
+    "title": "瞬时序列化缓冲内存（GiB）",
+    "min": 0,
+    "max": 260,
+    "unit": " GiB"
+  },
+  "series": [
+    {
+      "name": "resourceVersion=\"\" 直穿 etcd (单路约 500 MiB)",
+      "values": [0.49, 4.88, 24.41, 48.83, 122.07, 244.14],
+      "tone": "risk",
+      "labels": true
+    },
+    {
+      "name": "resourceVersion=\"0\" 走 Watch Cache 零拷贝复用",
+      "values": [0.35, 0.80, 2.20, 3.90, 8.50, 16.00],
+      "tone": "good",
+      "labels": true
+    }
+  ],
+  "notes": [
+    {
+      "series": 0,
+      "index": 3,
+      "text": "100 并发即冲破 48.83 GiB 触发 etcd OOM"
+    }
+  ],
+  "source": "来源：Kubernetes API Priority and Fairness / Large Cluster Scalability 模型复算"
+}

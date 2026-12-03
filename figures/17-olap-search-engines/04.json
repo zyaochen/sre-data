@@ -1,0 +1,25 @@
+{
+  "type": "sequence",
+  "title": "ReplicatedMergeTree 靠 Keeper 排定日志，重型变更触发全副本重写",
+  "subtitle": "每次写入与合并都要经 Keeper 共识登记，执行 ALTER UPDATE 会拉起全分区级 Mutation I/O 风暴",
+  "actors": [
+    { "name": "写入副本 R1", "sub": "接收批次落盘", "tone": "main" },
+    { "name": "ClickHouse Keeper", "sub": "Raft 共识协调", "tone": "contrast" },
+    { "name": "对等副本 R2", "sub": "异步拉取同步", "tone": "base" }
+  ],
+  "sections": [
+    { "at": 0, "label": "阶段一：常规批量写入与幂等去重" },
+    { "at": 4, "label": "阶段二：高频 ALTER UPDATE 引发全副本重写风暴" }
+  ],
+  "messages": [
+    { "from": "写入副本 R1", "to": "写入副本 R1", "text": "落盘临时 Part 并算块哈希" },
+    { "from": "写入副本 R1", "to": "ClickHouse Keeper", "text": "事务写入 blocks/ 与 log 队列" },
+    { "from": "ClickHouse Keeper", "to": "写入副本 R1", "text": "返回分配序列号（重复块直接幂等跳过）", "reply": true },
+    { "from": "ClickHouse Keeper", "to": "对等副本 R2", "text": "Watch 推送新日志条目" },
+    { "from": "对等副本 R2", "to": "写入副本 R1", "text": "HTTP 拉取缺失 Part 并本地校验" },
+    { "from": "写入副本 R1", "to": "ClickHouse Keeper", "text": "提交 mutations/000001 更新指令" },
+    { "from": "ClickHouse Keeper", "to": "对等副本 R2", "text": "广播 Mutation 任务至全体副本" },
+    { "from": "对等副本 R2", "to": "对等副本 R2", "text": "扫描重写全部命中 Part，打满磁盘带宽" }
+  ],
+  "source": "来源：ClickHouse ReplicatedMergeTree 与 Keeper 设计文档"
+}

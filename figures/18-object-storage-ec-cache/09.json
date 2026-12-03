@@ -1,0 +1,49 @@
+{
+  "type": "tree",
+  "title": "对象存储与缓存异常按前缀限流、重建拥塞、元数据热点、缓存颠簸四路收敛",
+  "subtitle": "万卡 Checkpoint 卡死、训练吞吐掉零或坏盘修复打爆网卡时，按四条路径逐项排查量化指标",
+  "root": {
+    "label": "对象存储 / 缓存层线上告警",
+    "sub": "区分服务端限流、后台修复与客户端缓存",
+    "tone": "base",
+    "children": [
+      {
+        "label": "1. 503 前缀限流",
+        "sub": "SlowDown / 速率审计",
+        "tone": "risk",
+        "children": [
+          { "label": "单前缀超 3500 PUT/s", "sub": "首层加 2 位十六进制哈希散列" },
+          { "label": "高频 LIST 扫全目录", "sub": "改写 _SUCCESS 单键点查" }
+        ]
+      },
+      {
+        "label": "2. 纠删重建拥塞",
+        "sub": "ceph -s / 跨架带宽",
+        "tone": "contrast",
+        "children": [
+          { "label": "修复流超 25 Gbps 红线", "sub": "拉长修复窗至 12–24h 限速" },
+          { "label": "静默位衰减 CRC 报错", "sub": "隔离坏盘触发后台 Scrub 修复" }
+        ]
+      },
+      {
+        "label": "3. 元数据引擎卡顿",
+        "sub": "JuiceFS / Alluxio",
+        "tone": "main",
+        "children": [
+          { "label": "千万小文件撑爆内存", "sub": "归档为 WebDataset / Lance 大包" },
+          { "label": "元数据事务 p99 > 10 ms", "sub": "Redis 拆迁多分区 TiKV 引擎" }
+        ]
+      },
+      {
+        "label": "4. 本地缓存颠簸",
+        "sub": "命中率 / FUSE RSS",
+        "tone": "good",
+        "children": [
+          { "label": "次轮命中率跌近 0%", "sub": "组分布式缓存池保证容量 >= 1.2x" },
+          { "label": "FUSE 进程 OOM 断挂", "sub": "调高容器内存上限并限并发预读" }
+        ]
+      }
+    ]
+  },
+  "source": "来源：本文第 6 章对象存储与训练缓存排障 Runbook"
+}

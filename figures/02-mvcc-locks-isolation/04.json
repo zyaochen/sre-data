@@ -1,0 +1,34 @@
+{
+  "type": "line",
+  "title": "5000 TPS 下长事务挂起 12 小时让 50 GiB 表死元组破 51 GiB",
+  "subtitle": "单行 256 B、活数据 50 GiB 时，孤儿快照锁死回收水线导致的死元组体积（GiB）增长",
+  "source": "来源：tools/arith.py mvcc_bloat <tps> <hold_s> 256 50 复算",
+  "x": {
+    "labels": ["0.5h (1800s)", "1h (3600s)", "2h (7200s)", "6h (21600s)", "12h (43200s)"],
+    "title": "长事务快照未关闭时长"
+  },
+  "y": {
+    "title": "未回收死元组膨胀量",
+    "unit": " GiB",
+    "min": 0
+  },
+  "series": [
+    {
+      "name": "5000 TPS 写入",
+      "values": [2.15, 4.29, 8.58, 25.75, 51.50],
+      "tone": "main",
+      "labels": true
+    },
+    {
+      "name": "15000 TPS 写入",
+      "values": [6.44, 12.87, 25.75, 77.25, 154.50],
+      "tone": "risk",
+      "area": true,
+      "labels": true
+    }
+  ],
+  "notes": [
+    { "series": 0, "index": 4, "text": "表总计 2.03x" },
+    { "series": 1, "index": 4, "text": "表总计 4.09x" }
+  ]
+}

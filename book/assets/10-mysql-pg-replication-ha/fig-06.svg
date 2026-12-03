@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 564" width="1200" height="564">
+<rect x="0" y="0" width="1200" height="564" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">高可用无损切换六步闭环：先封死旧主再补齐日志晋升</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">任何跳过步骤 2（旧主围栏与清连接）或步骤 4（差异日志补齐）的抢跑切换，都会酿成双主脑裂或丢单</text>
+<rect x="40" y="128" width="336" height="158" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="step"/>
+<circle cx="352" cy="154" r="13" fill="#F5F6F7" stroke="#BBBFC4" stroke-width="2"/>
+<text x="352" y="158.5" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">1</text>
+<text x="60" y="168.3" font-size="18" fill="#1F2329" font-weight="bold">多数派失联确认</text>
+<text x="60" y="205.1" font-size="26" fill="#646A73" font-weight="bold">耗时 3–5 s</text>
+<text x="60" y="237.9" font-size="14" fill="#646A73">3+ 探针交叉核实</text>
+<text x="60" y="259.9" font-size="14" fill="#646A73">排除探针单点闪断</text>
+<rect x="432" y="128" width="336" height="158" rx="12" fill="#FEF1F1" stroke="#F54A45" stroke-width="2" data-role="step"/>
+<circle cx="744" cy="154" r="13" fill="#FEF1F1" stroke="#F54A45" stroke-width="2"/>
+<text x="744" y="158.5" font-size="13" fill="#D83931" font-weight="bold" text-anchor="middle">2</text>
+<text x="452" y="168.3" font-size="18" fill="#1F2329" font-weight="bold">旧主强制围栏</text>
+<text x="452" y="205.1" font-size="26" fill="#D83931" font-weight="bold">阻断残余双写</text>
+<text x="452" y="237.9" font-size="14" fill="#646A73">设 super_read_only</text>
+<text x="452" y="259.9" font-size="14" fill="#646A73">KILL 存量业务连接</text>
+<rect x="824" y="128" width="336" height="158" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="step"/>
+<circle cx="1136" cy="154" r="13" fill="#F5F6F7" stroke="#BBBFC4" stroke-width="2"/>
+<text x="1136" y="158.5" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">3</text>
+<text x="844" y="168.3" font-size="18" fill="#1F2329" font-weight="bold">候选节点比选</text>
+<text x="844" y="205.1" font-size="26" fill="#646A73" font-weight="bold">锁定最新位点</text>
+<text x="844" y="237.9" font-size="14" fill="#646A73">比对 Retrieved_Gtid</text>
+<text x="844" y="259.9" font-size="14" fill="#646A73">剔除禁升延迟库</text>
+<rect x="40" y="342" width="336" height="158" rx="12" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="step"/>
+<circle cx="352" cy="368" r="13" fill="#E1EAFF" stroke="#3370FF" stroke-width="2"/>
+<text x="352" y="372.5" font-size="13" fill="#245BDB" font-weight="bold" text-anchor="middle">4</text>
+<text x="60" y="382.3" font-size="18" fill="#1F2329" font-weight="bold">差异日志补齐</text>
+<text x="60" y="419.1" font-size="26" fill="#245BDB" font-weight="bold">闭合 RPO 缺口</text>
+<text x="60" y="451.9" font-size="14" fill="#646A73">分发缺失 Relay Log</text>
+<text x="60" y="473.9" font-size="14" fill="#646A73">等待 SQL 回放追平</text>
+<rect x="432" y="342" width="336" height="158" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="step"/>
+<circle cx="744" cy="368" r="13" fill="#F5F6F7" stroke="#BBBFC4" stroke-width="2"/>
+<text x="744" y="372.5" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">5</text>
+<text x="452" y="382.3" font-size="18" fill="#1F2329" font-weight="bold">晋升新主开放写</text>
+<text x="452" y="419.1" font-size="26" fill="#646A73" font-weight="bold">GTID 自动挂载</text>
+<text x="452" y="451.9" font-size="14" fill="#646A73">解除只读开关</text>
+<text x="452" y="473.9" font-size="14" fill="#646A73">其余从库重指新主</text>
+<rect x="824" y="342" width="336" height="158" rx="12" fill="#F0FBEF" stroke="#8EE085" stroke-width="1.5" data-role="step"/>
+<circle cx="1136" cy="368" r="13" fill="#E4FAE1" stroke="#34C724" stroke-width="2"/>
+<text x="1136" y="372.5" font-size="13" fill="#2EA121" font-weight="bold" text-anchor="middle">6</text>
+<text x="844" y="382.3" font-size="18" fill="#1F2329" font-weight="bold">代理层原子切流</text>
+<text x="844" y="419.1" font-size="26" fill="#2EA121" font-weight="bold">总 RTO ＜ 15 s</text>
+<text x="844" y="451.9" font-size="14" fill="#646A73">更新 Writer 路由组</text>
+<text x="844" y="473.9" font-size="14" fill="#646A73">校验新主写探针</text>
+<polyline points="382,207 416,207" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="416,201 426,207 416,213" fill="#8F959E"/>
+<polyline points="774,207 808,207" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="808,201 818,207 808,213" fill="#8F959E"/>
+<polyline points="992,290 992,314 208,314 208,328" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="202,328 208,338 214,328" fill="#8F959E"/>
+<polyline points="382,421 416,421" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="416,415 426,421 416,427" fill="#8F959E"/>
+<polyline points="774,421 808,421" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="808,415 818,421 808,427" fill="#8F959E"/>
+<text x="40" y="540" font-size="12" fill="#646A73" data-role="source">来源：Orchestrator / MHA / Patroni 故障切换状态机整理</text>
+</svg>

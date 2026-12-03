@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 576" width="1200" height="576">
+<rect x="0" y="0" width="1200" height="576" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">按行竞争强度与不变量跨行范围选定 OLTP 并发防护原语</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">横轴为热点键并发争用度，纵轴为业务不变量横跨单行还是多行；切忌裸靠 RR 快照读扣款</text>
+<rect x="128.9" y="152" width="509.5" height="150" rx="12" fill="#E4FAE1" stroke="#34C724" stroke-width="2" data-role="quadrant"/>
+<text x="148.9" y="192.3" font-size="18" fill="#2EA121" font-weight="bold">PG/CRDB SSI + 40001 重试</text>
+<circle cx="152.9" cy="221" r="3" fill="#34C724"/>
+<text x="164.9" y="225.9" font-size="14" fill="#1F2329">免手写显式锁，自动拦截写偏序</text>
+<circle cx="152.9" cy="243" r="3" fill="#34C724"/>
+<text x="164.9" y="247.9" font-size="14" fill="#1F2329">客户端捕获 SQLSTATE 40001 退避重试</text>
+<rect x="650.4" y="152" width="509.5" height="150" rx="12" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1.5" data-role="quadrant"/>
+<text x="670.4" y="192.3" font-size="18" fill="#D46B08" font-weight="bold">物化父行悲观锁 + RC 隔离</text>
+<circle cx="674.4" cy="221" r="3" fill="#FF8800"/>
+<text x="686.4" y="225.9" font-size="14" fill="#1F2329">在额度汇总父行 SELECT FOR UPDATE</text>
+<circle cx="674.4" cy="243" r="3" fill="#FF8800"/>
+<text x="686.4" y="247.9" font-size="14" fill="#1F2329">将跨行写偏序收敛为单点行锁串行化</text>
+<rect x="128.9" y="314" width="509.5" height="150" rx="12" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="quadrant"/>
+<text x="148.9" y="354.3" font-size="18" fill="#245BDB" font-weight="bold">RC + 乐观版本号 CAS</text>
+<circle cx="152.9" cy="383" r="3" fill="#3370FF"/>
+<text x="164.9" y="387.9" font-size="14" fill="#1F2329">UPDATE ... WHERE id=? AND ver=?</text>
+<circle cx="152.9" cy="405" r="3" fill="#3370FF"/>
+<text x="164.9" y="409.9" font-size="14" fill="#1F2329">零读锁开销，判断 affected_rows == 1</text>
+<rect x="650.4" y="314" width="509.5" height="150" rx="12" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="quadrant"/>
+<text x="670.4" y="354.3" font-size="18" fill="#245BDB" font-weight="bold">RC + 单条原子条件 UPDATE</text>
+<circle cx="674.4" cy="383" r="3" fill="#3370FF"/>
+<text x="686.4" y="387.9" font-size="14" fill="#1F2329">SET bal = bal - ? WHERE bal ＞= ?</text>
+<circle cx="674.4" cy="405" r="3" fill="#3370FF"/>
+<text x="686.4" y="409.9" font-size="14" fill="#1F2329">持锁窗口缩至微秒级，杜绝间隙锁死锁</text>
+<polyline points="106.9,464 106.9,162" fill="none" stroke="#8F959E" stroke-width="1.5"/>
+<polygon points="100.9,162 106.9,152 112.9,162" fill="#8F959E"/>
+<text x="106.9" y="142" font-size="13" fill="#1F2329" font-weight="bold" text-anchor="middle">不变量跨度</text>
+<text x="96.9" y="176" font-size="13" fill="#646A73" text-anchor="end">跨行多表</text>
+<text x="96.9" y="456" font-size="13" fill="#646A73" text-anchor="end">单行约束</text>
+<polyline points="128.9,484 1150,484" fill="none" stroke="#8F959E" stroke-width="1.5"/>
+<polygon points="1150,478 1160,484 1150,490" fill="#8F959E"/>
+<text x="128.9" y="506" font-size="13" fill="#646A73">低争用</text>
+<text x="1160" y="506" font-size="13" fill="#646A73" text-anchor="end">高争用热点</text>
+<text x="644.4" y="506" font-size="13" fill="#1F2329" font-weight="bold" text-anchor="middle">同键并发争用度</text>
+<text x="40" y="552" font-size="12" fill="#646A73" data-role="source">来源：DATA-02 第 3–4 章工程选型矩阵</text>
+</svg>

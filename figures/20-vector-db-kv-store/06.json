@@ -1,0 +1,26 @@
+{
+  "type": "sequence",
+  "title": "链式前缀哈希与单边 RDMA 协同拉取跨机 KV 缓存块",
+  "subtitle": "按 256 tokens 分块携带父哈希寻址，Pin 租约保护零拷贝读取期间槽位不被后台驱逐",
+  "source": "来源：Mooncake (FAST 2025) 与 vLLM KVConnector 协议",
+  "actors": [
+    { "name": "前缀路由器", "sub": "亲和调度" },
+    { "name": "推理实例", "sub": "vLLM Worker", "tone": "main" },
+    { "name": "全局元数据", "sub": "前缀块索引" },
+    { "name": "跨机 KV 池", "sub": "锁页 DRAM/NVMe", "tone": "good" }
+  ],
+  "sections": [
+    { "at": 0, "label": "阶段一：链式前缀哈希匹配与 Pin 租约锁定" },
+    { "at": 4, "label": "阶段二：RDMA 零拷贝拉取与增量后缀回写" }
+  ],
+  "messages": [
+    { "from": "前缀路由器", "to": "推理实例", "text": "转发 32K Prompt 请求" },
+    { "from": "推理实例", "to": "全局元数据", "text": "查链式哈希（每块 256 tokens）" },
+    { "from": "全局元数据", "to": "跨机 KV 池", "text": "命中前 30K 并加 Pin 引用租约" },
+    { "from": "全局元数据", "to": "推理实例", "text": "返回远端内存地址与 rkey", "reply": true },
+    { "from": "推理实例", "to": "跨机 KV 池", "text": "200 Gbps RDMA READ 拉取 3.66 GiB" },
+    { "from": "推理实例", "to": "全局元数据", "text": "校验通过并释放 Pin 租约" },
+    { "from": "推理实例", "to": "推理实例", "text": "仅增量计算末尾 2K（70 ms）" },
+    { "from": "推理实例", "to": "跨机 KV 池", "text": "异步推送新增 8 个块供后续复用" }
+  ]
+}

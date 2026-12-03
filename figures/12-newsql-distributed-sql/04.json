@@ -1,0 +1,16 @@
+{
+  "type": "bars",
+  "title": "4 位隐式随机前缀即可把 6.4 万写入削峰 15.4 倍",
+  "subtitle": "总写入 64,000 QPS、1,000,000 键规模下，不同主键前缀打散位数对应的最热分片峰值吞吐",
+  "source": "来源：tools/arith.py shard_hotspot 复算模型",
+  "unit": " QPS",
+  "rows": [
+    { "label": "单调自增主键 (1 活跃分片)", "value": 64000.0, "tone": "risk", "note": "倾斜 1.00x (单分片硬扛 100%)" },
+    { "label": "SHARD_BITS=4 (16 预分裂片)", "value": 4148.9, "tone": "main", "note": "均值 4000.0，倾斜仅 1.04x" },
+    { "label": "SHARD_BITS=6 (64 预分裂片)", "value": 1091.2, "tone": "good", "note": "均值 1000.0，倾斜仅 1.09x" }
+  ],
+  "ref": {
+    "value": 15000.0,
+    "label": "单分片 Raft 写入安全水位线 (15,000 QPS)"
+  }
+}

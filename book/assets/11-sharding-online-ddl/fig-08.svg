@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 458" width="1200" height="458">
+<rect x="0" y="0" width="1200" height="458" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">线上写入逼近回放上限时，在线 DDL 追平窗口呈非线性发散</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">200,000,000 行表（块拷贝 20,000 行/s、增量回放上限 15,000 行/s）在不同业务写入速率下的总耗时</text>
+<text x="180.8" y="146.9" font-size="14" fill="#1F2329" text-anchor="end">静默期 0 行/s</text>
+<rect x="194.8" y="128" width="965.2" height="28" rx="4" fill="#F2F3F5" data-role="track"/>
+<rect x="194.8" y="128" width="70.2" height="28" rx="4" fill="#34C724" data-role="bar"/>
+<text x="273" y="146.5" font-size="13" fill="#2EA121" font-weight="bold">166.7 min</text>
+<text x="359.7" y="146.5" font-size="13" fill="#646A73">· 纯拷贝 10000 s</text>
+<text x="180.8" y="188.9" font-size="14" fill="#1F2329" text-anchor="end">低谷期 3,000 行/s</text>
+<rect x="194.8" y="170" width="965.2" height="28" rx="4" fill="#F2F3F5" data-role="track"/>
+<rect x="194.8" y="170" width="87.8" height="28" rx="4" fill="#34C724" data-role="bar"/>
+<text x="290.5" y="188.5" font-size="13" fill="#2EA121" font-weight="bold">208.3 min</text>
+<text x="377.2" y="188.5" font-size="13" fill="#646A73">· 追平 2500 s</text>
+<text x="180.8" y="230.9" font-size="14" fill="#1F2329" text-anchor="end">平峰期 6,000 行/s</text>
+<rect x="194.8" y="212" width="965.2" height="28" rx="4" fill="#F2F3F5" data-role="track"/>
+<rect x="194.8" y="212" width="117" height="28" rx="4" fill="#3370FF" data-role="bar"/>
+<text x="319.8" y="230.5" font-size="13" fill="#245BDB" font-weight="bold">277.8 min</text>
+<text x="406.5" y="230.5" font-size="13" fill="#646A73">· 追平 6667 s</text>
+<text x="180.8" y="272.9" font-size="14" fill="#1F2329" text-anchor="end">中负载 9,000 行/s</text>
+<rect x="194.8" y="254" width="965.2" height="28" rx="4" fill="#F2F3F5" data-role="track"/>
+<rect x="194.8" y="254" width="175.5" height="28" rx="4" fill="#FF8800" data-role="bar"/>
+<text x="378.3" y="272.5" font-size="13" fill="#D46B08" font-weight="bold">416.7 min</text>
+<text x="465" y="272.5" font-size="13" fill="#646A73">· 追平 15000 s</text>
+<text x="180.8" y="314.9" font-size="14" fill="#1F2329" text-anchor="end">晚高峰 12,000 行/s</text>
+<rect x="194.8" y="296" width="965.2" height="28" rx="4" fill="#F2F3F5" data-role="track"/>
+<rect x="194.8" y="296" width="351" height="28" rx="4" fill="#F54A45" data-role="bar"/>
+<text x="553.8" y="314.5" font-size="13" fill="#D83931" font-weight="bold">833.3 min</text>
+<text x="640.5" y="314.5" font-size="13" fill="#646A73">· 追平 40000 s</text>
+<text x="180.8" y="356.9" font-size="14" fill="#1F2329" text-anchor="end">临界态 13,500 行/s</text>
+<rect x="194.8" y="338" width="965.2" height="28" rx="4" fill="#F2F3F5" data-role="track"/>
+<rect x="194.8" y="338" width="702.1" height="28" rx="4" fill="#F54A45" data-role="bar"/>
+<text x="904.9" y="356.5" font-size="13" fill="#D83931" font-weight="bold">1666.7 min</text>
+<text x="1001.5" y="356.5" font-size="13" fill="#646A73">· 追平 90000 s (27.8 h)</text>
+<line x1="346.4" y1="122" x2="346.4" y2="126" stroke="#8F959E" stroke-width="1.5" stroke-dasharray="6 4"/>
+<line x1="346.4" y1="158" x2="346.4" y2="168" stroke="#8F959E" stroke-width="1.5" stroke-dasharray="6 4"/>
+<line x1="346.4" y1="200" x2="346.4" y2="210" stroke="#8F959E" stroke-width="1.5" stroke-dasharray="6 4"/>
+<line x1="346.4" y1="242" x2="346.4" y2="372" stroke="#8F959E" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="346.4" y="390" font-size="12" fill="#646A73" text-anchor="middle">6 小时低谷变更窗口红线 (360 min)</text>
+<text x="40" y="434" font-size="12" fill="#646A73" data-role="source">来源：tools/arith.py ddl_copy 复算模型</text>
+</svg>

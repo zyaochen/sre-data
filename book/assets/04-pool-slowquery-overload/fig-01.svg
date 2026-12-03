@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 744" width="1200" height="744">
+<rect x="0" y="0" width="1200" height="744" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">一条 SQL 从客户端连接池到存储锁等待，五层任一饱和皆可雪崩</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">自顶向下拆解数据库请求路径上的排队点、调度损耗、计划风险与熔断护栏</text>
+<rect x="40" y="128" width="926.4" height="88" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="168.8" font-size="18" fill="#646A73" font-weight="bold">应用连接池层</text>
+<text x="60" y="190.2" font-size="12" fill="#646A73">HikariCP / Go sql.DB</text>
+<rect x="239.2" y="144" width="229.1" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="353.7" y="167" font-size="14" fill="#1F2329" text-anchor="middle">池容量上限</text>
+<text x="353.7" y="187" font-size="12" fill="#646A73" text-anchor="middle">Little 定律定池大小</text>
+<rect x="480.3" y="144" width="229.1" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="594.8" y="167" font-size="14" fill="#1F2329" text-anchor="middle">借连接超时</text>
+<text x="594.8" y="187" font-size="12" fill="#646A73" text-anchor="middle">connectionTimeout 250ms</text>
+<rect x="721.3" y="144" width="229.1" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="835.9" y="167" font-size="14" fill="#1F2329" text-anchor="middle">重试退避控制</text>
+<text x="835.9" y="187" font-size="12" fill="#646A73" text-anchor="middle">禁止无退避立刻重试</text>
+<polyline points="503.2,219 503.2,231" fill="none" stroke="#8F959E" stroke-width="1.5"/>
+<polygon points="497.2,231 503.2,241 509.2,231" fill="#8F959E"/>
+<rect x="40" y="244" width="926.4" height="88" rx="12" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="284.8" font-size="18" fill="#245BDB" font-weight="bold">代理与防火墙层</text>
+<text x="60" y="306.2" font-size="12" fill="#646A73">PgBouncer / ProxySQL</text>
+<rect x="239.2" y="260" width="229.1" height="56" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="layer-chip"/>
+<text x="353.7" y="283" font-size="14" fill="#1F2329" text-anchor="middle">事务级连接复用</text>
+<text x="353.7" y="303" font-size="12" fill="#646A73" text-anchor="middle">5000 前端收敛至 64 后端</text>
+<rect x="480.3" y="260" width="229.1" height="56" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="layer-chip"/>
+<text x="594.8" y="283" font-size="14" fill="#1F2329" text-anchor="middle">SQL 指纹熔断</text>
+<text x="594.8" y="303" font-size="12" fill="#646A73" text-anchor="middle">秒级拦截毒性慢查询</text>
+<rect x="721.3" y="260" width="229.1" height="56" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="layer-chip"/>
+<text x="835.9" y="283" font-size="14" fill="#1F2329" text-anchor="middle">并发限流卸载</text>
+<text x="835.9" y="303" font-size="12" fill="#646A73" text-anchor="middle">超载快速返回 503</text>
+<polyline points="503.2,335 503.2,347" fill="none" stroke="#8F959E" stroke-width="1.5"/>
+<polygon points="497.2,347 503.2,357 509.2,347" fill="#8F959E"/>
+<rect x="40" y="360" width="926.4" height="88" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="400.8" font-size="18" fill="#646A73" font-weight="bold">会话与内核调度</text>
+<text x="60" y="422.2" font-size="12" fill="#646A73">进程 / 线程池模型</text>
+<rect x="239.2" y="376" width="229.1" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="353.7" y="399" font-size="14" fill="#1F2329" text-anchor="middle">连接内存开销</text>
+<text x="353.7" y="419" font-size="12" fill="#646A73" text-anchor="middle">PG 每进程数 MiB 私有区</text>
+<rect x="480.3" y="376" width="229.1" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="594.8" y="399" font-size="14" fill="#1F2329" text-anchor="middle">上下文切换墙</text>
+<text x="594.8" y="419" font-size="12" fill="#646A73" text-anchor="middle">千级活跃线程争抢 CPU</text>
+<rect x="721.3" y="376" width="229.1" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="835.9" y="399" font-size="14" fill="#1F2329" text-anchor="middle">Thread Pool</text>
+<text x="835.9" y="419" font-size="12" fill="#646A73" text-anchor="middle">限制核内并发执行数</text>
+<polyline points="503.2,451 503.2,463" fill="none" stroke="#8F959E" stroke-width="1.5"/>
+<polygon points="497.2,463 503.2,473 509.2,463" fill="#8F959E"/>
+<rect x="40" y="476" width="926.4" height="88" rx="12" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="516.8" font-size="18" fill="#D46B08" font-weight="bold">查询优化器层</text>
+<text x="60" y="538.2" font-size="12" fill="#646A73">CBO 代价估算</text>
+<rect x="239.2" y="492" width="229.1" height="56" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="layer-chip"/>
+<text x="353.7" y="515" font-size="14" fill="#1F2329" text-anchor="middle">列直方图与相关性</text>
+<text x="353.7" y="535" font-size="12" fill="#646A73" text-anchor="middle">防倾斜与多列独立误判</text>
+<rect x="480.3" y="492" width="229.1" height="56" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="layer-chip"/>
+<text x="594.8" y="515" font-size="14" fill="#1F2329" text-anchor="middle">绑定变量窥探</text>
+<text x="594.8" y="535" font-size="12" fill="#646A73" text-anchor="middle">防极小参数污染通用计划</text>
+<rect x="721.3" y="492" width="229.1" height="56" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="layer-chip"/>
+<text x="835.9" y="515" font-size="14" fill="#1F2329" text-anchor="middle">计划基线固化</text>
+<text x="835.9" y="535" font-size="12" fill="#646A73" text-anchor="middle">Hints / pg_hint_plan</text>
+<polyline points="503.2,567 503.2,579" fill="none" stroke="#8F959E" stroke-width="1.5"/>
+<polygon points="497.2,579 503.2,589 509.2,579" fill="#8F959E"/>
+<rect x="40" y="592" width="926.4" height="88" rx="12" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="632.8" font-size="18" fill="#D83931" font-weight="bold">缓冲池与锁执行</text>
+<text x="60" y="654.2" font-size="12" fill="#646A73">B+Tree / MVCC 引擎</text>
+<rect x="239.2" y="608" width="229.1" height="56" rx="8" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="layer-chip"/>
+<text x="353.7" y="631" font-size="14" fill="#1F2329" text-anchor="middle">行锁与间隙锁等待</text>
+<text x="353.7" y="651" font-size="12" fill="#646A73" text-anchor="middle">热点行串行阻塞链</text>
+<rect x="480.3" y="608" width="229.1" height="56" rx="8" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="layer-chip"/>
+<text x="594.8" y="631" font-size="14" fill="#1F2329" text-anchor="middle">Buffer Latch 争用</text>
+<text x="594.8" y="651" font-size="12" fill="#646A73" text-anchor="middle">全表扫冲刷热缓存页</text>
+<rect x="721.3" y="608" width="229.1" height="56" rx="8" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="layer-chip"/>
+<text x="835.9" y="631" font-size="14" fill="#1F2329" text-anchor="middle">服务端硬超时</text>
+<text x="835.9" y="651" font-size="12" fill="#646A73" text-anchor="middle">statement_timeout 斩尾</text>
+<rect x="978.4" y="128" width="181.6" height="552" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="side"/>
+<text x="1069.2" y="162" font-size="18" fill="#646A73" font-weight="bold" text-anchor="middle">四个数据维度</text>
+<rect x="994.4" y="184" width="149.6" height="44" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1"/>
+<text x="1069.2" y="211" font-size="14" fill="#1F2329" text-anchor="middle">持久与事务</text>
+<rect x="994.4" y="238" width="149.6" height="44" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1"/>
+<text x="1069.2" y="265" font-size="14" fill="#1F2329" text-anchor="middle">复制与共识</text>
+<rect x="994.4" y="292" width="149.6" height="44" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1"/>
+<text x="1069.2" y="319" font-size="14" fill="#1F2329" text-anchor="middle">吞吐与放大</text>
+<rect x="994.4" y="346" width="149.6" height="44" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1"/>
+<text x="1069.2" y="373" font-size="14" fill="#1F2329" text-anchor="middle">分片与恢复</text>
+<text x="40" y="720" font-size="12" fill="#646A73" data-role="source">来源：PostgreSQL、MySQL 与 HikariCP / PgBouncer / ProxySQL 链路整理</text>
+</svg>

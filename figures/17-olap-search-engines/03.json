@@ -1,0 +1,71 @@
+{
+  "type": "flow",
+  "title": "高频微批写入击穿 300 Parts 水线，触发慢写节流至拒绝",
+  "subtitle": "单分片每写一批生成独立 Part，产速超过后台归并速率时依次跨过 150 延迟线与 300 拒写线",
+  "direction": "right",
+  "per_row": 3,
+  "numbered": true,
+  "steps": [
+    {
+      "title": "高频微批直写",
+      "lines": [
+        "每秒 200 次单批 100 行",
+        "每秒新产 200 个碎 Part"
+      ],
+      "metric": "200 Parts/s",
+      "tone": "base"
+    },
+    {
+      "title": "后台归并饱和",
+      "lines": [
+        "合并线程池满载重写列块",
+        "写放大飙升但净减少赶不上"
+      ],
+      "metric": "WAF > 10x",
+      "tone": "base"
+    },
+    {
+      "title": "跨过 150 节流线",
+      "lines": [
+        "parts_to_delay_insert=150",
+        "插入被人为注入指数级休眠"
+      ],
+      "metric": "最高延迟 1 s",
+      "tone": "contrast"
+    },
+    {
+      "title": "触碰 300 拒写墙",
+      "lines": [
+        "parts_to_throw_insert=300",
+        "抛出 Too many parts 异常"
+      ],
+      "metric": "Code: 252",
+      "tone": "risk",
+      "emph": true
+    },
+    {
+      "title": "客户端重试堆积",
+      "lines": [
+        "无退避重试继续冲击协调器",
+        "上游队列堆积蔓延全链路"
+      ],
+      "metric": "级联阻塞",
+      "tone": "base"
+    },
+    {
+      "title": "攒批或异步收敛",
+      "lines": [
+        "攒够 10,000–100,000 行/批",
+        "或开 async_insert=1 聚合"
+      ],
+      "metric": "< 50 Parts",
+      "tone": "good"
+    }
+  ],
+  "callout": {
+    "label": "排障红线",
+    "text": "严禁盲目把 parts_to_throw_insert 调至数千，数千碎 Part 会让 SELECT 打开上万文件句柄并耗尽目录元数据内存",
+    "tone": "main"
+  },
+  "source": "来源：ClickHouse MergeTree Settings 文档与 Cloudflare 日志入库实践"
+}

@@ -1,0 +1,43 @@
+{
+  "type": "graph",
+  "title": "热尾消费全命中页缓存零拷贝，冷积压读盘驱逐热页拖垮写延迟",
+  "subtitle": "写入 200 MiB/s、可用页缓存 64 GiB（328 s 窗口）下，120 GiB 积压回溯触发冷盘扫描与热页驱逐",
+  "source": "来源：tools/arith.py kafka_lag 120 200 500 64 复算与 Linux sendfile 机制",
+  "stages": [
+    {
+      "name": "生产写入",
+      "nodes": [
+        { "id": "prod", "title": "Producer 集群", "sub": "200 MiB/s 顺序追加", "tone": "main" }
+      ]
+    },
+    {
+      "name": "内存与磁盘介质",
+      "nodes": [
+        { "id": "pc", "title": "OS Page Cache", "sub": "64 GiB 驻留最近 328 s", "tone": "good", "emph": true },
+        { "id": "disk", "title": "本地磁盘 Segment", "sub": "120 GiB 历史冷数据段", "tone": "risk" }
+      ]
+    },
+    {
+      "name": "内核态发送路径",
+      "nodes": [
+        { "id": "zc", "title": "sendfile 零拷贝", "sub": "DMA 直传网卡，0 磁盘读", "tone": "good" },
+        { "id": "cold", "title": "冷读换入污染缓存", "sub": "500 MiB/s 拉取抢占 I/O", "tone": "risk" }
+      ]
+    },
+    {
+      "name": "消费组分化表现",
+      "nodes": [
+        { "id": "tail", "title": "实时热尾消费组", "sub": "Lag < 5 GiB，写 p99 3 ms", "tone": "good" },
+        { "id": "lag", "title": "滞后追赶消费组", "sub": "追赶 410 s，写 p99 飙至 400 ms", "tone": "risk" }
+      ]
+    }
+  ],
+  "edges": [
+    { "from": "prod", "to": "pc", "label": "write()" },
+    { "from": "pc", "to": "disk", "label": "异步回写", "dashed": true },
+    { "from": "pc", "to": "zc", "label": "热页命中" },
+    { "from": "disk", "to": "cold", "label": "跌出 64 GiB" },
+    { "from": "zc", "to": "tail" },
+    { "from": "cold", "to": "lag" }
+  ]
+}

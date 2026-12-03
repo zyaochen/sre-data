@@ -1,0 +1,35 @@
+{
+  "type": "compare",
+  "title": "高危排障动作会引爆脑裂或永久丢数，须严守只读与隔离护栏",
+  "subtitle": "对比四类典型有状态值班误操作与零丢数标准处置动作",
+  "source": "来源：GitLab / GitHub 故障复盘与有状态数据面值班红线整理",
+  "cards": [
+    {
+      "id": "①",
+      "icon": "✗",
+      "title": "严禁误敲的高危动作",
+      "tone": "base",
+      "verdict": "引发脑裂或丢数",
+      "rows": [
+        ["盲目强行切主", "未 Fencing 旧主或开 unclean 选主"],
+        ["误删后放任回收", "未停 autovacuum / Purge 致覆盖"],
+        ["缓存与连接急救", "敲 KEYS * / FLUSHALL 或翻倍连接数"],
+        ["在线变更与清盘", "裸跑无超时 DDL 或手删 WAL 文件"]
+      ]
+    },
+    {
+      "id": "②",
+      "icon": "✓",
+      "title": "零丢数标准处置动作",
+      "primary": true,
+      "tone": "main",
+      "verdict": "生产标准规范",
+      "rows": [
+        ["安全选主切换", "STONITH / super_read_only + GTID 补齐"],
+        ["误删现场冻结", "30 s 内停自动清理并锁快照备份"],
+        ["缓存与连接急救", "SCAN 游标抽样 + PgBouncer 池限流"],
+        ["在线变更与清盘", "设 lock_timeout=2s + compact 压缩"]
+      ]
+    }
+  ]
+}

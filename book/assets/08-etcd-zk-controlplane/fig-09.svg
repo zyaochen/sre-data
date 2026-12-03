@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 770" width="1200" height="770">
+<rect x="0" y="0" width="1200" height="770" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">元数据控制面异常按配额锁死、落盘毛刺、查询内存、会话闪断四路定界</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">遇到 K8s API 超时、etcd 拒绝写入或 ZooKeeper 临时节点集体掉线时的五分钟应急定位树</text>
+<rect x="100" y="390.2" width="200" height="59" rx="8" fill="#E1EAFF" stroke="#3370FF" stroke-width="2" data-role="node"/>
+<text x="200" y="415.1" font-size="14" fill="#245BDB" font-weight="bold" text-anchor="middle">控制面超时 / 不可写</text>
+<text x="200" y="434.9" font-size="12" fill="#646A73" text-anchor="middle">etcd / ZooKeeper 告警</text>
+<polyline points="300,419.8 380,419.8" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="380,198.5 380,641" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="380,198.5 460,198.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="460" y="158" width="240" height="81" rx="8" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1" data-role="node"/>
+<text x="580" y="182.9" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">报 mvcc: database</text>
+<text x="580" y="204.9" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">space exceeded</text>
+<text x="580" y="224.7" font-size="12" fill="#646A73" text-anchor="middle">触发 NOSPACE 只读保护</text>
+<polyline points="700,198.5 780,198.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="780,157.5 780,239.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="780,157.5 860,157.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="860" y="128" width="240" height="59" rx="8" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="node"/>
+<text x="980" y="152.9" font-size="14" fill="#1F2329" text-anchor="middle">立即 Compact 压缩</text>
+<text x="980" y="172.7" font-size="12" fill="#646A73" text-anchor="middle">清理历史 revision</text>
+<polyline points="780,239.5 860,239.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="860" y="199" width="240" height="81" rx="8" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="node"/>
+<text x="980" y="223.9" font-size="14" fill="#1F2329" text-anchor="middle">先从后主 Defrag +</text>
+<text x="980" y="245.9" font-size="14" fill="#1F2329" text-anchor="middle">Disarm</text>
+<text x="980" y="265.7" font-size="12" fill="#646A73" text-anchor="middle">回收空洞并解除告警</text>
+<polyline points="380,357 460,357" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="460" y="327.5" width="240" height="59" rx="8" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1" data-role="node"/>
+<text x="580" y="352.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">频繁切主 / 请求慢</text>
+<text x="580" y="372.2" font-size="12" fill="#646A73" text-anchor="middle">核查磁盘与同城网络</text>
+<polyline points="700,357 780,357" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="780,321.5 780,392.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="780,321.5 860,321.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="860" y="292" width="240" height="59" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="node"/>
+<text x="980" y="316.9" font-size="14" fill="#1F2329" text-anchor="middle">wal_fsync p99 ＞ 10 ms</text>
+<text x="980" y="336.7" font-size="12" fill="#646A73" text-anchor="middle">迁独占本地 NVMe 盘</text>
+<polyline points="780,392.5 860,392.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="860" y="363" width="240" height="59" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="node"/>
+<text x="980" y="387.9" font-size="14" fill="#1F2329" text-anchor="middle">Peer RTT ＞ 50 ms</text>
+<text x="980" y="407.7" font-size="12" fill="#646A73" text-anchor="middle">调高 heartbeat / election</text>
+<polyline points="380,499 460,499" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="460" y="469.5" width="240" height="59" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="node"/>
+<text x="580" y="494.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">RSS 暴涨与 OOM</text>
+<text x="580" y="514.2" font-size="12" fill="#646A73" text-anchor="middle">审计 LIST 与 Watch 流</text>
+<polyline points="700,499 780,499" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="780,463.5 780,534.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="780,463.5 860,463.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="860" y="434" width="240" height="59" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="node"/>
+<text x="980" y="458.9" font-size="14" fill="#1F2329" text-anchor="middle">绕过缓存全量 LIST</text>
+<text x="980" y="478.7" font-size="12" fill="#646A73" text-anchor="middle">改 resourceVersion=0 + 分页</text>
+<polyline points="780,534.5 860,534.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="860" y="505" width="240" height="59" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="node"/>
+<text x="980" y="529.9" font-size="14" fill="#1F2329" text-anchor="middle">APF 限流未拦截慢查</text>
+<text x="980" y="549.7" font-size="12" fill="#646A73" text-anchor="middle">收紧并发席位隔离烂请求</text>
+<polyline points="380,641 460,641" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="460" y="611.5" width="240" height="59" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="node"/>
+<text x="580" y="636.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">ZK 节点集体闪断</text>
+<text x="580" y="656.2" font-size="12" fill="#646A73" text-anchor="middle">排查 GC 与惊群放大</text>
+<polyline points="700,641 780,641" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="780,605.5 780,676.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="780,605.5 860,605.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="860" y="576" width="240" height="59" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="node"/>
+<text x="980" y="600.9" font-size="14" fill="#1F2329" text-anchor="middle">JVM STW GC 超越会话</text>
+<text x="980" y="620.7" font-size="12" fill="#646A73" text-anchor="middle">切 ZGC/G1 并放宽 Timeout</text>
+<polyline points="780,676.5 860,676.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="860" y="647" width="240" height="59" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="node"/>
+<text x="980" y="671.9" font-size="14" fill="#1F2329" text-anchor="middle">千端 getChildren 惊群</text>
+<text x="980" y="691.7" font-size="12" fill="#646A73" text-anchor="middle">拆分子目录并加 Observer</text>
+<text x="40" y="746" font-size="12" fill="#646A73" data-role="source">来源：本文第 6 章 12 步量化排障 Runbook 汇总</text>
+</svg>

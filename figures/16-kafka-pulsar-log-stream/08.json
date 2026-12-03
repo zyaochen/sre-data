@@ -1,0 +1,40 @@
+{
+  "type": "flow",
+  "title": "拉取 500 条遇慢 RPC 超 300 s 会触发无限重平衡与重复消费",
+  "subtitle": "后台心跳线程正常续约不代表消费健康，poll() 调用间隔一旦越界即引发踢出—重拉死循环",
+  "source": "来源：Apache Kafka KIP-62 (Background Heartbeat & max.poll.interval.ms)",
+  "numbered": true,
+  "steps": [
+    {
+      "title": "拉满默认批次",
+      "lines": ["max.poll.records=500", "单次拉回 500 条消息"],
+      "metric": "t = 0 s",
+      "tone": "base"
+    },
+    {
+      "title": "下游慢调用阻塞",
+      "lines": ["外部 RPC 退化至 800 ms/条", "串行处理总耗时 400 s"],
+      "metric": "耗时 400 s",
+      "tone": "risk",
+      "emph": true
+    },
+    {
+      "title": "超时被踢出消费组",
+      "lines": ["越过 max.poll.interval=300 s", "协调器判定活锁强制重平衡"],
+      "metric": "超 300 s",
+      "tone": "risk"
+    },
+    {
+      "title": "位点提交失败重拉",
+      "lines": ["commitSync 抛 CommitFailed", "接管者从旧位点重拉同批 500 条"],
+      "metric": "重拉风暴",
+      "tone": "contrast"
+    },
+    {
+      "title": "小批次与 DLQ 止血",
+      "lines": ["压至 50 条 + 3 次失败进 DLQ", "确保单轮耗时 < 60 s"],
+      "metric": "< 60 s",
+      "tone": "good"
+    }
+  ]
+}

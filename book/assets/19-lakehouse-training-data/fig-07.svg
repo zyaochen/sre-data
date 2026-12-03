@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 568" width="1200" height="568">
+<rect x="0" y="0" width="1200" height="568" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">MinHash LSH 波段参数决定语料去重召回的陡峭拐点</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">固定 128 个哈希签名：b=16, r=8 将阶跃阈值定在 0.707，精准筛除高度重复文本并抑制误碰撞桶膨胀</text>
+<text x="40" y="140" font-size="12" fill="#646A73">进入同一候选桶概率（%）</text>
+<line x1="79.6" y1="452" x2="824.5" y2="452" stroke="#C9CDD4" stroke-width="1"/>
+<text x="69.6" y="456" font-size="12" fill="#646A73" text-anchor="end">0</text>
+<line x1="79.6" y1="392" x2="824.5" y2="392" stroke="#EFF0F1" stroke-width="1"/>
+<text x="69.6" y="396" font-size="12" fill="#646A73" text-anchor="end">20</text>
+<line x1="79.6" y1="332" x2="824.5" y2="332" stroke="#EFF0F1" stroke-width="1"/>
+<text x="69.6" y="336" font-size="12" fill="#646A73" text-anchor="end">40</text>
+<line x1="79.6" y1="272" x2="824.5" y2="272" stroke="#EFF0F1" stroke-width="1"/>
+<text x="69.6" y="276" font-size="12" fill="#646A73" text-anchor="end">60</text>
+<line x1="79.6" y1="212" x2="824.5" y2="212" stroke="#EFF0F1" stroke-width="1"/>
+<text x="69.6" y="216" font-size="12" fill="#646A73" text-anchor="end">80</text>
+<line x1="79.6" y1="152" x2="824.5" y2="152" stroke="#EFF0F1" stroke-width="1"/>
+<text x="69.6" y="156" font-size="12" fill="#646A73" text-anchor="end">100</text>
+<text x="79.6" y="474" font-size="12" fill="#646A73" text-anchor="middle">0.2</text>
+<text x="203.7" y="474" font-size="12" fill="#646A73" text-anchor="middle">0.4</text>
+<text x="327.9" y="474" font-size="12" fill="#646A73" text-anchor="middle">0.6</text>
+<text x="452" y="474" font-size="12" fill="#646A73" text-anchor="middle">0.7</text>
+<text x="576.2" y="474" font-size="12" fill="#646A73" text-anchor="middle">0.8</text>
+<text x="700.3" y="474" font-size="12" fill="#646A73" text-anchor="middle">0.9</text>
+<text x="824.5" y="474" font-size="12" fill="#646A73" text-anchor="middle">1.0</text>
+<text x="452" y="498" font-size="12" fill="#646A73" text-anchor="middle">文档对真实 Jaccard 相似度 s</text>
+<polyline points="79.6,452 203.7,449 327.9,380.9 452,268.1 576.2,167.9 700.3,152 824.5,152" fill="none" stroke="#3370FF" stroke-width="2.5"/>
+<circle cx="79.6" cy="452" r="4" fill="#FFFFFF" stroke="#3370FF" stroke-width="2" data-role="series-point"/>
+<circle cx="203.7" cy="449" r="4" fill="#FFFFFF" stroke="#3370FF" stroke-width="2" data-role="series-point"/>
+<text x="195.7" y="439" font-size="12" fill="#245BDB" font-weight="bold" text-anchor="end">1%</text>
+<circle cx="327.9" cy="380.9" r="4" fill="#FFFFFF" stroke="#3370FF" stroke-width="2" data-role="series-point"/>
+<text x="335.9" y="400.9" font-size="12" fill="#245BDB" font-weight="bold">23.7%</text>
+<circle cx="452" cy="268.1" r="4" fill="#FFFFFF" stroke="#3370FF" stroke-width="2" data-role="series-point"/>
+<text x="460" y="288.1" font-size="12" fill="#245BDB" font-weight="bold">61.3%</text>
+<circle cx="576.2" cy="167.9" r="4" fill="#FFFFFF" stroke="#3370FF" stroke-width="2" data-role="series-point"/>
+<text x="584.2" y="187.9" font-size="12" fill="#245BDB" font-weight="bold">94.7%</text>
+<circle cx="700.3" cy="152" r="4" fill="#FFFFFF" stroke="#3370FF" stroke-width="2" data-role="series-point"/>
+<text x="700.3" y="174" font-size="12" fill="#245BDB" font-weight="bold" text-anchor="middle">100%</text>
+<circle cx="824.5" cy="152" r="4" fill="#FFFFFF" stroke="#3370FF" stroke-width="2" data-role="series-point"/>
+<polyline points="79.6,437 203.7,282.8 327.9,155.6 452,152 576.2,152 700.3,152 824.5,152" fill="none" stroke="#FF8800" stroke-width="2.5"/>
+<circle cx="79.6" cy="437" r="4" fill="#FFFFFF" stroke="#FF8800" stroke-width="2" data-role="series-point"/>
+<circle cx="203.7" cy="282.8" r="4" fill="#FFFFFF" stroke="#FF8800" stroke-width="2" data-role="series-point"/>
+<circle cx="327.9" cy="155.6" r="4" fill="#FFFFFF" stroke="#FF8800" stroke-width="2" data-role="series-point"/>
+<circle cx="452" cy="152" r="4" fill="#FFFFFF" stroke="#FF8800" stroke-width="2" data-role="series-point"/>
+<circle cx="576.2" cy="152" r="4" fill="#FFFFFF" stroke="#FF8800" stroke-width="2" data-role="series-point"/>
+<circle cx="700.3" cy="152" r="4" fill="#FFFFFF" stroke="#FF8800" stroke-width="2" data-role="series-point"/>
+<circle cx="824.5" cy="152" r="4" fill="#FFFFFF" stroke="#FF8800" stroke-width="2" data-role="series-point"/>
+<text x="836.5" y="153" font-size="13" fill="#245BDB" font-weight="bold">b=16, r=8（拐点 0.707）</text>
+<text x="836.5" y="169" font-size="12" fill="#245BDB">100%</text>
+<text x="836.5" y="190.5" font-size="13" fill="#D46B08" font-weight="bold">b=32, r=4（拐点 0.420，桶暴涨）</text>
+<text x="211.7" y="302.8" font-size="13" fill="#D46B08" font-weight="bold">s=0.4 误入桶高达 56.4%</text>
+<text x="40" y="544" font-size="12" fill="#646A73" data-role="source">来源：Mining of Massive Datasets LSH 公式与本文第 3.1 节复算</text>
+</svg>

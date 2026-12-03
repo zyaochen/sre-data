@@ -1,0 +1,47 @@
+{
+  "type": "timeline",
+  "title": "Spanner 提交等待 2ε 使时间戳顺序严格对齐真实先后",
+  "subtitle": "设时钟误差界 ε = 7 ms：事务 T1 选定 s1 = latest 后强制等待 2ε = 14 ms 才释放锁并对外可见",
+  "axis": {
+    "min": 0,
+    "max": 32,
+    "ticks": [0, 7, 14, 21, 28, 32],
+    "unit": " ms"
+  },
+  "lanes": [
+    {
+      "label": "T1 误差区间 [0, 14]",
+      "spans": [
+        { "start": 0, "end": 14, "text": "TT.now() = [0, 14]，取 s1 = 14 ms", "tone": "base", "dashed": true }
+      ]
+    },
+    {
+      "label": "T1 Commit-Wait",
+      "spans": [
+        { "start": 7, "end": 21, "text": "物理 7 ms 发起提交，死等 2ε = 14 ms 至 TT.after(14)", "tone": "main", "emph": true }
+      ]
+    },
+    {
+      "label": "T2 晚于 T1 启动",
+      "spans": [
+        { "start": 21, "end": 28, "text": "T1 提交后 T2 才开始执行", "tone": "good" }
+      ]
+    },
+    {
+      "label": "T2 时间戳选取",
+      "spans": [
+        { "start": 21, "end": 32, "text": "TT.now() latest >= 21 ms，必有 s2 > s1 = 14 ms", "tone": "contrast" }
+      ]
+    }
+  ],
+  "markers": [
+    { "at": 14, "label": "s1 = 14 ms", "tone": "main" },
+    { "at": 21, "label": "TT.after(14) 解锁点", "tone": "good" }
+  ],
+  "legend": [
+    { "label": "TrueTime 误差窗 2ε", "tone": "base", "style": "dashed" },
+    { "label": "Commit-Wait 阻塞期", "tone": "main", "style": "solid" },
+    { "label": "后继事务执行窗", "tone": "good", "style": "solid" }
+  ],
+  "source": "来源：Corbett et al., Spanner: Google's Globally-Distributed Database (OSDI 2012)"
+}

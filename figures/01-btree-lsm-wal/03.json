@@ -1,0 +1,40 @@
+{
+  "type": "flow",
+  "title": "随机主键写入触发页分裂，写放大叠加双写缓冲成倍上升",
+  "subtitle": "单行 200 B 随机插入命中满载 16 KiB 聚簇叶页时的五步物理放大链路",
+  "source": "来源：MySQL 8.4 InnoDB B-Tree & Doublewrite Buffer 文档",
+  "numbered": true,
+  "steps": [
+    {
+      "title": "命中满载叶页",
+      "lines": ["UUID 随机落点", "页剩余不足 200 B"],
+      "metric": "16 KiB",
+      "tone": "base"
+    },
+    {
+      "title": "50% 页分裂",
+      "lines": ["申请新页搬移半数行", "上推分割键改父页"],
+      "metric": "50%",
+      "tone": "risk",
+      "emph": true
+    },
+    {
+      "title": "写 Redo 日志",
+      "lines": ["记录物理逻辑日志", "事务提交先行落盘"],
+      "metric": "512 B",
+      "tone": "contrast"
+    },
+    {
+      "title": "Doublewrite",
+      "lines": ["脏页先顺序写双写区", "单次 fsync 保完整镜像"],
+      "metric": "2×16 KiB",
+      "tone": "main"
+    },
+    {
+      "title": "原位随机刷脏",
+      "lines": ["离散覆写 .ibd 页", "跨 4 KiB 块防断电撕裂"],
+      "metric": "4 KiB",
+      "tone": "good"
+    }
+  ]
+}

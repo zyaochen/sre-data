@@ -1,0 +1,58 @@
+{
+  "type": "layers",
+  "title": "石英晶振漂移经四层放大后直接击穿分布式排他保证",
+  "subtitle": "从底层晶振频偏与虚拟化冻结到应用停顿，物理时间不确定性逐层侵蚀租约与分布式锁安全边界",
+  "source": "来源：Kleppmann (2016)、Google Spanner (OSDI 2012) 与本文整理",
+  "layers": [
+    {
+      "name": "数据定序层",
+      "note": "排他与外部一致",
+      "tone": "main",
+      "items": [
+        { "label": "Fencing Token", "sub": "存储层拒收旧序号写入" },
+        { "label": "TrueTime 2ε", "sub": "GPS+原子钟提交等待" },
+        { "label": "HLC 偏移熔断", "sub": "超 500 ms 节点自杀" }
+      ]
+    },
+    {
+      "name": "进程与租约",
+      "note": "停顿越界区",
+      "tone": "risk",
+      "items": [
+        { "label": "STW GC 停顿", "sub": "秒级冻结超越锁 TTL" },
+        { "label": "缺页与调度饿死", "sub": "Swap / CPU 节流挂起" },
+        { "label": "Leader Lease", "sub": "免通信读的过期盲区" }
+      ]
+    },
+    {
+      "name": "OS 时钟源",
+      "note": "校准与单调性",
+      "tone": "contrast",
+      "items": [
+        { "label": "CLOCK_REALTIME", "sub": "可回拨墙上日历时钟" },
+        { "label": "CLOCK_MONOTONIC", "sub": "仅调频不回拨单调钟" },
+        { "label": "chrony Slew/Step", "sub": "渐进微调 vs 瞬时跳变" }
+      ]
+    },
+    {
+      "name": "硬件与虚拟化",
+      "note": "物理漂移源",
+      "tone": "base",
+      "items": [
+        { "label": "石英晶振频偏", "sub": "温漂典型 ±20–500 ppm" },
+        { "label": "VM 热迁移冻结", "sub": "脏页拷贝停顿数百 ms" },
+        { "label": "KVM Steal Time", "sub": "宿主机超卖夺走时钟片" }
+      ]
+    }
+  ],
+  "side": {
+    "title": "四个数据维度",
+    "tone": "contrast",
+    "items": [
+      "复制与共识",
+      "持久与事务",
+      "吞吐与放大",
+      "分片与恢复"
+    ]
+  }
+}

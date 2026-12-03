@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 580" width="1200" height="580">
+<rect x="0" y="0" width="1200" height="580" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">缓存一致性靠失效时序、租约令牌与 CDC 对账四层收敛</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">从上往下依次拦截读写路由错配、并发旧值回填、同步删缓存失败与极端长尾数据漂移</text>
+<rect x="40" y="128" width="926.4" height="88" rx="12" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="168.8" font-size="18" fill="#245BDB" font-weight="bold">读写路由层</text>
+<text x="60" y="190.2" font-size="12" fill="#646A73">客户端侧</text>
+<rect x="196" y="144" width="243.5" height="56" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="layer-chip"/>
+<text x="317.7" y="167" font-size="14" fill="#1F2329" text-anchor="middle">Cache-Aside 旁路读</text>
+<text x="317.7" y="187" font-size="12" fill="#646A73" text-anchor="middle">先更主库再删缓存</text>
+<rect x="451.5" y="144" width="243.5" height="56" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="layer-chip"/>
+<text x="573.2" y="167" font-size="14" fill="#1F2329" text-anchor="middle">写后强读路由主库</text>
+<text x="573.2" y="187" font-size="12" fill="#646A73" text-anchor="middle">规避主从复制延迟窗</text>
+<rect x="706.9" y="144" width="243.5" height="56" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="layer-chip"/>
+<text x="828.7" y="167" font-size="14" fill="#1F2329" text-anchor="middle">TTL 随机抖动退避</text>
+<text x="828.7" y="187" font-size="12" fill="#646A73" text-anchor="middle">10%–20% 抖动防同刻雪崩</text>
+<rect x="40" y="228" width="926.4" height="88" rx="12" fill="#F0FBEF" stroke="#8EE085" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="268.8" font-size="18" fill="#2EA121" font-weight="bold">并发护栏层</text>
+<text x="60" y="290.2" font-size="12" fill="#646A73">防旧值回填</text>
+<rect x="196" y="244" width="243.5" height="56" rx="8" fill="#FFFFFF" stroke="#8EE085" stroke-width="1" data-role="layer-chip"/>
+<text x="317.7" y="267" font-size="14" fill="#1F2329" text-anchor="middle">64-bit Lease 租约</text>
+<text x="317.7" y="287" font-size="12" fill="#646A73" text-anchor="middle">delete 即作废在途令牌</text>
+<rect x="451.5" y="244" width="243.5" height="56" rx="8" fill="#FFFFFF" stroke="#8EE085" stroke-width="1" data-role="layer-chip"/>
+<text x="573.2" y="267" font-size="14" fill="#1F2329" text-anchor="middle">10 ms 惊群节流</text>
+<text x="573.2" y="287" font-size="12" fill="#646A73" text-anchor="middle">Hot-Miss 抑制重复回源</text>
+<rect x="706.9" y="244" width="243.5" height="56" rx="8" fill="#FFFFFF" stroke="#8EE085" stroke-width="1" data-role="layer-chip"/>
+<text x="828.7" y="267" font-size="14" fill="#1F2329" text-anchor="middle">CAS 单调版本号</text>
+<text x="828.7" y="287" font-size="12" fill="#646A73" text-anchor="middle">仅 new_ver ＞ old_ver 可写</text>
+<rect x="40" y="328" width="926.4" height="88" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="368.8" font-size="18" fill="#646A73" font-weight="bold">异步失效层</text>
+<text x="60" y="390.2" font-size="12" fill="#646A73">最终一致</text>
+<rect x="196" y="344" width="243.5" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="317.7" y="367" font-size="14" fill="#1F2329" text-anchor="middle">Binlog 顺序捕获</text>
+<text x="317.7" y="387" font-size="12" fill="#646A73" text-anchor="middle">ROW 模式提取变更主键</text>
+<rect x="451.5" y="344" width="243.5" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="573.2" y="367" font-size="14" fill="#1F2329" text-anchor="middle">主键哈希有序流</text>
+<text x="573.2" y="387" font-size="12" fill="#646A73" text-anchor="middle">同 Key 路由同 Kafka 分区</text>
+<rect x="706.9" y="344" width="243.5" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="828.7" y="367" font-size="14" fill="#1F2329" text-anchor="middle">退避重试与 DLQ</text>
+<text x="828.7" y="387" font-size="12" fill="#646A73" text-anchor="middle">3 次失败落死信防阻塞</text>
+<rect x="40" y="428" width="926.4" height="88" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="468.8" font-size="18" fill="#646A73" font-weight="bold">持久真值层</text>
+<text x="60" y="490.2" font-size="12" fill="#646A73">唯一数据源</text>
+<rect x="196" y="444" width="243.5" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="317.7" y="467" font-size="14" fill="#1F2329" text-anchor="middle">事务 WAL 提交</text>
+<text x="317.7" y="487" font-size="12" fill="#646A73" text-anchor="middle">InnoDB / PG 持久化落盘</text>
+<rect x="451.5" y="444" width="243.5" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="573.2" y="467" font-size="14" fill="#1F2329" text-anchor="middle">GTID 主从复制</text>
+<text x="573.2" y="487" font-size="12" fill="#646A73" text-anchor="middle">监控复制延迟 ＜ 500 ms</text>
+<rect x="706.9" y="444" width="243.5" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="828.7" y="467" font-size="14" fill="#1F2329" text-anchor="middle">5 分钟准实时对账</text>
+<text x="828.7" y="487" font-size="12" fill="#646A73" text-anchor="middle">比对差异并闭环清理漂移</text>
+<rect x="978.4" y="128" width="181.6" height="388" rx="12" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1.5" data-role="side"/>
+<text x="1069.2" y="162" font-size="18" fill="#D46B08" font-weight="bold" text-anchor="middle">四个数据维度</text>
+<rect x="994.4" y="184" width="149.6" height="44" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1"/>
+<text x="1069.2" y="211" font-size="14" fill="#1F2329" text-anchor="middle">持久与事务</text>
+<rect x="994.4" y="238" width="149.6" height="44" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1"/>
+<text x="1069.2" y="265" font-size="14" fill="#1F2329" text-anchor="middle">复制与共识</text>
+<rect x="994.4" y="292" width="149.6" height="44" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1"/>
+<text x="1069.2" y="319" font-size="14" fill="#1F2329" text-anchor="middle">吞吐与放大</text>
+<rect x="994.4" y="346" width="149.6" height="44" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1"/>
+<text x="1069.2" y="373" font-size="14" fill="#1F2329" text-anchor="middle">分片与恢复</text>
+<text x="40" y="556" font-size="12" fill="#646A73" data-role="source">来源：Nishtala et al. (NSDI 2013) 与缓存数据库一致性工程实践整理</text>
+</svg>

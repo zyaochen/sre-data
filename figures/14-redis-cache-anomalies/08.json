@@ -1,0 +1,34 @@
+{
+  "type": "flow",
+  "title": "Redis Cluster 16384 槽在线迁移遇大 Key 会在 MIGRATE 处同步卡死",
+  "subtitle": "原生键值级同步迁槽四阶段耗时与重定向开销，大键搬迁会同时冻结源目两个分片",
+  "source": "来源：Redis Cluster Specification（16384 Hash Slots & MIGRATE）",
+  "numbered": true,
+  "steps": [
+    {
+      "title": "标记槽状态",
+      "lines": ["源标 MIGRATING", "目标标 IMPORTING"],
+      "metric": "16384 槽",
+      "tone": "base"
+    },
+    {
+      "title": "大键同步搬迁",
+      "lines": ["64 MiB 键序列化恢复", "同步锁死源目双主核"],
+      "metric": "95 ms",
+      "tone": "risk",
+      "emph": true
+    },
+    {
+      "title": "客户端重定向",
+      "lines": ["在途键返回 -ASK", "完成后返回 -MOVED"],
+      "metric": "+1 RTT",
+      "tone": "contrast"
+    },
+    {
+      "title": "Gossip 收敛",
+      "lines": ["刷写槽位纪元配置", "超 400 节点防心跳满"],
+      "metric": "15 s",
+      "tone": "main"
+    }
+  ]
+}

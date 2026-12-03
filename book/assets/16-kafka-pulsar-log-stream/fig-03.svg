@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 648" width="1200" height="648">
+<rect x="0" y="0" width="1200" height="648" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">Leader Epoch 取代纯 HW 截断，阻断重启与切主时的日志分叉</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">KIP-101 引入单调递增的 (Epoch, StartOffset) 映射，避免 Follower 因 HW 滞后一拍而误删已提交消息</text>
+<rect x="40" y="128" width="1120" height="46" rx="8" fill="#F0FBEF" stroke="#8EE085" stroke-width="1" data-role="callout"/>
+<rect x="40" y="128" width="4" height="46" rx="2" fill="#34C724"/>
+<text x="60" y="155.9" font-size="14" fill="#2EA121" font-weight="bold">结论：</text>
+<text x="114.4" y="155.9" font-size="14" fill="#1F2329">纯 HW 截断依赖多一轮 Fetch 传播高水位；Leader Epoch 让副本以任期权威末端为准，堵死丢数与分叉漏洞</text>
+<line x1="226.7" y1="256" x2="226.7" y2="584" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="126.7" y="198" width="200" height="58" rx="8" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="actor"/>
+<text x="226.7" y="223" font-size="14" fill="#245BDB" font-weight="bold" text-anchor="middle">Broker A</text>
+<text x="226.7" y="242" font-size="12" fill="#646A73" text-anchor="middle">原主 Epoch=1</text>
+<line x1="600" y1="256" x2="600" y2="584" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="500" y="198" width="200" height="58" rx="8" fill="#F0FBEF" stroke="#8EE085" stroke-width="1.5" data-role="actor"/>
+<text x="600" y="223" font-size="14" fill="#2EA121" font-weight="bold" text-anchor="middle">Broker B</text>
+<text x="600" y="242" font-size="12" fill="#646A73" text-anchor="middle">Follower → 新主 Epoch=2</text>
+<line x1="973.3" y1="256" x2="973.3" y2="584" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="873.3" y="198" width="200" height="58" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="actor"/>
+<text x="973.3" y="223" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">消费者 C</text>
+<text x="973.3" y="242" font-size="12" fill="#646A73" text-anchor="middle">仅可见 ＜= HW</text>
+<text x="236.7" y="290.6" font-size="13" fill="#1F2329">1. 复制 m1(offset=10)，双端 LEO=11，A 推进 HW=11</text>
+<polyline points="226.7,299 588,299" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="588,293 598,299 588,305" fill="#8F959E"/>
+<text x="236.7" y="331.6" font-size="13" fill="#1F2329">2. m1 已跨过 HW=11 对外可见（B 本地仍记旧</text>
+<text x="236.7" y="351.6" font-size="13" fill="#1F2329">HW=10）</text>
+<polyline points="226.7,360 961.3,360" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="961.3,354 971.3,360 961.3,366" fill="#8F959E"/>
+<text x="610" y="392.6" font-size="13" fill="#1F2329">3. B 重启：旧协议若按本地 HW=10 截断会误删 m1！</text>
+<polyline points="600,401 626,401 626,419 614,419" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="614,413 604,419 614,425" fill="#8F959E"/>
+<text x="590" y="459.6" font-size="13" fill="#1F2329" text-anchor="end">4. KIP-101：发 OffsetsForLeaderEpoch(Epoch=1)</text>
+<polyline points="600,468 238.7,468" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="238.7,462 228.7,468 238.7,474" fill="#8F959E"/>
+<text x="236.7" y="500.6" font-size="13" fill="#1F2329">5. 返回 Epoch=1 末端位点 LEO=11，B 完整保留 m1</text>
+<polyline points="226.7,509 588,509" fill="none" stroke="#8F959E" stroke-width="2" stroke-dasharray="6 4"/>
+<polygon points="588,503 598,509 588,515" fill="#8F959E"/>
+<text x="590" y="541.5" font-size="13" fill="#1F2329" text-anchor="end">6. 若 A 宕机 B 升主(Epoch=2)，A 恢复后按 Epoch=1</text>
+<text x="590" y="561.5" font-size="13" fill="#1F2329" text-anchor="end">对齐</text>
+<polyline points="600,570 238.7,570" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="238.7,564 228.7,570 238.7,576" fill="#8F959E"/>
+<text x="40" y="624" font-size="12" fill="#646A73" data-role="source">来源：Apache Kafka KIP-101 (Alter Replication Protocol to use Leader Epoch)</text>
+</svg>

@@ -1,0 +1,24 @@
+{
+  "type": "sequence",
+  "title": "64 位 Lease 令牌与 10 ms 节流同时阻断脏回填与惊群",
+  "subtitle": "缓存服务端在 Miss 时签发 64-bit 租约，收到 delete 立即作废在途令牌，拒绝滞后读线程写入旧值",
+  "source": "来源：Rajesh Nishtala et al., Scaling Memcache at Facebook (USENIX NSDI 2013)",
+  "actors": [
+    { "name": "读线程 R1", "sub": "首个 Miss", "tone": "main" },
+    { "name": "读线程 R2", "sub": "10 ms 内到达", "tone": "base" },
+    { "name": "Memcache", "sub": "维护 Lease 表", "tone": "main" },
+    { "name": "写线程 W / DB", "sub": "并发更新", "tone": "contrast" }
+  ],
+  "messages": [
+    { "from": "读线程 R1", "to": "Memcache", "text": "1. lease-get(k) -> Miss，签发 64-bit 令牌 L=901" },
+    { "from": "读线程 R2", "to": "Memcache", "text": "2. lease-get(k) -> 距上次签发不足 10 ms" },
+    { "from": "Memcache", "to": "读线程 R2", "text": "3. 返回 Hot-Miss，客户端退避重读免打穿 DB", "reply": true },
+    { "from": "读线程 R1", "to": "写线程 W / DB", "text": "4. SELECT 读到旧值 v=1（尚未回填缓存）" },
+    { "from": "写线程 W / DB", "to": "Memcache", "text": "5. DB 提交 v=2 后发 delete(k)，作废令牌 901" },
+    { "from": "读线程 R1", "to": "Memcache", "text": "6. lease-set(k, v=1, L=901) -> 令牌已失效，拒写！" }
+  ],
+  "callout": {
+    "text": "在 Meta 生产集群中，10 ms 租约节流将缓存击穿时的数据库峰值查询从 17k QPS 压降至 1.3k QPS",
+    "tone": "good"
+  }
+}

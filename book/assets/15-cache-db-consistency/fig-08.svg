@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 498" width="1200" height="498">
+<rect x="0" y="0" width="1200" height="498" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">CDC 加版本 CAS 兼顾低延迟与防乱序，社交图谱宜选写穿透缓存</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">三种生产级高一致缓存架构在写路径耦合、不一致窗口与乱序防护机制上的工程选型边界</text>
+<rect x="40" y="128" width="357.3" height="306" rx="12" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1.5" data-role="card"/>
+<circle cx="71" cy="157" r="11" fill="#FFFFFF" stroke="#BBBFC4" stroke-width="2" data-role="card-id"/>
+<text x="71" y="162" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">①</text>
+<text x="90" y="168.5" font-size="20" fill="#646A73" font-weight="bold" data-role="card-title">✓ Cache-Aside +</text>
+<text x="90" y="199.5" font-size="20" fill="#646A73" font-weight="bold" data-role="card-title">Lease</text>
+<rect x="90" y="212" width="111" height="24" rx="12" fill="#F5F6F7" stroke="#DEE0E3" stroke-width="1" data-role="pill"/>
+<text x="145.5" y="228.2" font-size="12" fill="#646A73" text-anchor="middle" data-role="pill">读密集通用基线</text>
+<line x1="60" y1="256" x2="377.3" y2="256" stroke="#EFF0F1" stroke-width="1"/>
+<text x="60" y="290" font-size="14" fill="#646A73">写路径</text>
+<text x="377.3" y="290" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">写 DB + 1 次 DEL</text>
+<line x1="60" y1="304" x2="377.3" y2="304" stroke="#EFF0F1" stroke-width="1"/>
+<text x="60" y="328" font-size="14" fill="#646A73">延迟窗</text>
+<text x="377.3" y="328" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">＜ 10 ms 租约护栏</text>
+<line x1="60" y1="342" x2="377.3" y2="342" stroke="#EFF0F1" stroke-width="1"/>
+<text x="60" y="366" font-size="14" fill="#646A73">防乱序</text>
+<text x="377.3" y="366" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">64-bit 令牌作废</text>
+<line x1="60" y1="380" x2="377.3" y2="380" stroke="#EFF0F1" stroke-width="1"/>
+<text x="60" y="404" font-size="14" fill="#646A73">场景</text>
+<text x="377.3" y="404" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">通用 KV 与配置读</text>
+<rect x="421.3" y="128" width="357.3" height="306" rx="12" fill="#F0F4FF" stroke="#C9CDD4" stroke-width="1.5" data-role="card"/>
+<rect x="433.3" y="127" width="333.3" height="3" rx="1.5" fill="#3370FF" data-role="colorline"/>
+<circle cx="452.3" cy="157" r="11" fill="#FFFFFF" stroke="#3370FF" stroke-width="2" data-role="card-id"/>
+<text x="452.3" y="162" font-size="13" fill="#245BDB" font-weight="bold" text-anchor="middle">②</text>
+<text x="471.3" y="168.5" font-size="20" fill="#245BDB" font-weight="bold" data-role="card-title">✓ CDC + Lua 版本 CAS</text>
+<rect x="471.3" y="181" width="136.5" height="24" rx="12" fill="#E1EAFF" stroke="#82A7FC" stroke-width="1" data-role="pill"/>
+<text x="539.6" y="197.2" font-size="12" fill="#245BDB" text-anchor="middle" data-role="pill">核心交易与商品首选</text>
+<line x1="441.3" y1="256" x2="758.7" y2="256" stroke="#EFF0F1" stroke-width="1"/>
+<text x="441.3" y="290" font-size="14" fill="#646A73">写路径</text>
+<text x="758.7" y="290" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">仅写 DB（0 耦合）</text>
+<line x1="441.3" y1="304" x2="758.7" y2="304" stroke="#EFF0F1" stroke-width="1"/>
+<text x="441.3" y="328" font-size="14" fill="#646A73">延迟窗</text>
+<text x="758.7" y="328" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">p99 ＜ 50 ms 收敛</text>
+<line x1="441.3" y1="342" x2="758.7" y2="342" stroke="#EFF0F1" stroke-width="1"/>
+<text x="441.3" y="366" font-size="14" fill="#646A73">防乱序</text>
+<text x="758.7" y="366" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">version 单调递增</text>
+<line x1="441.3" y1="380" x2="758.7" y2="380" stroke="#EFF0F1" stroke-width="1"/>
+<text x="441.3" y="404" font-size="14" fill="#646A73">场景</text>
+<text x="758.7" y="404" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">商品库存与账户读</text>
+<rect x="802.7" y="128" width="357.3" height="306" rx="12" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1.5" data-role="card"/>
+<circle cx="833.7" cy="157" r="11" fill="#FFFFFF" stroke="#BBBFC4" stroke-width="2" data-role="card-id"/>
+<text x="833.7" y="162" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">③</text>
+<text x="852.7" y="168.5" font-size="20" fill="#646A73" font-weight="bold" data-role="card-title">✓ Write-Through 图</text>
+<text x="852.7" y="199.5" font-size="20" fill="#646A73" font-weight="bold" data-role="card-title">缓存</text>
+<rect x="852.7" y="212" width="136.5" height="24" rx="12" fill="#F5F6F7" stroke="#DEE0E3" stroke-width="1" data-role="pill"/>
+<text x="920.9" y="228.2" font-size="12" fill="#646A73" text-anchor="middle" data-role="pill">高扇出社交图谱专用</text>
+<line x1="822.7" y1="256" x2="1140" y2="256" stroke="#EFF0F1" stroke-width="1"/>
+<text x="822.7" y="290" font-size="14" fill="#646A73">写路径</text>
+<text x="1140" y="290" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">Leader 同步写穿 DB</text>
+<line x1="822.7" y1="304" x2="1140" y2="304" stroke="#EFF0F1" stroke-width="1"/>
+<text x="822.7" y="328" font-size="14" fill="#646A73">延迟窗</text>
+<text x="1140" y="328" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">本区读已写 0 ms</text>
+<line x1="822.7" y1="342" x2="1140" y2="342" stroke="#EFF0F1" stroke-width="1"/>
+<text x="822.7" y="366" font-size="14" fill="#646A73">防乱序</text>
+<text x="1140" y="366" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">分片主节点串行化</text>
+<line x1="822.7" y1="380" x2="1140" y2="380" stroke="#EFF0F1" stroke-width="1"/>
+<text x="822.7" y="404" font-size="14" fill="#646A73">场景</text>
+<text x="1140" y="404" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">Meta TAO 关系流</text>
+<text x="40" y="474" font-size="12" fill="#646A73" data-role="source">来源：Meta Memcache (NSDI 2013)、Meta TAO (ATC 2013) 与 CDC 架构对比</text>
+</svg>

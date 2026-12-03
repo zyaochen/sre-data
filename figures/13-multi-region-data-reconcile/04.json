@@ -1,0 +1,33 @@
+{
+  "type": "line",
+  "title": "源库 8000 TPS 突增压垮 2000 TPS 回放端后追平需 60 分钟",
+  "subtitle": "回放上限 2,000 TPS、突增后稳态 1,000 TPS 下，峰值复制延迟与排空追平耗时（单位：分钟）",
+  "source": "来源：tools/arith.py repl_lag 8000 2000 <2..10> 1000 精确复算",
+  "x": {
+    "labels": ["2 min", "4 min", "6 min", "8 min", "10 min"],
+    "title": "源端 8,000 TPS 写入突增持续时长"
+  },
+  "y": {
+    "title": "分钟（min）",
+    "min": 0,
+    "max": 65,
+    "unit": " min"
+  },
+  "series": [
+    {
+      "name": "积压排空追平耗时",
+      "values": [12.0, 24.0, 36.0, 48.0, 60.0],
+      "tone": "risk",
+      "labels": true
+    },
+    {
+      "name": "峰值复制延迟（450 s = 7.5 min）",
+      "values": [1.5, 3.0, 4.5, 6.0, 7.5],
+      "tone": "contrast",
+      "labels": true
+    }
+  ],
+  "notes": [
+    { "series": 0, "index": 4, "text": "360 万条积压需 60.0 min 排空" }
+  ]
+}

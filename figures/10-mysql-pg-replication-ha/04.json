@@ -1,0 +1,28 @@
+{
+  "type": "line",
+  "title": "主库 8000 TPS 突刺 10 分钟，单线程从库需 60 分钟追平",
+  "subtitle": "0–10 min 主库 8000 TPS 突刺攒出 450 s 峰值延迟；10 min 后主库回落至 1000 TPS，净追赶 60.0 min 于第 70 min 归零",
+  "source": "来源：tools/arith.py repl_lag 8000 2000 10 1000 复算结果",
+  "x": {
+    "labels": ["2 min", "6 min", "10 min", "20 min", "30 min", "50 min", "60 min"],
+    "title": "时间轴（第 70 min 完全归零；WRITESET 8 线程并行全程 0 s 无积压）"
+  },
+  "y": {
+    "title": "复制延迟 Seconds_Behind (s)",
+    "min": 0,
+    "max": 500
+  },
+  "series": [
+    {
+      "name": "单线程回放 (2000 TPS)",
+      "values": [90, 270, 450, 375, 300, 150, 75],
+      "tone": "risk",
+      "area": true,
+      "labels": true
+    }
+  ],
+  "notes": [
+    { "series": 0, "index": 2, "text": "积压 3,600,000 事务，峰值 450 s" },
+    { "series": 0, "index": 6, "text": "余 75 s，第 70 min 彻底追平" }
+  ]
+}

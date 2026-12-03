@@ -1,0 +1,55 @@
+{
+  "type": "matrix",
+  "title": "按不可逆丢数风险与爆炸半径四象限归档 18 起公开数据故障",
+  "subtitle": "上方两象限直击持久性与线性一致底线，须靠不可变备份与硬件级 Fencing 防御",
+  "source": "来源：本文第 4 章与第 5 章 18 起公开数据故障四象限分类",
+  "x": {
+    "label": "故障传染与业务爆炸半径",
+    "low": "单库 / 单分片局部受限",
+    "high": "跨地域 / 全集群控制面级"
+  },
+  "y": {
+    "label": "数据不一致与不可逆损毁风险",
+    "low": "吞吐瘫痪但持久状态完好",
+    "high": "静默丢数、双主冲突或硬删除"
+  },
+  "quadrants": [
+    {
+      "title": "单集群损毁与冻结（5 起）",
+      "items": [
+        "③ GitLab 误删库 / ⑤ Atlassian 级联删",
+        "④ PostgreSQL fsyncgate 刷盘吞错",
+        "① Sentry / ② Mandrill XID 回卷停写"
+      ],
+      "tone": "contrast"
+    },
+    {
+      "title": "跨区脑裂与控制面死锁（5 起）",
+      "items": [
+        "⑥ GitHub 43 s 分区双主脑裂对账",
+        "⑦ Cloudflare 偏瘫分区 / ⑩ 时钟与租约",
+        "⑨ OpenAI etcd 雪崩 / ⑧ Kafka 掉线追赶"
+      ],
+      "tone": "risk",
+      "highlight": true
+    },
+    {
+      "title": "单引擎锁链与内存毛刺（4 起）",
+      "items": [
+        "⑮ Figma 分片无超时 DDL 锁全表",
+        "⑬ GitHub 连接失衡 / ⑭ Discord GC 毛刺",
+        "⑱ Redis THP CoW 与 HNSW 落盘退化"
+      ],
+      "tone": "base"
+    },
+    {
+      "title": "元数据与穿透亚稳态（4 起）",
+      "items": [
+        "⑪ DynamoDB 元数据重试亚稳态风暴",
+        "⑫ Slack 开年洪峰击穿 Vitess 连接池",
+        "⑯ AWS S3 误摘索引 / ⑰ Meta 缓存惊群"
+      ],
+      "tone": "main"
+    }
+  ]
+}

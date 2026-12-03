@@ -1,0 +1,46 @@
+{
+  "type": "flow",
+  "title": "高可用无损切换六步闭环：先封死旧主再补齐日志晋升",
+  "subtitle": "任何跳过步骤 2（旧主围栏与清连接）或步骤 4（差异日志补齐）的抢跑切换，都会酿成双主脑裂或丢单",
+  "source": "来源：Orchestrator / MHA / Patroni 故障切换状态机整理",
+  "numbered": true,
+  "steps": [
+    {
+      "title": "多数派失联确认",
+      "lines": ["3+ 探针交叉核实", "排除探针单点闪断"],
+      "metric": "耗时 3–5 s",
+      "tone": "base"
+    },
+    {
+      "title": "旧主强制围栏",
+      "lines": ["设 super_read_only", "KILL 存量业务连接"],
+      "metric": "阻断残余双写",
+      "tone": "risk",
+      "emph": true
+    },
+    {
+      "title": "候选节点比选",
+      "lines": ["比对 Retrieved_Gtid", "剔除禁升延迟库"],
+      "metric": "锁定最新位点",
+      "tone": "base"
+    },
+    {
+      "title": "差异日志补齐",
+      "lines": ["分发缺失 Relay Log", "等待 SQL 回放追平"],
+      "metric": "闭合 RPO 缺口",
+      "tone": "main"
+    },
+    {
+      "title": "晋升新主开放写",
+      "lines": ["解除只读开关", "其余从库重指新主"],
+      "metric": "GTID 自动挂载",
+      "tone": "base"
+    },
+    {
+      "title": "代理层原子切流",
+      "lines": ["更新 Writer 路由组", "校验新主写探针"],
+      "metric": "总 RTO < 15 s",
+      "tone": "good"
+    }
+  ]
+}

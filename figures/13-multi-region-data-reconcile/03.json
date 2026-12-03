@@ -1,0 +1,26 @@
+{
+  "type": "sequence",
+  "title": "计划内单元切流靠禁写等 CDC 追平实现 RPO=0 与防脑裂",
+  "subtitle": "秒级有损冻结窗口内排空在途事务、核验 Watermark 落盘并递增 epoch 隔离旧主",
+  "source": "来源：单元化数据库切流标准状态机与 Fencing Token 机制",
+  "actors": [
+    { "name": "切流控制器", "sub": "独立控制面", "tone": "main" },
+    { "name": "源单元网关与库", "sub": "Cell-07 旧归属", "tone": "base" },
+    { "name": "CDC 同步管道", "sub": "Debezium / DRC", "tone": "base" },
+    { "name": "目标单元库与网关", "sub": "Cell-07 新归属", "tone": "good" }
+  ],
+  "sections": [
+    { "at": 0, "label": "阶段一 · 冻结旧单元写入（t = 0 ~ 0.5 s）" },
+    { "at": 2, "label": "阶段二 · 等待 CDC 水位追平（t = 0.5 ~ 2.5 s）" },
+    { "at": 5, "label": "阶段三 · Fencing 晋升与切流（t = 2.5 ~ 3.0 s）" }
+  ],
+  "messages": [
+    { "from": "切流控制器", "to": "源单元网关与库", "text": "下发 Cell-07 禁写令（写请求短暂返回 503 重试）" },
+    { "from": "源单元网关与库", "to": "源单元网关与库", "text": "杀超长活跃事务，写入切流 Watermark 位点" },
+    { "from": "源单元网关与库", "to": "CDC 同步管道", "text": "抽取尾部 Binlog 直至 Watermark 事务" },
+    { "from": "CDC 同步管道", "to": "目标单元库与网关", "text": "跨区传输并并行回放增量日志落盘" },
+    { "from": "目标单元库与网关", "to": "切流控制器", "text": "确认 Watermark 已提交，lag = 0 ms（RPO = 0）", "reply": true },
+    { "from": "切流控制器", "to": "源单元网关与库", "text": "递增 epoch = 42，锁死旧库 super_read_only" },
+    { "from": "切流控制器", "to": "目标单元库与网关", "text": "挂载 epoch = 42 开放新库写并推送全局路由表" }
+  ]
+}

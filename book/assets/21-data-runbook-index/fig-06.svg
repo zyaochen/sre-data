@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 576" width="1200" height="576">
+<rect x="0" y="0" width="1200" height="576" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">亚稳态正反馈与盲目切主会将 43 秒闪断放大为全站长时瘫痪</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">拆解瞬态网络/慢盘抖动演化为连接池死锁、双主脑裂与冷盘追赶的级联链路</text>
+<line x1="180" y1="168" x2="180" y2="512" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="80" y="128" width="200" height="40" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="actor"/>
+<text x="180" y="153" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">业务与连接池</text>
+<line x1="460" y1="168" x2="460" y2="512" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="360" y="128" width="200" height="40" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="actor"/>
+<text x="460" y="153" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">协调与选主层</text>
+<line x1="740" y1="168" x2="740" y2="512" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="640" y="128" width="200" height="40" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="actor"/>
+<text x="740" y="153" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">主存储引擎</text>
+<line x1="1020" y1="168" x2="1020" y2="512" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="920" y="128" width="200" height="40" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="actor"/>
+<text x="1020" y="153" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">副本与备份流</text>
+<text x="190" y="202.6" font-size="13" fill="#1F2329">稳态写入（池利用率 62.5%，RT 5 ms）</text>
+<polyline points="180,211 728,211" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="728,205 738,211 728,217" fill="#8F959E"/>
+<text x="750" y="243.6" font-size="13" fill="#1F2329">43 s 分区或 Compaction 刷盘抖动</text>
+<polyline points="740,252 1008,252" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="1008,246 1018,252 1008,258" fill="#8F959E"/>
+<text x="190" y="284.6" font-size="13" fill="#1F2329">超时无退避重试，活跃连接打满 100%</text>
+<polyline points="180,293 728,293" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="728,287 738,293 728,299" fill="#8F959E"/>
+<text x="470" y="325.6" font-size="13" fill="#1F2329">租约超时提拔新主，旧主未隔离致双写</text>
+<polyline points="460,334 1008,334" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="1008,328 1018,334 1008,340" fill="#8F959E"/>
+<text x="190" y="366.6" font-size="13" fill="#1F2329">扩容拉起冷实例，命中率跌破 95% 穿透</text>
+<polyline points="180,375 448,375" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="448,369 458,375 448,381" fill="#8F959E"/>
+<text x="1010" y="407.6" font-size="13" fill="#1F2329" text-anchor="end">全速拉取快照与 WAL 挤占前台磁盘带宽</text>
+<polyline points="1020,416 752,416" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="752,410 742,416 752,422" fill="#8F959E"/>
+<text x="730" y="448.6" font-size="13" fill="#1F2329" text-anchor="end">触发已撤除但重试负载锁死亚稳态</text>
+<polyline points="740,457 192,457" fill="none" stroke="#8F959E" stroke-width="2" stroke-dasharray="6 4"/>
+<polygon points="192,451 182,457 192,463" fill="#8F959E"/>
+<text x="470" y="489.6" font-size="13" fill="#1F2329">限流摘除重试 + Fencing + 离线对账恢复</text>
+<polyline points="460,498 728,498" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="728,492 738,498 728,504" fill="#8F959E"/>
+<text x="40" y="552" font-size="12" fill="#646A73" data-role="source">来源：ACM HotOS 亚稳态故障模型与 GitHub / DynamoDB / Slack 复盘综合</text>
+</svg>

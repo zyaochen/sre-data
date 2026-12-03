@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 514" width="1200" height="514">
+<rect x="0" y="0" width="1200" height="514" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">远端推式 Shuffle 将 1 亿随机小块合并为万路顺序流</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">10,000 Map × 10,000 Reduce 100 TB 洗牌场景下，消除本地磁盘 1 MB 随机寻道风暴</text>
+<text x="144" y="143" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">Map 阶段</text>
+<text x="448" y="143" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">传统拉式退化</text>
+<text x="752" y="143" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">远端推式聚合</text>
+<text x="1056" y="143" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">Reduce 阶段</text>
+<polyline points="252,296.5 330,296.5" fill="none" stroke="#8F959E" stroke-width="2" stroke-dasharray="6 4"/>
+<polygon points="330,290.5 340,296.5 330,302.5" fill="#8F959E"/>
+<polyline points="860,417.5 938,417.5" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="938,411.5 948,417.5 938,423.5" fill="#8F959E"/>
+<polyline points="181.4,260 181.4,238 714.6,238 714.6,250" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="708.6,250 714.6,260 720.6,250" fill="#8F959E"/>
+<polyline points="181.4,381 181.4,214 697.9,214 697.9,250" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="691.9,250 697.9,260 703.9,250" fill="#8F959E"/>
+<polyline points="485.4,260 485.4,190 1018.6,190 1018.6,371" fill="none" stroke="#8F959E" stroke-width="2" stroke-dasharray="6 4"/>
+<polygon points="1012.6,371 1018.6,381 1024.6,371" fill="#8F959E"/>
+<polyline points="752,333 752,371" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="746,371 752,381 758,371" fill="#8F959E"/>
+<rect x="40" y="264" width="208" height="65" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="node"/>
+<text x="144" y="291.9" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">Mapper 1..k</text>
+<text x="144" y="311.7" font-size="12" fill="#646A73" text-anchor="middle">生成分桶签名</text>
+<rect x="40" y="385" width="208" height="65" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="node"/>
+<text x="144" y="412.9" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">Mapper k..10,000</text>
+<text x="144" y="432.7" font-size="12" fill="#646A73" text-anchor="middle">内存批次缓冲</text>
+<rect x="344" y="264" width="208" height="65" rx="8" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1.5" data-role="node"/>
+<text x="448" y="291.9" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">本地盘 1 亿小块</text>
+<text x="448" y="311.7" font-size="12" fill="#646A73" text-anchor="middle">单块 1.0 MB 随机读</text>
+<rect x="648" y="264" width="208" height="65" rx="8" fill="#E1EAFF" stroke="#3370FF" stroke-width="2" data-role="node"/>
+<text x="752" y="291.9" font-size="14" fill="#245BDB" font-weight="bold" text-anchor="middle">Celeborn 集群</text>
+<text x="752" y="311.7" font-size="12" fill="#646A73" text-anchor="middle">按分区网络推送汇聚</text>
+<rect x="648" y="385" width="208" height="65" rx="8" fill="#F0FBEF" stroke="#8EE085" stroke-width="1.5" data-role="node"/>
+<text x="752" y="412.9" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">10,000 顺序文件</text>
+<text x="752" y="432.7" font-size="12" fill="#646A73" text-anchor="middle">每分区 10 GB 追加写</text>
+<rect x="952" y="385" width="208" height="65" rx="8" fill="#F0FBEF" stroke="#8EE085" stroke-width="1.5" data-role="node"/>
+<text x="1056" y="412.9" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">Reducer 去重</text>
+<text x="1056" y="432.7" font-size="12" fill="#646A73" text-anchor="middle">大块顺序流拉取</text>
+<text x="291" y="287.5" font-size="12" fill="#646A73" text-anchor="middle">旧路径落盘</text>
+<text x="448" y="229" font-size="12" fill="#646A73" text-anchor="middle">Push 批次</text>
+<text x="439.7" y="205" font-size="12" fill="#646A73" text-anchor="middle">Push 批次</text>
+<text x="760" y="356" font-size="12" fill="#646A73">同分区合并</text>
+<text x="899" y="408.5" font-size="12" fill="#646A73" text-anchor="middle">顺序吞吐</text>
+<text x="752" y="181" font-size="12" fill="#646A73" text-anchor="middle">Fetch 超时重算</text>
+<text x="40" y="490" font-size="12" fill="#646A73" data-role="source">来源：Apache Celeborn / Uber Magnet (VLDB 2020) 架构与本文算例</text>
+</svg>

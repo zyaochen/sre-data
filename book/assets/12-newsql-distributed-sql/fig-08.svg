@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 520" width="1200" height="520">
+<rect x="0" y="0" width="1200" height="520" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">TiFlash 借无投票权 Raft Learner 隔离分析扫描与在线事务</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">分析大查询走独立列存节点并靠 Learner ReadIndex 守住实时一致性，绝不挤占行存共识票数与缓存</text>
+<text x="180" y="143" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">统一接入层</text>
+<text x="600" y="143" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">行存共识集群</text>
+<text x="1020" y="143" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">列存隔离集群</text>
+<polyline points="294,248.5 476,248.5" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="476,242.5 486,248.5 476,254.5" fill="#8F959E"/>
+<polyline points="714,248.5 896,248.5" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="896,242.5 906,248.5 896,254.5" fill="#8F959E"/>
+<polyline points="219.6,333 219.6,190 980.4,190 980.4,202" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="974.4,202 980.4,212 986.4,202" fill="#8F959E"/>
+<polyline points="980.4,285 980.4,428 639.6,428 639.6,295" fill="none" stroke="#8F959E" stroke-width="2" stroke-dasharray="6 4"/>
+<polygon points="633.6,295 639.6,285 645.6,295" fill="#8F959E"/>
+<polyline points="600,285 600,323" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="594,323 600,333 606,323" fill="#8F959E"/>
+<polyline points="1020,285 1020,323" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="1014,323 1020,333 1026,323" fill="#8F959E"/>
+<rect x="70" y="216" width="220" height="65" rx="8" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="node"/>
+<text x="180" y="243.9" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">OLTP 高频点查</text>
+<text x="180" y="263.7" font-size="12" fill="#646A73" text-anchor="middle">毫秒级单键与短事务</text>
+<rect x="70" y="337" width="220" height="65" rx="8" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1.5" data-role="node"/>
+<text x="180" y="364.9" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">OLAP 聚合大查询</text>
+<text x="180" y="384.7" font-size="12" fill="#646A73" text-anchor="middle">十亿行表关联与扫描</text>
+<rect x="490" y="216" width="220" height="65" rx="8" fill="#E1EAFF" stroke="#3370FF" stroke-width="2" data-role="node"/>
+<text x="600" y="243.9" font-size="14" fill="#245BDB" font-weight="bold" text-anchor="middle">TiKV Leader</text>
+<text x="600" y="263.7" font-size="12" fill="#646A73" text-anchor="middle">Voter 节点扛在线写</text>
+<rect x="490" y="337" width="220" height="65" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="node"/>
+<text x="600" y="364.9" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">TiKV Followers</text>
+<text x="600" y="384.7" font-size="12" fill="#646A73" text-anchor="middle">2 Voter 凑齐 2/3 多数派</text>
+<rect x="910" y="216" width="220" height="65" rx="8" fill="#E4FAE1" stroke="#34C724" stroke-width="2" data-role="node"/>
+<text x="1020" y="243.9" font-size="14" fill="#2EA121" font-weight="bold" text-anchor="middle">TiFlash Learner</text>
+<text x="1020" y="263.7" font-size="12" fill="#646A73" text-anchor="middle">无投票权异步转列块</text>
+<rect x="910" y="337" width="220" height="65" rx="8" fill="#F0FBEF" stroke="#8EE085" stroke-width="1.5" data-role="node"/>
+<text x="1020" y="364.9" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">MPP 向量化引擎</text>
+<text x="1020" y="384.7" font-size="12" fill="#646A73" text-anchor="middle">独立 CPU 与大块缓存</text>
+<text x="385" y="239.5" font-size="12" fill="#646A73" text-anchor="middle">走 B+ / 点查索引</text>
+<text x="592" y="308" font-size="12" fill="#646A73" text-anchor="end">同步共识投票</text>
+<text x="805" y="239.5" font-size="12" fill="#646A73" text-anchor="middle">异步复制 Raft 日志</text>
+<text x="600" y="181" font-size="12" fill="#646A73" text-anchor="middle">CBO 路由列存扫表</text>
+<text x="810" y="419" font-size="12" fill="#646A73" text-anchor="middle">ReadIndex 校位点</text>
+<text x="1028" y="308" font-size="12" fill="#646A73">列块并行聚合</text>
+<text x="40" y="496" font-size="12" fill="#646A73" data-role="source">来源：TiDB HTAP (VLDB 2020 / SIGMOD 2023) 架构论文</text>
+</svg>

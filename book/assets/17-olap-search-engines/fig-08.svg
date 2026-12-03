@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 534" width="1200" height="534">
+<rect x="0" y="0" width="1200" height="534" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">四级冷热分层把 90 天以上历史数据单位成本压降 80%</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">结合 Elasticsearch ILM 与 ClickHouse Storage Policy，按时间窗口自动下沉数据并收敛段结构</text>
+<rect x="40" y="128" width="1120" height="46" rx="8" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1" data-role="callout"/>
+<rect x="40" y="128" width="4" height="46" rx="2" fill="#FF8800"/>
+<text x="60" y="155.9" font-size="14" fill="#D46B08" font-weight="bold">避坑要点：</text>
+<text x="148" y="155.9" font-size="14" fill="#1F2329">ClickHouse 多副本挂载对象存储避免启用旧式 zero-copy 共享锁元数据，23.8+ 推荐优先采用原生 S3-backed MergeTree 独立元数据模式</text>
+<rect x="40" y="198" width="1120" height="272" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="table"/>
+<rect x="41" y="199" width="1118" height="43" rx="11" fill="#F5F6F7"/>
+<rect x="41" y="230" width="1118" height="12" fill="#F5F6F7"/>
+<rect x="41" y="408" width="1118" height="61" rx="11" fill="#F0F4FF"/>
+<rect x="41" y="408" width="11" height="11" fill="#F0F4FF"/>
+<rect x="1148" y="408" width="11" height="11" fill="#F0F4FF"/>
+<line x1="40" y1="242" x2="1160" y2="242" stroke="#DEE0E3" stroke-width="1"/>
+<line x1="41" y1="284" x2="1159" y2="284" stroke="#EFF0F1" stroke-width="1"/>
+<line x1="41" y1="346" x2="1159" y2="346" stroke="#EFF0F1" stroke-width="1"/>
+<line x1="41" y1="408" x2="1159" y2="408" stroke="#EFF0F1" stroke-width="1"/>
+<line x1="41" y1="408" x2="1159" y2="408" stroke="#82A7FC" stroke-width="1"/>
+<rect x="40" y="198" width="1120" height="272" rx="12" fill="none" stroke="#DEE0E3" stroke-width="1"/>
+<text x="58" y="225" font-size="14" fill="#1F2329" font-weight="bold">存储层级</text>
+<text x="198.2" y="225" font-size="14" fill="#1F2329" font-weight="bold">典型窗口</text>
+<text x="324.1" y="225" font-size="14" fill="#1F2329" font-weight="bold">底层存储介质</text>
+<text x="577.6" y="225" font-size="14" fill="#1F2329" font-weight="bold">段与副本收敛动作</text>
+<text x="1085.8" y="225" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">查询 p99 量级</text>
+<text x="58" y="267.9" font-size="14" fill="#1F2329">Hot 热层</text>
+<text x="198.2" y="267.9" font-size="14" fill="#1F2329">0–3 天</text>
+<text x="324.1" y="267.9" font-size="14" fill="#1F2329">本地高速 NVMe SSD</text>
+<text x="577.6" y="267.9" font-size="14" fill="#1F2329">承接实时写入，30 GiB 滚动切分</text>
+<text x="1085.8" y="267.9" font-size="14" fill="#1F2329" text-anchor="middle">20–150 ms</text>
+<text x="58" y="319.9" font-size="14" fill="#1F2329">Warm 温层</text>
+<text x="198.2" y="319.9" font-size="14" fill="#1F2329">3–14 天</text>
+<text x="324.1" y="319.9" font-size="14" fill="#1F2329">高密 SATA/NVMe SSD</text>
+<text x="577.6" y="308.9" font-size="14" fill="#1F2329">禁写并执行</text>
+<text x="577.6" y="330.9" font-size="14" fill="#1F2329">forcemerge(max_num_segments=1)</text>
+<text x="1085.8" y="319.9" font-size="14" fill="#1F2329" text-anchor="middle">100–500 ms</text>
+<text x="58" y="381.9" font-size="14" fill="#1F2329">Cold 冷层</text>
+<text x="198.2" y="381.9" font-size="14" fill="#1F2329">14–90 天</text>
+<text x="324.1" y="370.9" font-size="14" fill="#1F2329">大容量 HDD 或 S3 零拷</text>
+<text x="324.1" y="392.9" font-size="14" fill="#1F2329">贝盘</text>
+<text x="577.6" y="381.9" font-size="14" fill="#1F2329">ClickHouse TTL 迁 s3_cold，ES 裁减冗余副本</text>
+<text x="1085.8" y="381.9" font-size="14" fill="#1F2329" text-anchor="middle">0.5–3.0 s</text>
+<text x="58" y="432.9" font-size="14" fill="#245BDB" font-weight="bold">Frozen</text>
+<text x="58" y="454.9" font-size="14" fill="#245BDB" font-weight="bold">冰层</text>
+<text x="198.2" y="432.9" font-size="14" fill="#245BDB" font-weight="bold">90–365</text>
+<text x="198.2" y="454.9" font-size="14" fill="#245BDB" font-weight="bold">天</text>
+<text x="324.1" y="443.9" font-size="14" fill="#245BDB" font-weight="bold">对象存储可搜索快照</text>
+<text x="577.6" y="443.9" font-size="14" fill="#245BDB" font-weight="bold">仅驻留元数据，查询按需 Range 拉取缓存块</text>
+<text x="1085.8" y="443.9" font-size="14" fill="#245BDB" font-weight="bold" text-anchor="middle">2.0–15.0 s</text>
+<text x="40" y="510" font-size="12" fill="#646A73" data-role="source">来源：Elastic ILM Searchable Snapshots 与 ClickHouse Tiered Storage 文档</text>
+</svg>

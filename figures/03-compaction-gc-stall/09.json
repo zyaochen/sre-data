@@ -1,0 +1,40 @@
+{
+  "type": "tree",
+  "title": "线上写停顿与空间暴涨按 LSM、PG、InnoDB 三路五分钟定界",
+  "subtitle": "先识别存储引擎栈，再核查阻塞回收的长快照或限流参数，严禁盲目重启或高峰重建全表",
+  "source": "来源：本文第 6 章后台回收应急 Runbook 决策路径",
+  "root": {
+    "label": "写毛刺 / 停写 / 膨胀告警",
+    "sub": "5 分钟止血分流",
+    "tone": "main",
+    "children": [
+      {
+        "label": "RocksDB / LSM 引擎",
+        "sub": "查 LOG 与 cfstats",
+        "tone": "base",
+        "children": [
+          { "label": "Stall 计数上涨", "sub": "查 L0>=20 或待合并>=64GiB" },
+          { "label": "读 p99 周期跳变", "sub": "配 Rate Limiter 控合并带宽" }
+        ]
+      },
+      {
+        "label": "PostgreSQL 引擎",
+        "sub": "查 age(datfrozenxid)",
+        "tone": "risk",
+        "children": [
+          { "label": "XID 年龄 > 5 亿", "sub": "杀长事务/孤儿槽 + 提限额" },
+          { "label": "MultiXact 飙升", "sub": "降共享行锁并发 + 优先冻结" }
+        ]
+      },
+      {
+        "label": "MySQL InnoDB 引擎",
+        "sub": "查 HLL 与 data_free",
+        "tone": "contrast",
+        "children": [
+          { "label": "HLL > 100,000", "sub": "定位 trx_mysql_thread_id 杀长读" },
+          { "label": "表空间碎片 > 40%", "sub": "低峰用 gh-ost 替代锁表整理" }
+        ]
+      }
+    ]
+  }
+}

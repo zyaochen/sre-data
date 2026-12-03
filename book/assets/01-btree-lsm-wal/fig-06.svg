@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 722" width="1200" height="722">
+<rect x="0" y="0" width="1200" height="722" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">双 1 组提交借三阶段队列把 32 笔事务合并为单次 fsync</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">MySQL 内部 XA 两阶段提交：Leader 线程代全队刷盘，2.0 ms 云盘吞吐从 500.0 升至 16000.0 TPS</text>
+<line x1="180" y1="186" x2="180" y2="658" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="80" y="128" width="200" height="58" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="actor"/>
+<text x="180" y="153" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">32 并发会话</text>
+<text x="180" y="172" font-size="12" fill="#646A73" text-anchor="middle">提交事务请求</text>
+<line x1="460" y1="186" x2="460" y2="658" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="360" y="128" width="200" height="58" rx="8" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1.5" data-role="actor"/>
+<text x="460" y="153" font-size="14" fill="#D46B08" font-weight="bold" text-anchor="middle">InnoDB Redo</text>
+<text x="460" y="172" font-size="12" fill="#646A73" text-anchor="middle">trx_commit=1</text>
+<line x1="740" y1="186" x2="740" y2="658" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="640" y="128" width="200" height="58" rx="8" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="actor"/>
+<text x="740" y="153" font-size="14" fill="#245BDB" font-weight="bold" text-anchor="middle">Binlog 队列</text>
+<text x="740" y="172" font-size="12" fill="#646A73" text-anchor="middle">Flush / Sync</text>
+<line x1="1020" y1="186" x2="1020" y2="658" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="920" y="128" width="200" height="58" rx="8" fill="#F0FBEF" stroke="#8EE085" stroke-width="1.5" data-role="actor"/>
+<text x="1020" y="153" font-size="14" fill="#2EA121" font-weight="bold" text-anchor="middle">NVMe 存储</text>
+<text x="1020" y="172" font-size="12" fill="#646A73" text-anchor="middle">2.0 ms fsync</text>
+<rect x="40" y="204" width="153.3" height="24" rx="12" fill="#F5F6F7" stroke="#DEE0E3" stroke-width="1" data-role="pill"/>
+<text x="116.6" y="220.2" font-size="12" fill="#646A73" text-anchor="middle" data-role="pill">阶段一：Redo Prepare</text>
+<line x1="201.3" y1="216" x2="1160" y2="216" stroke="#EFF0F1" stroke-width="1"/>
+<text x="190" y="254.6" font-size="13" fill="#1F2329">1. Prepare 写 Redo 缓冲</text>
+<polyline points="180,263 448,263" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="448,257 458,263 448,269" fill="#8F959E"/>
+<text x="470" y="295.6" font-size="13" fill="#1F2329">批量刷 Redo 至持久化 LSN</text>
+<polyline points="460,304 1008,304" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="1008,298 1018,304 1008,310" fill="#8F959E"/>
+<rect x="40" y="320" width="242.1" height="24" rx="12" fill="#F5F6F7" stroke="#DEE0E3" stroke-width="1" data-role="pill"/>
+<text x="161" y="336.2" font-size="12" fill="#646A73" text-anchor="middle" data-role="pill">阶段二：Binlog Flush &amp; Sync 合并刷盘</text>
+<line x1="290.1" y1="332" x2="1160" y2="332" stroke="#EFF0F1" stroke-width="1"/>
+<text x="190" y="370.6" font-size="13" fill="#1F2329">2. 入 Flush 队列选出 Leader</text>
+<polyline points="180,379 728,379" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="728,373 738,379 728,385" fill="#8F959E"/>
+<text x="750" y="411.6" font-size="13" fill="#1F2329">合并 32 笔事件一次 write()</text>
+<polyline points="740,420 766,420 766,438 754,438" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="754,432 744,438 754,444" fill="#8F959E"/>
+<text x="750" y="478.6" font-size="13" fill="#1F2329">3. Sync 阶段单次 fdatasync()</text>
+<polyline points="740,487 1008,487" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="1008,481 1018,487 1008,493" fill="#8F959E"/>
+<text x="1010" y="519.5" font-size="13" fill="#1F2329" text-anchor="end">落盘完成（耗时 2.0 ms）</text>
+<polyline points="1020,528 752,528" fill="none" stroke="#8F959E" stroke-width="2" stroke-dasharray="6 4"/>
+<polygon points="752,522 742,528 752,534" fill="#8F959E"/>
+<rect x="40" y="544" width="202" height="24" rx="12" fill="#F5F6F7" stroke="#DEE0E3" stroke-width="1" data-role="pill"/>
+<text x="141" y="560.2" font-size="12" fill="#646A73" text-anchor="middle" data-role="pill">阶段三：引擎内部有序 Commit</text>
+<line x1="250" y1="556" x2="1160" y2="556" stroke="#EFF0F1" stroke-width="1"/>
+<text x="730" y="594.5" font-size="13" fill="#1F2329" text-anchor="end">4. Commit 阶段依序写提交标记</text>
+<polyline points="740,603 472,603" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="472,597 462,603 472,609" fill="#8F959E"/>
+<text x="450" y="635.5" font-size="13" fill="#1F2329" text-anchor="end">释放行锁返回客户端成功</text>
+<polyline points="460,644 192,644" fill="none" stroke="#8F959E" stroke-width="2" stroke-dasharray="6 4"/>
+<polygon points="192,638 182,644 192,650" fill="#8F959E"/>
+<text x="40" y="698" font-size="12" fill="#646A73" data-role="source">来源：MySQL 8.4 Binary Log Group Commit 源码机制与 tools/arith.py wal_sync</text>
+</svg>
