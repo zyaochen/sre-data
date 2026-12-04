@@ -14,6 +14,7 @@
 | `book/NN-slug.md` | 第 NN 篇正文，文件名编号与标题里的 `DATA-NN` 一致 |
 | `book/assets/NN-slug/fig-KK.svg` | 配图 SVG（规划共 200 张），提交在仓库中，直接可用 |
 | `figures/NN-slug/KK.json` | 配图 spec：只写一句判断标题、要素、数字与来源，几何版式由排版引擎生成 |
+| `book.json` | 篇号前缀、阶段名与门禁阈值，由 `tools/check_book.py` 读取；检查脚本、配图构建、站点钩子和 CI 与我的其他书稿仓库共用同一份 |
 | `tools/check_book.py` | 全书门禁检查：标题格式、内联引用与参考文献一一对应、配图标题对账、Runbook 清单、篇幅与禁用词 |
 | `tools/build_figures.py` | 从 spec 生成 SVG；`--check` 校验已提交的 SVG 是否与 spec 一致 |
 | `tools/arith.py` | 复算书里的七组数据算术（存储引擎与写放大、连接池排队与 PITR/位衰减、法定人数共识与时钟租约、复制延迟与分片倾斜/在线 DDL、布隆过滤器与缓存雪崩/`fork` 写时拷贝、Kafka 页缓存与 ES 分片、纠删码重建与 HNSW/KV 内存），仅依赖 Python 标准库 |

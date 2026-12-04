@@ -1,14 +1,19 @@
 #!/usr/bin/env python3
 """Check the articles in book/ against the series rules.
 
-  python3 tools/check_book.py --all                        # every article and the overview
-  python3 tools/check_book.py book/01-btree-lsm-wal.md     # one article
+  python3 tools/check_book.py --all                    # every article and the overview
+  python3 tools/check_book.py book/01-some-article.md  # one article
+
+The book-specific settings (chapter prefix, stage names, size thresholds) live in book.json at
+the repository root; this file is the same in every book of the series.
 
 ERROR lines fail the run (exit 1); WARN lines are printed for review. The rules:
-heading "# DATA-NN｜stage｜title", the opening callout, a 导读 section, numbered citations
+heading "# PREFIX-NN｜stage｜title", the opening callout, a 导读 section, numbered citations
 that match the reference list one to one, figures that exist and are all used (with captions
-matching their figure spec title), a Runbook checklist, prev/next links that resolve, size
-thresholds, and word lists (no internal/employer terms, no ledger metaphors, no AI stock phrases).
+matching their figure spec title), a Runbook checklist, links that resolve, size thresholds,
+and word lists (no internal/employer terms, no ledger metaphors, no AI stock phrases).
+Checking single files reports unresolved links as WARN, since later chapters may not exist yet;
+--all reports them as ERROR.
 """
 
 import json
@@ -20,18 +25,25 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BOOK = ROOT / "book"
 FIGURES = ROOT / "figures"
-STAGES = {
-    "存储引擎",
-    "共识与协调",
-    "数据库与多活",
-    "缓存与流存储",
-    "AI 数据底座",
-    "索引",
+CONFIG = ROOT / "book.json"
+DEFAULTS = {
+    "min_chars": 20000,
+    "max_chars": 48000,
+    "min_figs": 8,
+    "min_refs": 15,
+    "min_runbook_items": 8,
+    "max_inline_bold": 3,
+    "max_contrast": 2,
 }
-MIN_CHARS, MAX_CHARS = 20000, 48000
-MIN_FIGS, MIN_REFS, MIN_RUNBOOK_ITEMS = 8, 15, 8
+# Read by init_book.py and the briefs, ignored by the checks.
+META_KEYS = {"title", "repo", "github_user", "author", "description"}
 
-HEADING = re.compile(r"^# DATA-(\d{2})｜([^｜]+)｜(.+)$")
+# Set by configure(): the chapter prefix, stage names and thresholds of this book.
+PREFIX = ""
+STAGES = set()
+LIMITS = dict(DEFAULTS)
+HEADING = re.compile(r"^$")
+
 CITE = re.compile(r"\[\[(\d+)\]\]\((\S+?)\)")
 REF_LINE = re.compile(r"^\[(\d+)\]\s+.*\((https?://[^)\s]+)\)\s*$")
 FIG = re.compile(r"!\[([^\]]*)\]\((assets/[^)\s]+)\)")
@@ -60,7 +72,6 @@ TONE_ERRORS = [
 TONE_WARNS = [r"赋能", r"抓手", r"闭环打通", r"降本增效", r"颠覆"]
 # Inline bold is kept for list-item leads, whole-line labels and the opening callouts; elsewhere
 # the prose stays plain. Exclamation marks and absolute home paths never belong in the book.
-MAX_INLINE_BOLD = 3
 BOLD = re.compile(r"\*\*[^*\n]+?\*\*")
 BOLD_LEAD = re.compile(
     r"^\s*(?:[-*+]\s+(?:\[[ x]\]\s+)?|\d+\.\s+|>\s*(?:🎯\s*)?(?:[-*]\s+)?)\*\*[^*\n]+?\*\*"
@@ -68,6 +79,21 @@ BOLD_LEAD = re.compile(
 HOME_PATH = re.compile(r"/Users/[^/\s]+/|/home/[a-z][^/\s]*/")
 LEDGER = re.compile(r"账(?!单|户|号)")
 LEDGER_OK = re.compile(r"对账|转账|账务")
+
+
+def configure(cfg):
+    """Apply a book.json dict: prefix and stages are required, thresholds default."""
+    global PREFIX, STAGES, LIMITS, HEADING
+    missing = [k for k in ("prefix", "stages") if not cfg.get(k)]
+    if missing:
+        raise ValueError(f"book.json is missing {missing}")
+    unknown = set(cfg) - set(DEFAULTS) - META_KEYS - {"prefix", "stages"}
+    if unknown:
+        raise ValueError(f"book.json has unknown keys {sorted(unknown)}")
+    PREFIX = cfg["prefix"]
+    STAGES = set(cfg["stages"]) | {"索引"}
+    LIMITS = {**DEFAULTS, **{k: cfg[k] for k in DEFAULTS if k in cfg}}
+    HEADING = re.compile(rf"^# {re.escape(PREFIX)}-(\d{{2}})｜([^｜]+)｜(.+)$")
 
 
 def banned_terms():
@@ -98,7 +124,28 @@ def strip_code(text):
     return "\n".join(out)
 
 
-def check_article(path):
+def figure_checks(prose):
+    """Every figure exists and its alt text equals the title of figures/<article>/NN.json."""
+    errors, used = [], []
+    for alt, src in FIG.findall(prose):
+        used.append(src)
+        if not (BOOK / src).is_file():
+            errors.append(f"figure {src} does not exist")
+        if not alt.strip():
+            errors.append(f"figure {src} has no alt text")
+        fm = re.match(r"^assets/([^/]+)/fig-(\d+)\.svg$", src)
+        if fm and FIGURES.is_dir():
+            spec = FIGURES / fm.group(1) / f"{fm.group(2)}.json"
+            if spec.is_file():
+                data = json.loads(spec.read_text(encoding="utf-8"))
+                if data.get("title") and data["title"] != alt:
+                    errors.append(
+                        f"figure {src} alt {alt!r} != spec title {data['title']!r}"
+                    )
+    return errors, used
+
+
+def check_article(path, strict_links=True):
     errors, warns = [], []
     text = path.read_text(encoding="utf-8")
     prose = strip_code(text)
@@ -106,10 +153,12 @@ def check_article(path):
 
     m = HEADING.match(lines[0]) if lines else None
     if not m:
-        errors.append('first line must be "# DATA-NN｜stage｜title"')
+        errors.append(f'first line must be "# {PREFIX}-NN｜stage｜title"')
     else:
         if m.group(1) != path.name[:2]:
-            errors.append(f"heading number DATA-{m.group(1)} does not match file name")
+            errors.append(
+                f"heading number {PREFIX}-{m.group(1)} does not match file name"
+            )
         if m.group(2) not in STAGES:
             errors.append(f"unknown stage {m.group(2)!r}; one of {sorted(STAGES)}")
     if "> 🎯 **这篇文档解决什么问题**：" not in text:
@@ -147,33 +196,18 @@ def check_article(path):
             )
     for n in sorted(set(refs) - set(cited)):
         errors.append(f"reference [{n}] is never cited")
-    if len(refs) < MIN_REFS:
-        errors.append(f"{len(refs)} references, need at least {MIN_REFS}")
+    if len(refs) < LIMITS["min_refs"]:
+        errors.append(f"{len(refs)} references, need at least {LIMITS['min_refs']}")
 
     # figures
-    figs = FIG.findall(prose)
-    used = set()
-    for alt, src in figs:
-        used.add(src)
-        if not (BOOK / src).is_file():
-            errors.append(f"figure {src} does not exist")
-        if not alt.strip():
-            errors.append(f"figure {src} has no alt text")
-        fm = re.match(r"^assets/([^/]+)/fig-(\d+)\.svg$", src)
-        if fm and FIGURES.is_dir():
-            spec = FIGURES / fm.group(1) / f"{fm.group(2)}.json"
-            if spec.is_file():
-                data = json.loads(spec.read_text(encoding="utf-8"))
-                if data.get("title") and data["title"] != alt:
-                    errors.append(
-                        f"figure {src} alt {alt!r} != spec title {data['title']!r}"
-                    )
+    fig_errors, used = figure_checks(prose)
+    errors += fig_errors
     folder = BOOK / "assets" / path.stem
     for f in sorted(folder.glob("*")) if folder.is_dir() else []:
         if f"assets/{path.stem}/{f.name}" not in used:
             errors.append(f"assets/{path.stem}/{f.name} is not used")
-    if len(figs) < MIN_FIGS:
-        errors.append(f"{len(figs)} figures, need at least {MIN_FIGS}")
+    if len(used) < LIMITS["min_figs"]:
+        errors.append(f"{len(used)} figures, need at least {LIMITS['min_figs']}")
 
     # runbook checklist: the last ## heading naming Runbook
     heads = list(re.finditer(r"^## [^\n]*Runbook[^\n]*$", body, flags=re.MULTILINE))
@@ -184,23 +218,23 @@ def check_article(path):
             r"^## ", body[heads[-1].end() :], maxsplit=1, flags=re.MULTILINE
         )[0]
         items = len(re.findall(r"^\s*- \[ \] ", section, re.MULTILINE))
-        if items < MIN_RUNBOOK_ITEMS:
-            errors.append(
-                f"Runbook has {items} checklist items, need at least {MIN_RUNBOOK_ITEMS}"
-            )
+        need = LIMITS["min_runbook_items"]
+        if items < need:
+            errors.append(f"Runbook has {items} checklist items, need at least {need}")
 
     # links to other articles must resolve; the footer links the index
+    sink = errors if strict_links else warns
     for target in LINK.findall(prose):
         if not target.startswith(("http", "../")) and not (BOOK / target).is_file():
-            errors.append(f"link to {target} does not resolve")
+            sink.append(f"link to {target} does not resolve")
     if not re.search(r"\[目录\]\((\./)?README\.md\)", "\n".join(lines[-5:])):
         errors.append("footer must link [目录](./README.md)")
 
     n_chars = len(text)
-    if n_chars < MIN_CHARS:
-        errors.append(f"{n_chars} characters, need at least {MIN_CHARS}")
-    elif n_chars > MAX_CHARS:
-        warns.append(f"{n_chars} characters, above {MAX_CHARS}")
+    if n_chars < LIMITS["min_chars"]:
+        errors.append(f"{n_chars} characters, need at least {LIMITS['min_chars']}")
+    elif n_chars > LIMITS["max_chars"]:
+        warns.append(f"{n_chars} characters, above {LIMITS['max_chars']}")
 
     body_prose = strip_code(body)
     errors += word_checks(body_prose, warns)
@@ -255,47 +289,46 @@ def word_checks(prose, warns):
             continue
         lead = BOLD_LEAD.match(line)
         inline += len(BOLD.findall(line[lead.end() if lead else 0 :]))
-    if inline > MAX_INLINE_BOLD:
+    if inline > LIMITS["max_inline_bold"]:
         errors.append(
-            f"{inline} inline bold spans in prose, keep at most {MAX_INLINE_BOLD}"
+            f"{inline} inline bold spans in prose, keep at most {LIMITS['max_inline_bold']}"
         )
     contrast = len(re.findall(r"不是[^。！？\n]{0,40}而是", prose))
-    if contrast > 2:
-        errors.append(f"{contrast} 不是…而是 sentences, keep at most 2")
+    if contrast > LIMITS["max_contrast"]:
+        errors.append(
+            f"{contrast} 不是…而是 sentences, keep at most {LIMITS['max_contrast']}"
+        )
     return errors
 
 
-def check_index(path):
+def check_index(path, strict_links=True):
     """The overview: heading, every listed article exists, figure captions match specs, word lists."""
     errors, warns = [], []
     text = path.read_text(encoding="utf-8")
     prose = strip_code(text)
-    if not HEADING.match(text.splitlines()[0]):
-        errors.append('first line must be "# DATA-00｜索引｜title"')
-    for alt, src in FIG.findall(prose):
-        if not (BOOK / src).is_file():
-            errors.append(f"figure {src} does not exist")
-        fm = re.match(r"^assets/([^/]+)/fig-(\d+)\.svg$", src)
-        if fm and FIGURES.is_dir():
-            spec = FIGURES / fm.group(1) / f"{fm.group(2)}.json"
-            if spec.is_file():
-                data = json.loads(spec.read_text(encoding="utf-8"))
-                if data.get("title") and data["title"] != alt:
-                    errors.append(
-                        f"figure {src} alt {alt!r} != spec title {data['title']!r}"
-                    )
+    lines = text.splitlines()
+    m = HEADING.match(lines[0]) if lines else None
+    if not m or m.group(1) != "00" or m.group(2) != "索引":
+        errors.append(f'first line must be "# {PREFIX}-00｜索引｜title"')
+    errors += figure_checks(prose)[0]
+    sink = errors if strict_links else warns
     for target in LINK.findall(prose):
         if not target.startswith("http") and not (BOOK / target).is_file():
-            errors.append(f"link to {target} does not resolve")
+            sink.append(f"link to {target} does not resolve")
     errors += word_checks(prose, warns)
     errors += math_checks(prose)
     return errors, warns
 
 
 def main(argv):
+    if not CONFIG.is_file():
+        print(f"missing {CONFIG}: it sets the chapter prefix, stages and thresholds")
+        return 2
+    configure(json.loads(CONFIG.read_text(encoding="utf-8")))
+    all_mode = "--all" in argv
     paths = (
         sorted(BOOK.glob("[0-9][0-9]-*.md")) + [BOOK / "README.md"]
-        if "--all" in argv
+        if all_mode
         else [Path(a).resolve() for a in argv if not a.startswith("--")]
     )
     if not paths:
@@ -303,7 +336,8 @@ def main(argv):
         return 2
     bad = 0
     for p in paths:
-        errors, warns = (check_index if p.name == "README.md" else check_article)(p)
+        fn = check_index if p.name == "README.md" else check_article
+        errors, warns = fn(p, strict_links=all_mode)
         status = "FAIL" if errors else "OK  "
         try:
             rel = p.relative_to(ROOT)
