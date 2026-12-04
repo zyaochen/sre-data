@@ -21,8 +21,8 @@
 <text x="317.7" y="267" font-size="14" fill="#1F2329" text-anchor="middle">64-bit Lease 租约</text>
 <text x="317.7" y="287" font-size="12" fill="#646A73" text-anchor="middle">delete 即作废在途令牌</text>
 <rect x="451.5" y="244" width="243.5" height="56" rx="8" fill="#FFFFFF" stroke="#8EE085" stroke-width="1" data-role="layer-chip"/>
-<text x="573.2" y="267" font-size="14" fill="#1F2329" text-anchor="middle">10 ms 惊群节流</text>
-<text x="573.2" y="287" font-size="12" fill="#646A73" text-anchor="middle">Hot-Miss 抑制重复回源</text>
+<text x="573.2" y="267" font-size="14" fill="#1F2329" text-anchor="middle">10 s 租约节流</text>
+<text x="573.2" y="287" font-size="12" fill="#646A73" text-anchor="middle">Hot-Miss 退避抑制重复回源</text>
 <rect x="706.9" y="244" width="243.5" height="56" rx="8" fill="#FFFFFF" stroke="#8EE085" stroke-width="1" data-role="layer-chip"/>
 <text x="828.7" y="267" font-size="14" fill="#1F2329" text-anchor="middle">CAS 单调版本号</text>
 <text x="828.7" y="287" font-size="12" fill="#646A73" text-anchor="middle">仅 new_ver ＞ old_ver 可写</text>

@@ -1,18 +1,18 @@
 {
   "type": "milestones",
   "title": "GitHub 2018 脑裂事故：43 秒闪断演变为 24 小时 11 分钟降级",
-  "subtitle": "2018 年 10 月 21–22 日跨洋光缆闪断触发跨区选主，两边集群产生分叉写入，迫使工程团队锁写恢复保数据",
+  "subtitle": "2018 年 10 月 21–22 日东西海岸跨区网络中断 43 秒触发跨区选主，两边集群产生分叉写入，迫使团队停写恢复保数据",
   "source": "来源：GitHub Engineering Blog — October 21 Post-Incident Analysis (2018)",
   "items": [
     {
       "when": "22:52 UTC",
-      "title": "跨洋光缆闪断 43 s",
+      "title": "跨区链路中断 43 s",
       "lines": ["100G 光设备维护中断", "美东与美西控制面失联"],
       "tone": "contrast"
     },
     {
       "when": "22:53 UTC",
-      "title": "Orchestrator 跨洋晋升",
+      "title": "Orchestrator 跨区晋升",
       "lines": ["Raft 多数派位于美西", "美西从库被自动升为主库"],
       "tone": "risk"
     },
@@ -24,9 +24,9 @@
       "now": true
     },
     {
-      "when": "23:39 UTC",
-      "title": "主动冻结变更保完整性",
-      "lines": ["拒绝回滚丢弃用户写入", "锁定 Webhook 与发版状态"],
+      "when": "23:19 UTC",
+      "title": "停写后台任务保完整性",
+      "lines": ["23:07 锁发布，23:19 停写任务", "拒绝回滚丢弃用户写入"],
       "tone": "main"
     },
     {

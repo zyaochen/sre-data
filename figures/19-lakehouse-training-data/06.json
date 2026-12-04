@@ -2,7 +2,7 @@
   "type": "graph",
   "title": "远端推式 Shuffle 将 1 亿随机小块合并为万路顺序流",
   "subtitle": "10,000 Map × 10,000 Reduce 100 TB 洗牌场景下，消除本地磁盘 1 MB 随机寻道风暴",
-  "source": "来源：Apache Celeborn / Uber Magnet (VLDB 2020) 架构与本文算例",
+  "source": "来源：Apache Celeborn / LinkedIn Magnet (VLDB 2020) 架构与本文算例",
   "stages": [
     {
       "name": "Map 阶段",

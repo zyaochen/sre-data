@@ -2,7 +2,7 @@
   "type": "layers",
   "title": "超大规模对象存储拆分强一致元数据与不可变纠删码数据面",
   "subtitle": "从上到下依次为万卡并行负载、分布式 NVMe 缓存层、前缀限流网关、强一致元数据分片与跨机架纠删码块池",
-  "source": "来源：Bornholt et al. (SOSP 2023 AWS S3 ShardStore) 与 JuiceFS 架构文档",
+  "source": "来源：Bornholt et al. (SOSP 2021 AWS S3 ShardStore) 与 JuiceFS 架构文档",
   "layers": [
     {
       "name": "计算负载层",

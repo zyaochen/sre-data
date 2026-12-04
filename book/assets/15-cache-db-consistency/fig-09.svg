@@ -48,6 +48,6 @@
 <polyline points="762,512.5 842,512.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
 <rect x="842" y="483" width="240" height="59" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="node"/>
 <text x="962" y="507.9" font-size="14" fill="#1F2329" text-anchor="middle">单热 Key 失效击穿</text>
-<text x="962" y="527.7" font-size="12" fill="#646A73" text-anchor="middle">启用 Singleflight 或 10 ms Lease</text>
+<text x="962" y="527.7" font-size="12" fill="#646A73" text-anchor="middle">启用 Singleflight 或 10 s Lease</text>
 <text x="40" y="582" font-size="12" fill="#646A73" data-role="source">来源：本书第 6 章缓存一致性排障 Runbook 决策树</text>
 </svg>

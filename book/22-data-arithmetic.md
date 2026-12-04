@@ -9,9 +9,9 @@
 ## 导读 · 先给结论
 
 - **脱离失效边界套公式比不估算更危险**。B+Tree 高度假设内节点常驻内存 [[1]](https://doi.org/10.1145/356770.356776)，缓冲池失温后点查读盘从 `1` 次退化至 `height` 次；Erlang-C 假设独立服务时间 [[8]](https://github.com/brettwooldridge/HikariCP/wiki/About-Pool-Sizing)，遇慢 SQL 行锁阻塞则等待呈数量级跳升。
-- **二进制内存（`KiB/MiB/GiB`，$`2^{10}`$）与十进制磁盘/网络（`GB/TB`、$`10^9\text{ B/s}`$）严禁混算**。`48 TB` 阵列（$`3.84 \times 10^{14}`$ bit）在 $`10^{-14}`$ 误码率下全盘扫描遇至少一次 URE 概率达 `97.85%` [[10]](https://www.usenix.org/conference/fast16/technical-sessions/presentation/schroeder)；`1` 亿条 `768` 维 `FP32` HNSW 占 `298.02 GiB` [[24]](https://doi.org/10.1109/TPAMI.2018.2889473)。
-- **分母「净追赶余量」决定恢复能否收敛**。PITR 追赶 $`R_{\text{replay}} - R_{\text{ingest}}`$ [[9]](https://about.gitlab.com/blog/2017/02/10/postmortem-of-database-outage-of-january-31/)、主从排空 $`R_{\text{apply}} - R_{\text{post}}`$ [[15]](https://dev.mysql.com/doc/refman/8.4/en/replication-options-replica.html)、在线 DDL 追平 $`R_{\text{apply}} - R_{\text{dml}}`$ [[17]](https://github.blog/engineering/infrastructure/gh-ost-github-s-online-schema-migration-tool-for-mysql/) 与 Kafka 追赶 $`B_{\text{cons}} - B_{\text{prod}}`$ [[21]](https://notes.stephenholiday.com/Kafka.pdf)，凡新写逼近处理上限即发散。
-- **比例微跌与幂律倾斜会成倍击穿下游**。缓存命中率从 `99.5%` 跌至 `95.0%` 令源库承压暴涨 `10.00x` [[19]](https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala)；`64` 分片遇 `Zipf s=1.2` 最热分片飙至均值 `13.37x` [[16]](https://doi.org/10.1145/2168836.2168855)。
+- **二进制内存（`KiB/MiB/GiB`，$`2^{10}`$）与十进制磁盘/网络（`GB/TB`、$`10^9\text{ B/s}`$）不可混算**。`48 TB` 阵列（$`3.84 \times 10^{14}`$ bit）在 $`10^{-14}`$ 误码率下全盘扫描遇至少一次 URE 概率达 `97.85%` [[10]](https://www.usenix.org/conference/fast16/technical-sessions/presentation/schroeder)；`1` 亿条 `768` 维 `FP32` HNSW 占 `298.02 GiB` [[24]](https://doi.org/10.1109/TPAMI.2018.2889473)。
+- **分母「净追赶余量」决定恢复能否收敛**。PITR 追赶 $`R_{\text{replay}} - R_{\text{ingest}}`$ [[9]](https://about.gitlab.com/blog/postmortem-of-database-outage-of-january-31/)、主从排空 $`R_{\text{apply}} - R_{\text{post}}`$ [[15]](https://dev.mysql.com/doc/refman/8.4/en/replication-options-replica.html)、在线 DDL 追平 $`R_{\text{apply}} - R_{\text{dml}}`$ [[17]](https://github.blog/news-insights/company-news/gh-ost-github-s-online-migration-tool-for-mysql/) 与 Kafka 追赶 $`B_{\text{cons}} - B_{\text{prod}}`$ [[21]](https://notes.stephenholiday.com/Kafka.pdf)，凡新写逼近处理上限即发散。
+- **比例微跌与幂律倾斜会成倍放大下游压力**。缓存命中率从 `99.5%` 跌至 `95.0%` 令源库承压上涨 `10.00x` [[19]](https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala)；`64` 分片遇 `Zipf s=1.2` 最热分片升至均值 `13.37x` [[16]](https://doi.org/10.1145/2168836.2168855)。
 
 仓库内置 `tools/arith.py` 仅依赖标准库，`20` 个子命令路由如下：
 
@@ -67,11 +67,11 @@ $$
 \text{WAF}_{\text{leveled}} = w_{\text{wal}} + 1 + (L - 1)T, \quad \text{SAF}_{\text{leveled}} = 1 + \frac{1}{T - 1}, \quad \text{WAF}_{\text{tiered}} = w_{\text{wal}} + L, \quad \text{SAF}_{\text{tiered}} = T
 $$
 
-- **② 物理口径**：如下图所示，`4` 层树（容量比 `T=10`，即层间容量比 `10`，WAL 因子 `1` 即 `1.0x`）下，Leveled 每层向下归并重写重叠 SSTable，`WAF` 达 `32.0x`，换取 `1.11x` 极低空间放大 [[4]](https://github.com/facebook/rocksdb/wiki/RocksDB-Tuning-Guide)；Tiered 同层追加归并把 `WAF` 压至 `5.0x`，但底层全量合并前须双倍留空，最坏 `SAF` 达 `10.0x`。
+- **② 物理口径**：如下图所示，`4` 层树（容量比 `T=10`，即层间容量比 `10`，WAL 因子 `1` 即 `1.0x`）下，Leveled 每层向下归并重写重叠 SSTable，`WAF` 达 `32.0x`，换取 `1.11x` 极低空间放大 [[4]](https://github.com/meta/rocksdb/wiki/RocksDB-Tuning-Guide)；Tiered 同层追加归并把 `WAF` 压至 `5.0x`，但底层全量合并前须双倍留空，最坏 `SAF` 达 `10.0x`。
 
 ![Leveled 写放大 32.0x 换 1.11x 空间，Tiered 反之](assets/22-data-arithmetic/fig-01.svg)
 
-- **③ 适用与失效边界**：时序递增键走元数据直移（Trivial Move），`WAF` 接近 `2.0x`；RocksDB 开 `level_compaction_dynamic_level_bytes=true` 实测 `WAF` 多在 `12x–20x` [[4]](https://github.com/facebook/rocksdb/wiki/RocksDB-Tuning-Guide)；剩余盘容 `< 50%` 严禁切 Tiered。
+- **③ 适用与失效边界**：时序递增键走元数据直移（Trivial Move），`WAF` 接近 `2.0x`；RocksDB 开 `level_compaction_dynamic_level_bytes=true` 实测 `WAF` 多在 `12x–20x` [[4]](https://github.com/meta/rocksdb/wiki/RocksDB-Tuning-Guide)；剩余盘容 `< 50%` 不宜切 Tiered。
 - **④ 复算与输出**（见 [DATA-01](./01-btree-lsm-wal.md)、[DATA-03](./03-compaction-gc-stall.md)）：
 
 ```bash
@@ -139,13 +139,13 @@ active 20.0, util 62.5%, Erlang-C 0.9%, queue wait 0.00 ms, total 5.00 ms
 
 ### 2.2 物理快照加 WAL 时间点恢复（PITR）与追赶收敛时长（`pitr`）
 
-- **① 数学表达式**：快照 $`S_{\text{snap}}`$（`GiB`）拉取率 $`R_{\text{restore}}`$（`MiB/s`）、历史归档 WAL $`S_{\text{wal}}`$（`GiB`）重做率 $`R_{\text{replay}}`$（`MiB/s`）、持续新写率 $`R_{\text{ingest}} < R_{\text{replay}}`$ 下，三段耗时与总 `RTO`（`min`）为 [[5]](https://doi.org/10.1145/128765.128770) [[9]](https://about.gitlab.com/blog/2017/02/10/postmortem-of-database-outage-of-january-31/)：
+- **① 数学表达式**：快照 $`S_{\text{snap}}`$（`GiB`）拉取率 $`R_{\text{restore}}`$（`MiB/s`）、历史归档 WAL $`S_{\text{wal}}`$（`GiB`）重做率 $`R_{\text{replay}}`$（`MiB/s`）、持续新写率 $`R_{\text{ingest}} < R_{\text{replay}}`$ 下，三段耗时与总 `RTO`（`min`）为 [[5]](https://doi.org/10.1145/128765.128770) [[9]](https://about.gitlab.com/blog/postmortem-of-database-outage-of-january-31/)：
 
 $$
 T_{\text{restore}} = \frac{1024 S_{\text{snap}}}{R_{\text{restore}}}, \quad T_{\text{replay}} = \frac{1024 S_{\text{wal}}}{R_{\text{replay}}}, \quad T_{\text{catchup}} = \frac{(T_{\text{restore}} + T_{\text{replay}}) R_{\text{ingest}}}{R_{\text{replay}} - R_{\text{ingest}}}, \quad \text{RTO} = \frac{T_{\text{restore}} + T_{\text{replay}} + T_{\text{catchup}}}{60}
 $$
 
-- **② 物理口径**：如下图所示，`2048 GiB` 快照按 `512 MiB/s` 拉取耗 `4096 s`，`128 GiB` WAL 按 `64 MiB/s` 回放耗 `2048 s`，叠加期间 `8 MiB/s` 新写净追赶 `878 s`，合计 `7022 s` 除以 `60 s` 得总 RTO `117.0 min` [[9]](https://about.gitlab.com/blog/2017/02/10/postmortem-of-database-outage-of-january-31/)。
+- **② 物理口径**：如下图所示，`2048 GiB` 快照按 `512 MiB/s` 拉取耗 `4096 s`，`128 GiB` WAL 按 `64 MiB/s` 回放耗 `2048 s`，叠加期间 `8 MiB/s` 新写净追赶 `878 s`，合计 `7022 s` 除以 `60 s` 得总 RTO `117.0 min` [[9]](https://about.gitlab.com/blog/postmortem-of-database-outage-of-january-31/)。
 
 ![2048 GiB 快照加持续增量将 PITR 恢复拉长至 117.0 分钟](assets/22-data-arithmetic/fig-03.svg)
 
@@ -275,7 +275,7 @@ mean 2000.0 QPS/shard, hottest 26746.7 QPS/shard (13.37x skew)
 
 ### 4.3 在线无锁 DDL（`gh-ost`）全量拷贝与增量追赶窗口（`ddl_copy`）
 
-- **① 数学表达式**：存量行数 $`N_{\text{rows}}`$、影子表拷贝率 $`R_{\text{copy}}`$、原表并发 DML 速率 $`R_{\text{dml}}`$、binlog 增量回放上限 $`R_{\text{apply}} > R_{\text{dml}}`$（均以 `rows/s` 计）下，总收敛窗口（`min`）为 [[17]](https://github.blog/engineering/infrastructure/gh-ost-github-s-online-schema-migration-tool-for-mysql/)：
+- **① 数学表达式**：存量行数 $`N_{\text{rows}}`$、影子表拷贝率 $`R_{\text{copy}}`$、原表并发 DML 速率 $`R_{\text{dml}}`$、binlog 增量回放上限 $`R_{\text{apply}} > R_{\text{dml}}`$（均以 `rows/s` 计）下，总收敛窗口（`min`）为 [[17]](https://github.blog/news-insights/company-news/gh-ost-github-s-online-migration-tool-for-mysql/)：
 
 $$
 T_{\text{copy}} = \frac{N_{\text{rows}}}{R_{\text{copy}}}, \qquad T_{\text{catchup}} = \frac{R_{\text{dml}} \times T_{\text{copy}}}{R_{\text{apply}} - R_{\text{dml}}}, \qquad T_{\text{total}} = \frac{T_{\text{copy}} + T_{\text{catchup}}}{60}
@@ -371,7 +371,7 @@ pagecache window 328 s, catch-up 410 s (COLD DISK READ)
 
 ### 6.2 Elasticsearch 分片过度膨胀与堆内存元数据税（`es_shards`）
 
-- **① 数学表达式**：总数据 $`D_{\text{total}}`$（`GiB`）、分片数 $`N_{\text{shards}}`$、总 JVM 堆 $`H_{\text{jvm}}`$（`GiB`）、目标单分片 $`S_{\text{target}}`$、每分片元数据 $`m_{\text{shard}}`$（`MiB`）下 [[22]](https://www.elastic.co/guide/en/elasticsearch/reference/current/size-your-shards.html)：
+- **① 数学表达式**：总数据 $`D_{\text{total}}`$（`GiB`）、分片数 $`N_{\text{shards}}`$、总 JVM 堆 $`H_{\text{jvm}}`$（`GiB`）、目标单分片 $`S_{\text{target}}`$、每分片元数据 $`m_{\text{shard}}`$（`MiB`）下 [[22]](https://www.elastic.co/docs/deploy-manage/production-guidance/optimize-performance/size-shards)：
 
 $$
 \bar{S} = \frac{D_{\text{total}}}{N_{\text{shards}}}, \qquad \delta_{\text{heap}} = \frac{N_{\text{shards}}}{H_{\text{jvm}}}, \qquad M_{\text{meta}} = \frac{N_{\text{shards}} \times m_{\text{shard}}}{1024}, \qquad N_{\text{rec}} = \left\lceil \frac{D_{\text{total}}}{S_{\text{target}}} \right\rceil
@@ -479,60 +479,60 @@ vectors 286.10 GiB + graph 11.92 GiB = 298.02 GiB (SQ8 83.45 GiB), KV pool 16,38
 ## 延伸阅读
 
 - 📎 [DATA-00｜索引｜SRE-Data：地图、篇目与阅读路径](./README.md)：按五层数据栈与线上症状检索全书 20 篇底层机制。
-- 📎 [DATA-21｜索引｜数据面排障 Runbook 总表与公开数据事故案例库](./21-data-runbook-index.md)：黄金十分钟数据面止血定界顺序与公开数据故障深度复盘。
+- 📎 [DATA-21｜索引｜数据面排障 Runbook 总表与数据故障案例库](./21-data-runbook-index.md)：黄金五分钟数据面止血定界顺序与 18 例数据故障案例库。
 - 📎 [`SRE-System` · SYS-22 系统工程算术速查](https://zyaochen.github.io/sre-system/22-system-arithmetic/)：单机 CPU 流水线、USL 扩展律、页缓存脏页墙、NVMe 磨损寿命与 PCIe/NUMA 算术。
 - 📎 [`SRE-Network`](https://zyaochen.github.io/sre-network/)：跨地域 RTT 光速下界、带宽时延积（BDP）与 RDMA 无损网络水线核算。
 
 ## 参考文献
 
-[1] Douglas Comer. The Ubiquitous B-Tree (ACM Computing Surveys, 1979) [https://doi.org/10.1145/356770.356776](https://doi.org/10.1145/356770.356776)
+[1] Douglas Comer. The Ubiquitous B-Tree (ACM Computing Surveys, Vol. 11, No. 2, 1979) [https://doi.org/10.1145/356770.356776](https://doi.org/10.1145/356770.356776)
 
-[2] Patrick O'Neil et al. The Log-Structured Merge-Tree (LSM-Tree) (Acta Informatica, 1996) [https://doi.org/10.1007/s002360050048](https://doi.org/10.1007/s002360050048)
+[2] Patrick O'Neil, Edward Cheng, Dieter Gawlick & Elizabeth O'Neil. The Log-Structured Merge-Tree (LSM-Tree) (Acta Informatica, Vol. 33, No. 4, 1996) [https://doi.org/10.1007/s002360050048](https://doi.org/10.1007/s002360050048)
 
-[3] Niv Dayan et al. Monkey: Optimal Navigable Key-Value Store (SIGMOD, 2017) [https://doi.org/10.1145/3035918.3064054](https://doi.org/10.1145/3035918.3064054)
+[3] Niv Dayan, Manos Athanassoulis & Stratos Idreos. Monkey: Optimal Navigable Key-Value Store (ACM SIGMOD, 2017) [https://doi.org/10.1145/3035918.3064054](https://doi.org/10.1145/3035918.3064054)
 
-[4] Meta RocksDB. RocksDB Tuning Guide (2025) [https://github.com/facebook/rocksdb/wiki/RocksDB-Tuning-Guide](https://github.com/facebook/rocksdb/wiki/RocksDB-Tuning-Guide)
+[4] Meta RocksDB Team. RocksDB Tuning Guide (2025) [https://github.com/meta/rocksdb/wiki/RocksDB-Tuning-Guide](https://github.com/meta/rocksdb/wiki/RocksDB-Tuning-Guide)
 
-[5] C. Mohan et al. ARIES Transaction Recovery Method (ACM TODS, 1992) [https://doi.org/10.1145/128765.128770](https://doi.org/10.1145/128765.128770)
+[5] C. Mohan, Don Haderle, Bruce Lindsay, Hamid Pirahesh & Peter Schwarz. ARIES: A Transaction Recovery Method Supporting Fine-Granularity Locking and Partial Rollbacks Using Write-Ahead Logging (ACM TODS, Vol. 17, No. 1, 1992) [https://doi.org/10.1145/128765.128770](https://doi.org/10.1145/128765.128770)
 
-[6] PostgreSQL Group. PostgreSQL 17 WAL & Vacuuming (2025) [https://www.postgresql.org/docs/17/wal-configuration.html](https://www.postgresql.org/docs/17/wal-configuration.html)
+[6] PostgreSQL Global Development Group. PostgreSQL 17 Documentation: WAL Configuration (2025) [https://www.postgresql.org/docs/17/wal-configuration.html](https://www.postgresql.org/docs/17/wal-configuration.html)
 
-[7] John D. C. Little. Proof for L = λW (Operations Research, 1961) [https://doi.org/10.1287/opre.9.3.383](https://doi.org/10.1287/opre.9.3.383)
+[7] John D. C. Little. A Proof for the Queuing Formula: $`L = \lambda W`$ (Operations Research, Vol. 9, No. 3, 1961) [https://doi.org/10.1287/opre.9.3.383](https://doi.org/10.1287/opre.9.3.383)
 
-[8] Brett Wooldridge. HikariCP Pool Sizing (2024) [https://github.com/brettwooldridge/HikariCP/wiki/About-Pool-Sizing](https://github.com/brettwooldridge/HikariCP/wiki/About-Pool-Sizing)
+[8] Brett Wooldridge. About Pool Sizing (HikariCP Wiki, 2024) [https://github.com/brettwooldridge/HikariCP/wiki/About-Pool-Sizing](https://github.com/brettwooldridge/HikariCP/wiki/About-Pool-Sizing)
 
-[9] GitLab. Database Outage Postmortem (2017) [https://about.gitlab.com/blog/2017/02/10/postmortem-of-database-outage-of-january-31/](https://about.gitlab.com/blog/2017/02/10/postmortem-of-database-outage-of-january-31/)
+[9] GitLab Team. Postmortem of Database Outage of January 31 (GitLab Blog, 2017) [https://about.gitlab.com/blog/postmortem-of-database-outage-of-january-31/](https://about.gitlab.com/blog/postmortem-of-database-outage-of-january-31/)
 
-[10] Bianca Schroeder et al. Flash Reliability in Production (FAST, 2016) [https://www.usenix.org/conference/fast16/technical-sessions/presentation/schroeder](https://www.usenix.org/conference/fast16/technical-sessions/presentation/schroeder)
+[10] Bianca Schroeder, Raghav Lagisetty & Arif Merchant. Flash Reliability in Production: The Expected and the Unexpected (USENIX FAST, 2016) [https://www.usenix.org/conference/fast16/technical-sessions/presentation/schroeder](https://www.usenix.org/conference/fast16/technical-sessions/presentation/schroeder)
 
-[11] Robert H. Thomas. Majority Consensus Approach (ACM TODS, 1979) [https://doi.org/10.1145/320071.320076](https://doi.org/10.1145/320071.320076)
+[11] Robert H. Thomas. A Majority Consensus Approach to Concurrency Control for Multiple Copy Databases (ACM TODS, Vol. 4, No. 2, 1979) [https://doi.org/10.1145/320071.320076](https://doi.org/10.1145/320071.320076)
 
-[12] Diego Ongaro & John Ousterhout. Raft Consensus Algorithm (USENIX ATC, 2014) [https://raft.github.io/raft.pdf](https://raft.github.io/raft.pdf)
+[12] Diego Ongaro & John Ousterhout. In Search of an Understandable Consensus Algorithm (Extended Version) (USENIX ATC, 2014) [https://raft.github.io/raft.pdf](https://raft.github.io/raft.pdf)
 
-[13] Cary G. Gray & David R. Cheriton. Leases Mechanism (SOSP, 1989) [https://doi.org/10.1145/74850.74870](https://doi.org/10.1145/74850.74870)
+[13] Cary G. Gray & David R. Cheriton. Leases: An Efficient Fault-Tolerant Mechanism for Distributed File Cache Consistency (ACM SOSP, 1989) [https://doi.org/10.1145/74850.74870](https://doi.org/10.1145/74850.74870)
 
-[14] etcd Authors. etcd v3.5 Maintenance & Space Quota (2025) [https://etcd.io/docs/v3.5/op-guide/maintenance/](https://etcd.io/docs/v3.5/op-guide/maintenance/)
+[14] etcd Authors. Maintenance, Space Quota and Compaction (2025) [https://etcd.io/docs/v3.5/op-guide/maintenance/](https://etcd.io/docs/v3.5/op-guide/maintenance/)
 
-[15] MySQL Team. MySQL 8.4 Replication Options (2025) [https://dev.mysql.com/doc/refman/8.4/en/replication-options-replica.html](https://dev.mysql.com/doc/refman/8.4/en/replication-options-replica.html)
+[15] MySQL Documentation. Replication and Binary Logging Options and Variables (MySQL 8.4 Reference Manual, 2025) [https://dev.mysql.com/doc/refman/8.4/en/replication-options-replica.html](https://dev.mysql.com/doc/refman/8.4/en/replication-options-replica.html)
 
-[16] Yandong Mao et al. Cache Craftiness for Multicore KV (EuroSys, 2012) [https://doi.org/10.1145/2168836.2168855](https://doi.org/10.1145/2168836.2168855)
+[16] Yandong Mao, Eddie Kohler & Robert Tappan Morris. Cache Craftiness for Fast Multicore Key-Value Storage (ACM EuroSys, 2012) [https://doi.org/10.1145/2168836.2168855](https://doi.org/10.1145/2168836.2168855)
 
-[17] GitHub Engineering. gh-ost Online Schema Migration (2016) [https://github.blog/engineering/infrastructure/gh-ost-github-s-online-schema-migration-tool-for-mysql/](https://github.blog/engineering/infrastructure/gh-ost-github-s-online-schema-migration-tool-for-mysql/)
+[17] Shlomi Noach. gh-ost: GitHub's Online Schema Migration Tool for MySQL (GitHub Blog, 2016) [https://github.blog/news-insights/company-news/gh-ost-github-s-online-migration-tool-for-mysql/](https://github.blog/news-insights/company-news/gh-ost-github-s-online-migration-tool-for-mysql/)
 
-[18] Burton H. Bloom. Space/Time Trade-offs in Hash Coding (CACM, 1970) [https://doi.org/10.1145/362686.362692](https://doi.org/10.1145/362686.362692)
+[18] Burton H. Bloom. Space/Time Trade-offs in Hash Coding with Allowable Errors (Communications of the ACM, Vol. 13, No. 7, 1970) [https://doi.org/10.1145/362686.362692](https://doi.org/10.1145/362686.362692)
 
-[19] Rajesh Nishtala et al. Scaling Memcache at Facebook (NSDI, 2013) [https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala](https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala)
+[19] Rajesh Nishtala, Hans Fugal, Steven Grimm et al. Scaling Memcache at Facebook (USENIX NSDI, 2013) [https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala](https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala)
 
-[20] Redis Docs. RDB Persistence & Copy-on-Write (2025) [https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/](https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/)
+[20] Redis Documentation. Redis Persistence (2025) [https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/](https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/)
 
-[21] Jay Kreps et al. Kafka Distributed Messaging System (NetDB, 2011) [https://notes.stephenholiday.com/Kafka.pdf](https://notes.stephenholiday.com/Kafka.pdf)
+[21] Jay Kreps, Neha Narkhede & Jun Rao. Kafka: A Distributed Messaging System for Log Processing (NetDB, 2011) [https://notes.stephenholiday.com/Kafka.pdf](https://notes.stephenholiday.com/Kafka.pdf)
 
-[22] Elastic. Size Your Shards Best Practices (2025) [https://www.elastic.co/guide/en/elasticsearch/reference/current/size-your-shards.html](https://www.elastic.co/guide/en/elasticsearch/reference/current/size-your-shards.html)
+[22] Elastic Documentation. Size Your Shards (2025) [https://www.elastic.co/docs/deploy-manage/production-guidance/optimize-performance/size-shards](https://www.elastic.co/docs/deploy-manage/production-guidance/optimize-performance/size-shards)
 
-[23] Cheng Huang et al. Erasure Coding in Windows Azure Storage (ATC, 2012) [https://www.usenix.org/conference/atc12/technical-sessions/presentation/huang](https://www.usenix.org/conference/atc12/technical-sessions/presentation/huang)
+[23] Cheng Huang, Huseyin Simitci, Yikang Xu et al. Erasure Coding in Windows Azure Storage (USENIX ATC, 2012) [https://www.usenix.org/conference/atc12/technical-sessions/presentation/huang](https://www.usenix.org/conference/atc12/technical-sessions/presentation/huang)
 
-[24] Yu. A. Malkov & D. A. Yashunin. HNSW Graphs for ANN Search (TPAMI, 2020) [https://doi.org/10.1109/TPAMI.2018.2889473](https://doi.org/10.1109/TPAMI.2018.2889473)
+[24] Yu. A. Malkov & D. A. Yashunin. Efficient and Robust Approximate Nearest Neighbor Search Using Hierarchical Navigable Small World Graphs (IEEE TPAMI, Vol. 42, No. 4, 2020) [https://doi.org/10.1109/TPAMI.2018.2889473](https://doi.org/10.1109/TPAMI.2018.2889473)
 
 ---
 
-上一篇：[DATA-21｜索引｜数据面排障 Runbook 总表与公开数据事故案例库](./21-data-runbook-index.md) · [目录](./README.md)
+上一篇：[DATA-21｜索引｜数据面排障 Runbook 总表与数据故障案例库](./21-data-runbook-index.md) · [目录](./README.md)

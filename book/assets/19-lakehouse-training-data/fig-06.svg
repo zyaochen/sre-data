@@ -42,5 +42,5 @@
 <text x="760" y="356" font-size="12" fill="#646A73">同分区合并</text>
 <text x="899" y="408.5" font-size="12" fill="#646A73" text-anchor="middle">顺序吞吐</text>
 <text x="752" y="181" font-size="12" fill="#646A73" text-anchor="middle">Fetch 超时重算</text>
-<text x="40" y="490" font-size="12" fill="#646A73" data-role="source">来源：Apache Celeborn / Uber Magnet (VLDB 2020) 架构与本文算例</text>
+<text x="40" y="490" font-size="12" fill="#646A73" data-role="source">来源：Apache Celeborn / LinkedIn Magnet (VLDB 2020) 架构与本文算例</text>
 </svg>

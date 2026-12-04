@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 576" width="1200" height="576">
 <rect x="0" y="0" width="1200" height="576" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
-<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">按不可逆丢数风险与爆炸半径四象限归档 18 起公开数据故障</text>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">按不可逆丢数风险与爆炸半径四象限归档 18 例数据故障</text>
 <text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">上方两象限直击持久性与线性一致底线，须靠不可变备份与硬件级 Fencing 防御</text>
 <rect x="239.1" y="152" width="454.4" height="150" rx="12" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1.5" data-role="quadrant"/>
 <text x="259.1" y="192.3" font-size="18" fill="#D46B08" font-weight="bold">单集群损毁与冻结（5 起）</text>
@@ -17,15 +17,15 @@
 <circle cx="729.6" cy="243" r="3" fill="#F54A45"/>
 <text x="741.6" y="247.9" font-size="14" fill="#1F2329">⑦ Cloudflare 偏瘫分区 / ⑩ 时钟与租约</text>
 <circle cx="729.6" cy="265" r="3" fill="#F54A45"/>
-<text x="741.6" y="269.9" font-size="14" fill="#1F2329">⑨ OpenAI etcd 雪崩 / ⑧ Kafka 掉线追赶</text>
+<text x="741.6" y="269.9" font-size="14" fill="#1F2329">⑨ OpenAI etcd 过载 / ⑧ Kafka 依赖级联</text>
 <rect x="239.1" y="314" width="454.4" height="150" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="quadrant"/>
 <text x="259.1" y="354.3" font-size="18" fill="#646A73" font-weight="bold">单引擎锁链与内存毛刺（4 起）</text>
 <circle cx="263.1" cy="383" r="3" fill="#BBBFC4"/>
 <text x="275.1" y="387.9" font-size="14" fill="#1F2329">⑮ Figma 分片无超时 DDL 锁全表</text>
 <circle cx="263.1" cy="405" r="3" fill="#BBBFC4"/>
-<text x="275.1" y="409.9" font-size="14" fill="#1F2329">⑬ GitHub 连接失衡 / ⑭ Discord GC 毛刺</text>
+<text x="275.1" y="409.9" font-size="14" fill="#1F2329">⑬ GitHub 连接过载 / ⑭ Discord GC 毛刺</text>
 <circle cx="263.1" cy="427" r="3" fill="#BBBFC4"/>
-<text x="275.1" y="431.9" font-size="14" fill="#1F2329">⑱ Redis THP CoW 与 HNSW 落盘退化</text>
+<text x="275.1" y="431.9" font-size="14" fill="#1F2329">⑱ Redis 驱逐/THP 与 HNSW 落盘退化</text>
 <rect x="705.6" y="314" width="454.4" height="150" rx="12" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="quadrant"/>
 <text x="725.6" y="354.3" font-size="18" fill="#245BDB" font-weight="bold">元数据与穿透亚稳态（4 起）</text>
 <circle cx="729.6" cy="383" r="3" fill="#3370FF"/>
@@ -44,5 +44,5 @@
 <text x="239.1" y="506" font-size="13" fill="#646A73">单库 / 单分片局部受限</text>
 <text x="1160" y="506" font-size="13" fill="#646A73" text-anchor="end">跨地域 / 全集群控制面级</text>
 <text x="699.6" y="506" font-size="13" fill="#1F2329" font-weight="bold" text-anchor="middle">故障传染与业务爆炸半径</text>
-<text x="40" y="552" font-size="12" fill="#646A73" data-role="source">来源：本文第 4 章与第 5 章 18 起公开数据故障四象限分类</text>
+<text x="40" y="552" font-size="12" fill="#646A73" data-role="source">来源：本文第 4 章与第 5 章 18 例数据故障四象限分类</text>
 </svg>

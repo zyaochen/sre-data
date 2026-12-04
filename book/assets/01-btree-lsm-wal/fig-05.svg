@@ -34,5 +34,5 @@
 <rect x="177.4" y="376" width="982.6" height="20" rx="4" fill="#F2F3F5" data-role="track"/>
 <rect x="177.4" y="376" width="133.4" height="20" rx="4" fill="#3370FF" data-role="bar"/>
 <text x="318.8" y="390.5" font-size="13" fill="#646A73">6x</text>
-<text x="40" y="436" font-size="12" fill="#646A73" data-role="source">来源：RUM Conjecture（SIGMOD 2016）与 tools/arith.py lsm_waf 复算</text>
+<text x="40" y="436" font-size="12" fill="#646A73" data-role="source">来源：RUM Conjecture（EDBT 2016）与 tools/arith.py lsm_waf 复算</text>
 </svg>

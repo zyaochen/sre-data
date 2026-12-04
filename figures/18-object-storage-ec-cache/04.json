@@ -22,5 +22,5 @@
     { "from": "元数据 ShardStore", "to": "S3 路由网关", "text": "多数派持久化成功返回 200 OK", "reply": true },
     { "from": "训练客户端", "to": "元数据 ShardStore", "text": "紧随其后 GET / LIST 走线性一致读立即命中" }
   ],
-  "source": "来源：AWS S3 Strong Consistency 架构说明与 SOSP 2023 ShardStore 论文"
+  "source": "来源：AWS S3 Strong Consistency 架构说明与 SOSP 2021 ShardStore 论文"
 }

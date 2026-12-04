@@ -1,8 +1,8 @@
 {
   "type": "matrix",
-  "title": "按不可逆丢数风险与爆炸半径四象限归档 18 起公开数据故障",
+  "title": "按不可逆丢数风险与爆炸半径四象限归档 18 例数据故障",
   "subtitle": "上方两象限直击持久性与线性一致底线，须靠不可变备份与硬件级 Fencing 防御",
-  "source": "来源：本文第 4 章与第 5 章 18 起公开数据故障四象限分类",
+  "source": "来源：本文第 4 章与第 5 章 18 例数据故障四象限分类",
   "x": {
     "label": "故障传染与业务爆炸半径",
     "low": "单库 / 单分片局部受限",
@@ -28,7 +28,7 @@
       "items": [
         "⑥ GitHub 43 s 分区双主脑裂对账",
         "⑦ Cloudflare 偏瘫分区 / ⑩ 时钟与租约",
-        "⑨ OpenAI etcd 雪崩 / ⑧ Kafka 掉线追赶"
+        "⑨ OpenAI etcd 过载 / ⑧ Kafka 依赖级联"
       ],
       "tone": "risk",
       "highlight": true
@@ -37,8 +37,8 @@
       "title": "单引擎锁链与内存毛刺（4 起）",
       "items": [
         "⑮ Figma 分片无超时 DDL 锁全表",
-        "⑬ GitHub 连接失衡 / ⑭ Discord GC 毛刺",
-        "⑱ Redis THP CoW 与 HNSW 落盘退化"
+        "⑬ GitHub 连接过载 / ⑭ Discord GC 毛刺",
+        "⑱ Redis 驱逐/THP 与 HNSW 落盘退化"
       ],
       "tone": "base"
     },

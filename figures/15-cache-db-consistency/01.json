@@ -20,7 +20,7 @@
       "tone": "good",
       "items": [
         { "label": "64-bit Lease 租约", "sub": "delete 即作废在途令牌" },
-        { "label": "10 ms 惊群节流", "sub": "Hot-Miss 抑制重复回源" },
+        { "label": "10 s 租约节流", "sub": "Hot-Miss 退避抑制重复回源" },
         { "label": "CAS 单调版本号", "sub": "仅 new_ver > old_ver 可写" }
       ]
     },

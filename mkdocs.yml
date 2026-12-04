@@ -81,7 +81,7 @@ extra:
     数据库与多活: 数据库与多活层 · 主从切换、在线分片 DDL、分布式 SQL 与异地多活对账
     缓存与流存储: 缓存与流存储层 · Redis 异常、缓存一致性、Kafka 流存储与列式检索运维
     AI 数据底座: AI 数据底座层 · 对象存储纠删码、湖仓语料供给与向量检索/分布式 KV 池
-    索引: 索引 · 数据面排障清单总表、公开数据事故案例库与数据算术速查
+    索引: 索引 · 数据面排障清单总表、数据故障案例库与数据算术速查
   social:
     - icon: fontawesome/brands/github
       link: https://github.com/zyaochen

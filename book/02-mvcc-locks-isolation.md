@@ -1,36 +1,36 @@
 # DATA-02｜存储引擎｜事务隔离与并发控制：MVCC 快照、间隙锁死锁、写偏序与长事务膨胀
 
-> **一句话**：默认 `REPEATABLE READ` 既挡不住并发扣款下的丢失更新与跨行写偏序，又会在区间写入中因间隙锁兼容升级引爆 `ERROR 1213` 死锁；同时，一条悬停未提交的小时级空闲事务就能钉死全库 MVCC 水位，在 `5000 TPS` 下让 `50 GiB` 热表 `12` 小时堆积 `51.50 GiB` 死元组。
+> **一句话**：默认 `REPEATABLE READ` 既挡不住并发扣款下的丢失更新与跨行写偏序，又会在区间写入中因间隙锁兼容升级触发 `ERROR 1213` 死锁；同时，一条悬停未提交的小时级空闲事务就能钉死全库 MVCC 水位，在 `5000 TPS` 下让 `50 GiB` 热表 `12` 小时堆积 `51.50 GiB` 死元组。
 >
-> 🎯 **这篇文档解决什么问题**：线上最常见的四类并发与隔离故障——开了默认 `REPEATABLE READ` 仍发生转账超扣双花；无交叉改表但「先 `SELECT ... FOR UPDATE` 再 `INSERT`」狂报 `ERROR 1213 (40001)` 死锁；慢查询不多却因锁等待链打满连接池；业务行数未涨而磁盘、`History List Length` 或 `n_dead_tup` 成倍暴涨。本篇穿透 ANSI 隔离盲区、InnoDB 与 PostgreSQL 两套 MVCC 物理结构、Next-Key 锁退化矩阵、SSI 反依赖检测与长快照膨胀算术，给出工程选型与止血流程。
+> 🎯 **这篇文档解决什么问题**：线上最常见的四类并发与隔离故障——开了默认 `REPEATABLE READ` 仍发生转账超扣双花；无交叉改表但「先 `SELECT ... FOR UPDATE` 再 `INSERT`」频繁报出 `ERROR 1213 (40001)` 死锁；慢查询不多却因锁等待链打满连接池；业务行数未涨而磁盘、`History List Length` 或 `n_dead_tup` 成倍上涨。本篇穿透 ANSI 隔离盲区、InnoDB 与 PostgreSQL 两套 MVCC 物理结构、Next-Key 锁退化矩阵、SSI 反依赖检测与长快照膨胀算术，给出工程选型与止血流程。
 >
-> 使用方式：第 1 章厘清丢失更新与写偏序边界；第 2 章拆解回滚链与多版本堆、`ReadView` 水位及膨胀公式；第 3 章剖析间隙锁与插入意向锁死锁取证；第 4 章给出 SSI 与 OLTP 四象限并发防护矩阵；第 5 章复盘三起公开事故。处理线上告警请直接翻第 6 章执行 12 步排障 Runbook。文中公开数据核对于 2026 年 12 月。
+> 使用方式：第 1 章厘清丢失更新与写偏序边界；第 2 章拆解回滚链与多版本堆、`ReadView` 水位及膨胀公式；第 3 章剖析间隙锁与插入意向锁死锁取证；第 4 章给出 SSI 与 OLTP 四象限并发防护矩阵；第 5 章复盘三起并发与快照故障案例。处理线上告警请直接翻第 6 章执行 12 步排障 Runbook。文中公开数据核对于 2026 年 12 月。
 
 ## 导读 · 先给结论
 
 - **默认「可重复读」并非可串行化，且 MySQL 与 PostgreSQL 同名隔离级别在写冲突上行为相反**。`1992` 年 ANSI SQL 仅用脏读、不可重复读、幻读定义隔离级别，漏掉了致命的丢失更新（Lost Update）与写偏序（Write Skew）[[1]](https://dl.acm.org/doi/10.1145/223784.223785)。InnoDB 默认 `REPEATABLE READ` 下，裸 `SELECT` 读历史快照而 `UPDATE` 走当前读直接覆写最新行，并发扣款会静默覆盖 [[3]](https://dev.mysql.com/doc/refman/8.4/en/innodb-transaction-isolation-levels.html)；PostgreSQL `REPEATABLE READ` 实为快照隔离（SI），靠「首提交胜出」抛 `SQLSTATE 40001` 拦截丢失更新，但仍会放行写不相交行的写偏序 [[4]](https://www.postgresql.org/docs/17/transaction-iso.html)。
-- **InnoDB 原位更新回滚链与 PostgreSQL 追加多版本堆元组代表相反的物理取舍** [[5]](https://www.vldb.org/pvldb/vol10/p781-wu.pdf)。InnoDB 原地覆写聚簇页并挂入 `DB_ROLL_PTR` Undo 链，不改索引列时零二级索引写入，但百万行大事务回滚需逐行回放 Undo 阻塞数十分钟 [[6]](https://dev.mysql.com/doc/refman/8.4/en/innodb-multi-versioning.html)；PostgreSQL 每次更新追加新 `HeapTuple`（`xmin`/`xmax`），靠 `2 bit` CLOG 实现 `O(1)` 瞬时回滚，但跨页非 HOT 更新必须重写全表所有二级索引 [[7]](https://www.postgresql.org/docs/17/storage-page-layout.html) [[8]](https://www.postgresql.org/docs/17/storage-hot.html)。
+- **InnoDB 原位更新回滚链与 PostgreSQL 追加多版本堆元组代表相反的物理取舍** [[5]](https://www.vldb.org/pvldb/vol10/p781-wu.pdf)。InnoDB 原地覆写聚簇页并挂入 `DB_ROLL_PTR` Undo 链，不改索引列时零二级索引写入，但百万行大事务回滚需逐行回放 Undo 阻塞数十分钟 [[6]](https://dev.mysql.com/doc/refman/8.4/en/innodb-multi-versioning.html)；PostgreSQL 每次更新追加新 `HeapTuple`（`xmin`/`xmax`），靠 `2 bit` CLOG 实现 `O(1)` 瞬时回滚，但跨页非 HOT 更新需向全表所有二级索引插入新项 [[7]](https://www.postgresql.org/docs/17/storage-page-layout.html) [[8]](https://www.postgresql.org/docs/17/storage-hot.html)。
 - **长事务的核心危害是钉死全局最老快照水位，令后台回收空转** [[9]](https://dev.mysql.com/doc/refman/8.4/en/innodb-purge-configuration.html) [[10]](https://www.postgresql.org/docs/17/routine-vacuuming.html)。在 `5000 TPS`、单行 `256 B` 的 `50 GiB` 表上，一条连接停在 `idle in transaction` 达 `12` 小时（`43200 s`）将锁死 `2.16` 亿条死元组（`51.50 GiB`），表体积翻至 `2.03x`；`15000 TPS` 下同期膨胀达 `154.50 GiB`（总表 `4.09x`）。
-- **间隙锁（Gap Lock）互相兼容，恰是高并发「先查后插」死锁的直接诱因**。InnoDB `RR` 用左开右闭 Next-Key 锁防幻读 [[12]](https://dev.mysql.com/doc/refman/8.4/en/innodb-locking.html)；两笔事务对同一空隙 `(10, 20)` 申请的排他 Gap 锁互不排斥，双双通过 `SELECT ... FOR UPDATE` 后并发 `INSERT` 申请插入意向锁互等，必报 `ERROR 1213` [[14]](https://dev.mysql.com/doc/refman/8.4/en/innodb-deadlocks.html)。
-- **并发防护须按「同键争用度 × 不变量跨度」选型，严禁裸靠快照读扣款**。单行高争用选 `READ COMMITTED` + 原子条件 `UPDATE ... WHERE bal >= ?`；跨行低争用选 PostgreSQL / CockroachDB SSI + 客户端 `40001` 重试 [[17]](https://dl.acm.org/doi/10.1145/1620585.1620587) [[18]](https://www.vldb.org/pvldb/vol5/p1850_danrkports_vldb2012.pdf)；跨行高争用则在汇总父行加 `SELECT ... FOR UPDATE`。
+- **间隙锁（Gap Lock）互相兼容，恰是高并发「先查后插」死锁的直接诱因**。InnoDB `RR` 用左开右闭 Next-Key 锁防幻读 [[12]](https://dev.mysql.com/doc/refman/8.4/en/innodb-locking.html)；两笔事务对同一空隙 `(10, 20)` 申请的排他 Gap 锁互不排斥，双双通过 `SELECT ... FOR UPDATE` 后并发 `INSERT` 申请插入意向锁互等，便会报出 `ERROR 1213` [[14]](https://dev.mysql.com/doc/refman/8.4/en/innodb-deadlocks.html)。
+- **并发防护应按「同键争用度 × 不变量跨度」选型，切勿仅靠裸快照读扣款**。单行高争用选 `READ COMMITTED` + 原子条件 `UPDATE ... WHERE bal >= ?`；跨行低争用选 PostgreSQL / CockroachDB SSI + 客户端 `40001` 重试 [[17]](https://dl.acm.org/doi/10.1145/1620585.1620587) [[18]](https://www.vldb.org/pvldb/vol5/p1850_danrkports_vldb2012.pdf)；跨行高争用则在汇总父行加 `SELECT ... FOR UPDATE`。
 
-本文把全书四个数据维度落到并发引擎层：持久与事务界定各级隔离的异常边界与锁协议；复制与共识阐明 `READ COMMITTED` 必须配对 `binlog_format=ROW`（见 [DATA-10](./10-mysql-pg-replication-ha.md)）及本地锁向分布式事务的延伸（见 [DATA-09](./09-2pc-saga-outbox.md)、[DATA-12](./12-newsql-distributed-sql.md)）；吞吐与放大核算长快照导致的空间与读放大，衔接后台回收停顿（见 [DATA-03](./03-compaction-gc-stall.md)）；分片与恢复厘清大事务回滚与 MDL 锁链对在线 DDL 和切流 RTO 的约束（见 [DATA-11](./11-sharding-online-ddl.md)）。内核态 Futex 锁见 [`SRE-System`](https://zyaochen.github.io/sre-system/)，通用止血组织见 [`SRE-RunBook`](https://zyaochen.github.io/sre-runbook/)。
+本文把全书四个数据维度落到并发引擎层：持久与事务界定各级隔离的异常边界与锁协议；复制与共识阐明 `READ COMMITTED` 需配对 `binlog_format=ROW`（见 [DATA-10](./10-mysql-pg-replication-ha.md)）及本地锁向分布式事务的延伸（见 [DATA-09](./09-2pc-saga-outbox.md)、[DATA-12](./12-newsql-distributed-sql.md)）；吞吐与放大核算长快照导致的空间与读放大，衔接后台回收停顿（见 [DATA-03](./03-compaction-gc-stall.md)）；分片与恢复厘清大事务回滚与 MDL 锁链对在线 DDL 和切流 RTO 的约束（见 [DATA-11](./11-sharding-online-ddl.md)）。内核态 Futex 锁见 [`SRE-System`](https://zyaochen.github.io/sre-system/)，通用止血组织见 [`SRE-RunBook`](https://zyaochen.github.io/sre-runbook/)。
 
 | 章节 | 回答的线上核心问题 | 关键引擎机制与指标 | 首选诊断入口 |
 |---|---|---|---|
 | 第 1 章 · ANSI 隔离盲区 | 默认 `REPEATABLE READ` 下，为什么并发扣款依然把余额扣穿？ | `P0–P4` / `A5B`、首提交胜出、`40001` | 依赖图、隔离级别核查 |
 | 第 2 章 · MVCC 物理解剖 | 空闲未提交事务如何把 `50 GiB` 热表撑爆并拖慢点查？ | `DB_ROLL_PTR`、`xmin/xmax`、`ReadView`、HOT | `History List Length`、`pg_stat_user_tables` |
-| 第 3 章 · 间隙锁与死锁环 | 单条先查后插或 Upsert 为何狂报 `ERROR 1213`？ | Record / Gap / Next-Key / 插入意向锁 | `SHOW ENGINE INNODB STATUS`、`data_lock_waits` |
+| 第 3 章 · 间隙锁与死锁环 | 单条先查后插或 Upsert 为何频繁报出 `ERROR 1213`？ | Record / Gap / Next-Key / 插入意向锁 | `SHOW ENGINE INNODB STATUS`、`data_lock_waits` |
 | 第 4 章 · 写偏序与 SSI | 跨行值班与共享授信怎么防越界？OLTP 选 `RC` 还是 `SSI`？ | `rw` 反依赖环、`SIREAD` 锁、CAS 与原子更新 | `pg_locks` (`SIReadLock`)、四象限矩阵 |
-| 第 5–6 章 · 事故与 Runbook | 锁等待打满、死锁风暴或表膨胀时，前 5 分钟怎么止血？ | `lock_timeout`、`idle_in_transaction`、12 步表 | `pg_blocking_pids`、`innodb_trx` |
+| 第 5–6 章 · 案例与 Runbook | 锁等待打满、死锁积压或表膨胀时，前 5 分钟怎么止血？ | `lock_timeout`、`idle_in_transaction`、12 步表 | `pg_blocking_pids`、`innodb_trx` |
 
 ## 第 1 章 · ANSI 隔离级别的盲区：为什么默认「可重复读」挡不住丢钱与双花
 
-绝大多数账务越界事故，都源于把「可重复读（`REPEATABLE READ`）」误认为「并发等价于串行」。`1995` 年 Berenson、Bernstein 与 Jim Gray 等人在 SIGMOD 论文中指出：`ANSI SQL-92` 仅用脏读、不可重复读与幻读定义隔离级别，彻底漏掉了高并发读写中最致命的丢失更新与写偏序 [[1]](https://dl.acm.org/doi/10.1145/223784.223785)。
+许多账务越界故障，都源于把「可重复读（`REPEATABLE READ`）」误认为「并发等价于串行」。`1995` 年 Berenson、Bernstein 与 Jim Gray 等人在 SIGMOD 论文中指出：`ANSI SQL-92` 仅用脏读、不可重复读与幻读定义隔离级别，漏掉了高并发读写中常见的丢失更新与写偏序 [[1]](https://dl.acm.org/doi/10.1145/223784.223785)。
 
 ### 1.1 从 `SQL-92` 表象到 Adya 读写依赖环
 
-Adya 在 `ICDE 2000` 用直接依赖图（DSG）给出了严密判定 [[2]](https://pmg.csail.mit.edu/papers/icde00.pdf)：已提交事务间仅存在三类边——写—写依赖（$`T_1 \xrightarrow{ww} T_2`$，$`T_2`$ 覆盖 $`T_1`$ 写入版本）、写—读依赖（$`T_1 \xrightarrow{wr} T_2`$，$`T_2`$ 读到 $`T_1`$ 写入版本）与读—写反依赖（$`T_1 \xrightarrow{rw} T_2`$，$`T_1`$ 读旧版本而并发的 $`T_2`$ 随后写入新版本，迫使串行序中 $`T_1`$ 排在 $`T_2`$ 之前）。依赖图无环则严格可串行化；任何并发错乱本质上都是图中结出了环 [[2]](https://pmg.csail.mit.edu/papers/icde00.pdf) [[20]](https://jepsen.io/consistency)。对照 Berenson（`SIGMOD 1995`）扩展异常谱系，MySQL 8.4 与 PostgreSQL 17 各级别的真实防线如下：
+Adya 在 `ICDE 2000` 用直接依赖图（DSG）给出了严密判定 [[2]](https://doi.org/10.1109/ICDE.2000.839388)：已提交事务间仅存在三类边——写—写依赖（$`T_1 \xrightarrow{ww} T_2`$，$`T_2`$ 覆盖 $`T_1`$ 写入版本）、写—读依赖（$`T_1 \xrightarrow{wr} T_2`$，$`T_2`$ 读到 $`T_1`$ 写入版本）与读—写反依赖（$`T_1 \xrightarrow{rw} T_2`$，$`T_1`$ 读旧版本而并发的 $`T_2`$ 随后写入新版本，迫使串行序中 $`T_1`$ 排在 $`T_2`$ 之前）。依赖图无环则严格可串行化；任何并发错乱本质上都是图中结出了环 [[2]](https://doi.org/10.1109/ICDE.2000.839388) [[20]](https://jepsen.io/consistency)。对照 Berenson（`SIGMOD 1995`）扩展异常谱系，MySQL 8.4 与 PostgreSQL 17 各级别的真实防线如下：
 
 ![ANSI 四级隔离漏掉丢失更新与写偏序，快照隔离并非可串行化](assets/02-mvcc-locks-isolation/fig-01.svg)
 
@@ -88,7 +88,7 @@ Pavlo 与 Wu（`VLDB 2017`）将工业界关系型 MVCC 归纳为 InnoDB 代表�
 
 ### 2.3 长事务钉死回收水线的膨胀算术（`mvcc_bloat`）
 
-InnoDB Purge 与 PostgreSQL `VACUUM` 严禁清理任何晚于全局最老活跃快照（最老 `ReadView` 或 `OldestXmin`）的历史版本 [[9]](https://dev.mysql.com/doc/refman/8.4/en/innodb-purge-configuration.html) [[10]](https://www.postgresql.org/docs/17/routine-vacuuming.html)。只要一条连接因代码在事务内调慢 RPC 或漏归还而悬停在 `idle in transaction` [[11]](https://www.postgresql.org/docs/17/runtime-config-client.html) [[22]](https://blog.sentry.io/transaction-id-wraparound-in-postgres/)：InnoDB 的 `History List Length`（HLL）会冲破 `100,000` 乃至破 `100` 万（`1,000,000`）；PostgreSQL 的 `VACUUM` 空转并打印 `dead row versions cannot be removed yet`，`n_dead_tup` 暴涨且 XID 年龄逼近 `20` 亿（$`2^{31}`$）强行停写红线 [[10]](https://www.postgresql.org/docs/17/routine-vacuuming.html) [[23]](https://aws.amazon.com/blogs/database/understanding-autovacuum-in-amazon-rds-for-postgresql-environments/)（详见 [DATA-03](./03-compaction-gc-stall.md)）。
+InnoDB Purge 与 PostgreSQL `VACUUM` 不会清理任何晚于全局最老活跃快照（最老 `ReadView` 或 `OldestXmin`）的历史版本 [[9]](https://dev.mysql.com/doc/refman/8.4/en/innodb-purge-configuration.html) [[10]](https://www.postgresql.org/docs/17/routine-vacuuming.html)。只要一条连接因代码在事务内调慢 RPC 或漏归还而悬停在 `idle in transaction` [[11]](https://www.postgresql.org/docs/17/runtime-config-client.html) [[22]](https://blog.sentry.io/transaction-id-wraparound-in-postgres/)：InnoDB 的 `History List Length`（HLL）会升破 `100,000` 乃至超过 `100` 万（`1,000,000`）；PostgreSQL 的 `VACUUM` 空转并打印 `dead row versions cannot be removed yet`，`n_dead_tup` 大幅上涨且 XID 年龄逼近 `20` 亿（$`2^{31}`$）停写保护红线 [[10]](https://www.postgresql.org/docs/17/routine-vacuuming.html) [[23]](https://aws.amazon.com/blogs/database/understanding-autovacuum-in-amazon-rds-for-postgresql-environments/)（详见 [DATA-03](./03-compaction-gc-stall.md)）。
 
 设持续更新吞吐为 $`\lambda_w`$（`TPS`），孤儿快照悬停时长为 $`T_{\text{hold}}`$（`s`），单版本物理均值为 $`S_{\text{tuple}}`$（`B`），原表活数据为 $`V_{\text{live}}`$（`GiB`），则锁死死元组数 $`N_{\text{dead}}`$、未回收膨胀量 $`V_{\text{bloat}}`$（`GiB`）与表总规模比 $`R_{\text{size}}`$ 为：
 
@@ -134,17 +134,17 @@ InnoDB 行锁锁定的始终是 B+Tree 索引记录及记录间的开区间空�
 3. **唯一索引等值退化规则** [[12]](https://dev.mysql.com/doc/refman/8.4/en/innodb-locking.html) [[13]](https://dev.mysql.com/doc/refman/8.4/en/innodb-locks-set.html)：唯一索引等值命中已存在键 `id=20` 时，精准退化为单点 Record Lock `[20]`；等值未命中不存在键 `id=15` 时，退化为两侧邻键开区间 Gap Lock `(10, 20)`；而非唯一二级索引查 `age=20` 无法退化，既锁 `(10, 20]` 与聚簇行，又向右追加 Gap Lock `(20, 30)`。
 4. **插入意向锁（`Insert Intention`）**：`INSERT` 落盘前申请的特殊间隙锁。不同新键（如 `15` 与 `16`）的插入意向锁互不阻塞，但插入意向锁会被任何已持有的 `Gap S` / `Gap X` 锁阻塞。
 
-### 3.2 间隙锁兼容陷阱：为什么「先查后插」必引爆 `ERROR 1213`
+### 3.2 间隙锁兼容陷阱：为什么「先查后插」会触发 `ERROR 1213`
 
 普通排他记录锁互斥，后者只能在门外排队而不会成环；偏偏 Gap Lock 仅用于拦截插入，不同事务对同一区间 `(10, 20)` 申请的 `Gap X` 锁完全兼容 [[12]](https://dev.mysql.com/doc/refman/8.4/en/innodb-locking.html)。当表中已有主键 `10` 与 `20`，`T1`（写 `id = 15`）与 `T2`（写 `id = 16`）并发执行「先 `SELECT ... FOR UPDATE` 判重再 `INSERT`」时：
 
 ![两笔事务对不存在键先查后插，因间隙锁兼容而升级成死锁](assets/02-mvcc-locks-isolation/fig-06.svg)
 
-阶段一，`T1` 查 `id=15 FOR UPDATE` 未命中，获 `(10, 20)` `Gap X` 锁；`T2` 查 `id=16 FOR UPDATE` 未命中，因 Gap 锁兼容同样获授 `(10, 20)` `Gap X` 锁。阶段二，`T1` 执行 `INSERT id=15` 申请插入意向锁被 `T2` 的 Gap 锁阻塞；`T2` 执行 `INSERT id=16` 申请插入意向锁反过来等 `T1`。等待图瞬间检出闭环 `T1↔T2`，回滚 `T2` 抛出 `ERROR 1213` 并放行 `T1` [[14]](https://dev.mysql.com/doc/refman/8.4/en/innodb-deadlocks.html)。
+阶段一，`T1` 查 `id=15 FOR UPDATE` 未命中，获 `(10, 20)` `Gap X` 锁；`T2` 查 `id=16 FOR UPDATE` 未命中，因 Gap 锁兼容同样获授 `(10, 20)` `Gap X` 锁。阶段二，`T1` 执行 `INSERT id=15` 申请插入意向锁被 `T2` 的 Gap 锁阻塞；`T2` 执行 `INSERT id=16` 申请插入意向锁反过来等 `T1`。等待图随即检出闭环 `T1↔T2`，回滚 `T2` 抛出 `ERROR 1213` 并放行 `T1` [[14]](https://dev.mysql.com/doc/refman/8.4/en/innodb-deadlocks.html)。
 
 ### 3.3 现场锁证据链：`INNODB STATUS`、`data_lock_waits` 与 `pg_blocking_pids`
 
-在 MySQL 8.4 执行 `SHOW ENGINE INNODB STATUS\G`（生产开启 `innodb_print_all_deadlocks = ON`）[[14]](https://dev.mysql.com/doc/refman/8.4/en/innodb-deadlocks.html)，上述死锁的铁证指纹如下：
+在 MySQL 8.4 执行 `SHOW ENGINE INNODB STATUS\G`（生产开启 `innodb_print_all_deadlocks = ON`）[[14]](https://dev.mysql.com/doc/refman/8.4/en/innodb-deadlocks.html)，上述死锁的关键指纹如下：
 
 ```text
 *** (1) HOLDS THE LOCK(S):
@@ -190,7 +190,7 @@ WHERE cardinality(pg_blocking_pids(b.pid)) = 0;
 
 在普通 `RR / SI` 下，`T1` 与 `T2` 快照读均见 `count = 2 >= 2`，随后 `T1` 改 `Alice`（`SET on_call = false`）、`T2` 改 `Bob`（`SET on_call = false`）。因写集不相交（$`W(T_1) \cap W(T_2) = \emptyset`$），无任何行锁冲突，双双提交导致 `0` 人在岗越界。
 
-Cahill 等人（`TODS 2009`）证明：快照隔离之上的任何不可串行化环，必含至少两条连续的 `rw` 反依赖边 $`T_{\text{in}} \xrightarrow{rw} T_{\text{pivot}} \xrightarrow{rw} T_{\text{out}}`$（此处即 $`T_1 \xrightarrow{rw} T_2 \xrightarrow{rw} T_1`$）[[17]](https://dl.acm.org/doi/10.1145/1620585.1620587)。PostgreSQL `9.1+` SSI（`VLDB 2012`）在共享内存中用非阻塞的 `SIREAD` 谓词锁（`pg_locks` 中 `SIReadLock`，提交后保留至并发事务结束）追踪读写交集，检出双向 `rw` 环时立即回滚后者报 `SQLSTATE 40001` [[18]](https://www.vldb.org/pvldb/vol5/p1850_danrkports_vldb2012.pdf)；CockroachDB 默认 `SERIALIZABLE` 则靠 Timestamp Cache 推高写时间戳防反依赖成环 [[19]](https://www.cockroachlabs.com/docs/stable/architecture/transaction-layer)（见 [DATA-07](./07-clock-lease-fencing.md)、[DATA-12](./12-newsql-distributed-sql.md)）。*注：MySQL `SERIALIZABLE` 未实现 SSI，而是把普通 `SELECT` 全改成加共享锁 `FOR SHARE`，读写互堵，OLTP 慎开 [[3]](https://dev.mysql.com/doc/refman/8.4/en/innodb-transaction-isolation-levels.html)。*
+Cahill 等人（`TODS 2009`）证明：快照隔离之上的任何不可串行化环，必含至少两条连续的 `rw` 反依赖边 $`T_{\text{in}} \xrightarrow{rw} T_{\text{pivot}} \xrightarrow{rw} T_{\text{out}}`$（此处即 $`T_1 \xrightarrow{rw} T_2 \xrightarrow{rw} T_1`$）[[17]](https://dl.acm.org/doi/10.1145/1620585.1620587)。PostgreSQL `9.1+` SSI（`VLDB 2012`）在共享内存中用非阻塞的 `SIREAD` 谓词锁（`pg_locks` 中 `SIReadLock`，提交后保留至并发事务结束）追踪读写交集，检出双向 `rw` 环时立即回滚后者报 `SQLSTATE 40001` [[18]](https://www.vldb.org/pvldb/vol5/p1850_danrkports_vldb2012.pdf)；CockroachDB 默认 `SERIALIZABLE` 则靠 Timestamp Cache 推高写时间戳防反依赖成环 [[19]](https://docs.cockroachlabs.com/docs/stable/architecture/transaction-layer)（见 [DATA-07](./07-clock-lease-fencing.md)、[DATA-12](./12-newsql-distributed-sql.md)）。*注：MySQL `SERIALIZABLE` 未实现 SSI，而是把普通 `SELECT` 全改成加共享锁 `FOR SHARE`，读写互堵，OLTP 慎开 [[3]](https://dev.mysql.com/doc/refman/8.4/en/innodb-transaction-isolation-levels.html)。*
 
 ### 4.2 OLTP 四象限并发防护选型矩阵
 
@@ -203,35 +203,37 @@ Cahill 等人（`TODS 2009`）证明：快照隔离之上的任何不可串行�
 3. **跨行多表 × 低至中争用（排班、API 幂等键、多账户授信）→ `PG/CRDB SSI` + `40001` 重试**：开启 `ISOLATION LEVEL SERIALIZABLE`，客户端捕获 `SQLSTATE 40001` 带随机退避重跑整个事务闭包 [[4]](https://www.postgresql.org/docs/17/transaction-iso.html) [[21]](https://stripe.com/blog/idempotency)。
 4. **跨行多表 × 高争用（或 MySQL 环境）→ 物化父行悲观锁 + `RC` 隔离**：在额度汇总父行执行 `SELECT ... FOR UPDATE`，将跨行写偏序收敛为单点行锁串行化；多行加锁一律按主键升序排列防死锁。
 
-## 第 5 章 · 公开数据事故复盘：隔离错配、间隙锁雪崩与孤儿快照故障
+## 第 5 章 · 三起并发与快照故障复盘
+
+> 说明：5.1（2014 年数字资产平台并发提现事故与 Stripe 幂等键工程报告）与 5.3（2015 年 Sentry PostgreSQL XID 回卷事故与 AWS RDS 报告）为公开披露案例，细节以引用原文为准；5.2 按 MySQL InnoDB 锁机制文档构造，场景与数字为示意。
 
 ### 5.1 案例一：并发提现快照双花漏洞 vs Stripe `SERIALIZABLE + 40001` 防线
 
-`2014` 年某知名数字资产交易平台被攻击者用并发 HTTP 提现请求提空 `12.3%` 热钱包储备（Jepsen 收录的典型隔离错配事故 [[20]](https://jepsen.io/consistency)）：代码在事务内先用裸 `SELECT` 验资，再插流水并 `UPDATE` 扣减，在默认 `REPEATABLE READ` 下多笔请求读同一快照完成覆盖双花。对照之下，Stripe 在公开博文《Implementing Stripe-like Idempotency Keys in Postgres》中将核心幂等键协调事务全部运行于 PostgreSQL `SERIALIZABLE`（SSI） 下，靠 `SIREAD` 锁拦截并发重试竞态并在框架层内置 `40001` 整事务退避重试，彻底消除了手写锁遗漏分支的资损隐患 [[21]](https://stripe.com/blog/idempotency)。
+`2014` 年某数字资产交易平台被攻击者用并发 HTTP 提现请求提空 `12.3%` 热钱包储备（Jepsen 收录的隔离错配案例 [[20]](https://jepsen.io/consistency)）：代码在事务内先用裸 `SELECT` 验资，再插流水并 `UPDATE` 扣减，在默认 `REPEATABLE READ` 下多笔请求读同一快照完成覆盖双花。对照之下，Stripe 在公开博文《Implementing Stripe-like Idempotency Keys in Postgres》中将核心幂等键协调事务运行于 PostgreSQL `SERIALIZABLE`（SSI）下，靠 `SIREAD` 锁拦截并发重试竞态并在框架层内置 `40001` 整事务退避重试，消除了手写锁遗漏分支的资损隐患 [[21]](https://stripe.com/blog/idempotency)。
 
-### 5.2 案例二：高并发先查后插引爆 InnoDB `ERROR 1213` 死锁风暴耗尽连接池
+### 5.2 案例二：高并发先查后插触发 InnoDB `ERROR 1213` 密集死锁耗尽连接池
 
-MySQL 官方与生产案例库多次记录大促洪峰下的间隙锁雪崩 [[12]](https://dev.mysql.com/doc/refman/8.4/en/innodb-locking.html) [[14]](https://dev.mysql.com/doc/refman/8.4/en/innodb-deadlocks.html)：业务在非自增唯一键上执行「先 `SELECT ... FOR UPDATE` 再 `INSERT`」或高频 `INSERT ... ON DUPLICATE KEY UPDATE`，流量激增时数百线程同持 `(max_id, +∞)` 或邻键 `Gap X` 锁后并发申请 `Insert Intention` 结成多边形死锁环 [[13]](https://dev.mysql.com/doc/refman/8.4/en/innodb-locks-set.html)，死锁检测图遍历把 `mysqld` CPU 顶满 `100%`，`3` 秒内拖垮上游连接池（见 [DATA-04](./04-pool-slowquery-overload.md)）。根治三步：OLTP 切 `READ COMMITTED` + `binlog_format=ROW`、改直接 `INSERT` 捕 `1062` 冲突、极端单行热点短超时配 `innodb_deadlock_detect = OFF`。
+按 MySQL 官方文档描述的间隙锁机制 [[12]](https://dev.mysql.com/doc/refman/8.4/en/innodb-locking.html) [[14]](https://dev.mysql.com/doc/refman/8.4/en/innodb-deadlocks.html)：业务在非自增唯一键上执行「先 `SELECT ... FOR UPDATE` 再 `INSERT`」或高频 `INSERT ... ON DUPLICATE KEY UPDATE`，流量上升时数百线程同持 `(max_id, +∞)` 或邻键 `Gap X` 锁后并发申请 `Insert Intention` 结成多边形死锁环 [[13]](https://dev.mysql.com/doc/refman/8.4/en/innodb-locks-set.html)，死锁检测图遍历把 `mysqld` CPU 推至 `100%`，数秒内拖垮上游连接池（见 [DATA-04](./04-pool-slowquery-overload.md)）。治理三步：OLTP 切 `READ COMMITTED` + `binlog_format=ROW`、改直接 `INSERT` 捕 `1062` 冲突、极端单行热点短超时配 `innodb_deadlock_detect = OFF`。
 
-### 5.3 案例三：Sentry 与 RDS PostgreSQL 长快照锁死 MVCC 水位致停写熔断
+### 5.3 案例三：Sentry 与 RDS PostgreSQL 长快照锁死 MVCC 水位致停写保护
 
-`2015` 年 Sentry 公开复盘《Transaction ID Wraparound in Postgres》[[22]](https://blog.sentry.io/transaction-id-wraparound-in-postgres/) 与 AWS RDS PostgreSQL 技术报告 [[23]](https://aws.amazon.com/blogs/database/understanding-autovacuum-in-amazon-rds-for-postgresql-environments/) 记录了孤儿长快照的终极破坏：长耗时导出任务与滞留 `idle in transaction` 会话按死全局 `OldestXmin`，高频写入下 Autovacuum 空转，死元组百 GiB 级膨胀挤爆缓存，并最终将未冻结 XID 年龄推抵 `20` 亿（$`2^{31}`$）上限，触发 PostgreSQL 拒绝一切写入的防回卷停机保护 [[10]](https://www.postgresql.org/docs/17/routine-vacuuming.html)。
+`2015` 年 Sentry 公开复盘《Transaction ID Wraparound in Postgres》[[22]](https://blog.sentry.io/transaction-id-wraparound-in-postgres/) 与 AWS RDS PostgreSQL 技术报告 [[23]](https://aws.amazon.com/blogs/database/understanding-autovacuum-in-amazon-rds-for-postgresql-environments/) 记录了孤儿长快照的连锁反应：长耗时导出任务与滞留 `idle in transaction` 会话按住全局 `OldestXmin`，高频写入下 Autovacuum 空转，死元组百 GiB 级膨胀挤占缓存，并最终将未冻结 XID 年龄推抵 `20` 亿（$`2^{31}`$）上限，触发 PostgreSQL 拒绝新写入的防回卷保护 [[10]](https://www.postgresql.org/docs/17/routine-vacuuming.html)。
 
 汇总线上四路并发与膨胀症状，值班前 `5` 分钟排障决策树如下：
 
 ![锁等待冲顶、ERROR 1213 死锁、账务越界与表膨胀四路排障树](assets/02-mvcc-locks-isolation/fig-09.svg)
 
-## 第 6 章 · Runbook：锁阻塞、死锁风暴、隔离越界与长事务膨胀 12 步排障清单
+## 第 6 章 · Runbook：锁阻塞、死锁积压、隔离越界与长事务膨胀 12 步排障清单
 
 - [ ] **1. 5 秒揪出锁阻塞树根源会话（Root Blocker）**：PostgreSQL 跑第 3.3 节 `pg_blocking_pids` 根源查询 [[16]](https://www.postgresql.org/docs/17/monitoring-stats.html)；MySQL 查 `performance_schema.data_lock_waits` 与 `metadata_locks` [[15]](https://dev.mysql.com/doc/refman/8.4/en/performance-schema-lock-tables.html)。判据：阻塞 `> 3 s` 或排队会话 `> 10` 时，核查根源会话幂等性后执行 `pg_terminate_backend(<root_pid>)` 或 `KILL <block_thd>` 解开阻塞树。
-- [ ] **2. 收窄锁等待硬超时防连接池雪崩**：核查 PostgreSQL `SHOW lock_timeout;` 与 MySQL `@@innodb_lock_wait_timeout` [[11]](https://www.postgresql.org/docs/17/runtime-config-client.html)。判据：OLTP 强制设 `lock_timeout = 3s`（MySQL `3–5 s`），禁止默认无限死等或 `50 s` 长等待拖死连接池。
+- [ ] **2. 收窄锁等待硬超时防连接池耗尽**：核查 PostgreSQL `SHOW lock_timeout;` 与 MySQL `@@innodb_lock_wait_timeout` [[11]](https://www.postgresql.org/docs/17/runtime-config-client.html)。判据：OLTP 应设 `lock_timeout = 3s`（MySQL `3–5 s`），避免默认无限死等或 `50 s` 长等待拖死连接池。
 - [ ] **3. 开启死锁落盘并识别锁模式指纹**：开启 `innodb_print_all_deadlocks = ON` 与 PG `log_lock_waits = on`。判据：报 `ERROR 1213` / `40P01` 时读 `SHOW ENGINE INNODB STATUS` 死锁节，区分 `locks gap before rec` + `insert intention waiting`（间隙锁升级）与 `locks rec but not gap`（交叉乱序加锁）[[14]](https://dev.mysql.com/doc/refman/8.4/en/innodb-deadlocks.html)。
 - [ ] **4. 治理间隙锁死锁：OLTP 降 `READ COMMITTED` + 核验 `ROW` 复制**：执行 `SELECT @@transaction_isolation, @@binlog_format;` [[3]](https://dev.mysql.com/doc/refman/8.4/en/innodb-transaction-isolation-levels.html)。判据：确认 `binlog_format=ROW` 后将 OLTP 切为 `READ COMMITTED`，废弃「先 `SELECT FOR UPDATE` 再 `INSERT`」，改直接 `INSERT` 捕 `1062` 唯一冲突。
-- [ ] **5. 统一批量更新加锁顺序与热点死锁检测止血**：审计多行更新 SQL。判据：客户端对目标主键集合强制升序去重排序后再加锁；单行秒杀热点下若死锁检测占 `mysqld` CPU `> 20%`，压低锁超时至 `1–2 s` 并设 `innodb_deadlock_detect = OFF` [[14]](https://dev.mysql.com/doc/refman/8.4/en/innodb-deadlocks.html)。
-- [ ] **6. 清查裸快照「先读后写」，根除丢失更新（`P4`）**：审计扣款、配额与库存代码。判据：严禁不加锁 `SELECT` 后 `UPDATE SET bal = <常量>`；统一改为原子条件 `UPDATE ... SET bal = bal - ? WHERE id = ? AND bal >= ?`（验 `affected_rows == 1`）或版本号 CAS `WHERE id = ? AND ver = ?`。
-- [ ] **7. 封堵跨行写偏序（`A5B`）并配齐 `40001` 重试**：审计排班、幂等键与共享授信约束。判据：启用 PG/CRDB `SERIALIZABLE`（SSI） 或锁汇总父行锚点，客户端捕获 `SQLSTATE 40001` 做 `5–50 ms` 随机退避整事务重试 [[18]](https://www.vldb.org/pvldb/vol5/p1850_danrkports_vldb2012.pdf) [[21]](https://stripe.com/blog/idempotency)。
-- [ ] **8. 巡检强杀悬停长事务与孤儿连接**：查 PG `pg_stat_activity`（按 `xact_start` 升序）与 MySQL `information_schema.innodb_trx`。判据：清理超 `60 s` 的 `idle in transaction` 会话；MySQL 强杀前必查 `trx_rows_modified`，若已改百万行须防同步 Undo 回滚 I/O 风暴。
-- [ ] **9. 固化空闲事务自动断连护栏**：核查 PG `idle_in_transaction_session_timeout`（日志/监控常简记为 `idle_in_transaction_timeout`）[[11]](https://www.postgresql.org/docs/17/runtime-config-client.html)。判据：强制设为 `60s`，且严禁在 `BEGIN ... COMMIT` 内发起外部 RPC/HTTP 调用。
+- [ ] **5. 统一批量更新加锁顺序与热点死锁检测止血**：审计多行更新 SQL。判据：客户端对目标主键集合按升序去重排序后再加锁；单行秒杀热点下若死锁检测占 `mysqld` CPU `> 20%`，压低锁超时至 `1–2 s` 并设 `innodb_deadlock_detect = OFF` [[14]](https://dev.mysql.com/doc/refman/8.4/en/innodb-deadlocks.html)。
+- [ ] **6. 清查裸快照「先读后写」，根除丢失更新（`P4`）**：审计扣款、配额与库存代码。判据：不要在不加锁 `SELECT` 后直接 `UPDATE SET bal = <常量>`；统一改为原子条件 `UPDATE ... SET bal = bal - ? WHERE id = ? AND bal >= ?`（验 `affected_rows == 1`）或版本号 CAS `WHERE id = ? AND ver = ?`。
+- [ ] **7. 封堵跨行写偏序（`A5B`）并配齐 `40001` 重试**：审计排班、幂等键与共享授信约束。判据：启用 PG/CRDB `SERIALIZABLE`（SSI）或锁汇总父行锚点，客户端捕获 `SQLSTATE 40001` 做 `5–50 ms` 随机退避整事务重试 [[18]](https://www.vldb.org/pvldb/vol5/p1850_danrkports_vldb2012.pdf) [[21]](https://stripe.com/blog/idempotency)。
+- [ ] **8. 巡检清理悬停长事务与孤儿连接**：查 PG `pg_stat_activity`（按 `xact_start` 升序）与 MySQL `information_schema.innodb_trx`。判据：清理超 `60 s` 的 `idle in transaction` 会话；MySQL 强杀前先查 `trx_rows_modified`，若已改百万行需防范同步 Undo 回滚 I/O 冲高。
+- [ ] **9. 固化空闲事务自动断连护栏**：核查 PG `idle_in_transaction_session_timeout`（日志/监控常简记为 `idle_in_transaction_timeout`）[[11]](https://www.postgresql.org/docs/17/runtime-config-client.html)。判据：设为 `60s`，且不要在 `BEGIN ... COMMIT` 内发起外部 RPC/HTTP 调用。
 - [ ] **10. 盯紧 InnoDB `History List Length`（HLL）水位**：采集 `trx_rseg_history_len` [[9]](https://dev.mysql.com/doc/refman/8.4/en/innodb-purge-configuration.html)。判据：稳态应保持 `HLL < 10万`（`100,000`，理想 `< 10,000`），破 `100` 万（`1,000,000`）立即清长 `ReadView` 并调优 `innodb_purge_threads`（`4–8`）。
 - [ ] **11. 清理钉死 `OldestXmin` 的废弃复制槽与悬挂 `2PC`**：查 `pg_replication_slots` 与 `pg_prepared_xacts` [[10]](https://www.postgresql.org/docs/17/routine-vacuuming.html) [[23]](https://aws.amazon.com/blogs/database/understanding-autovacuum-in-amazon-rds-for-postgresql-environments/)。判据：对 `active = false` 且 `xmin` 非空的僵尸槽执行 `pg_drop_replication_slot()`（并配 `max_slot_wal_keep_size`），对超 `5 min` 孤儿预备事务执行 `ROLLBACK PREPARED`。
 - [ ] **12. 治理死元组 `n_dead_tup` 与 `fillfactor=80` 保 HOT 更新**：查 `pg_stat_user_tables` 死元组占比与 `n_tup_hot_upd / n_tup_upd` [[8]](https://www.postgresql.org/docs/17/storage-hot.html)。判据：大表死元组率 `> 20%` 时将 `autovacuum_vacuum_scale_factor` 调至 `0.01–0.02`；非索引列高频更新表若 HOT 率 `< 80%`，设 `fillfactor=80` 并用 `pg_repack` 在线重整物理页。
@@ -250,7 +252,7 @@ MySQL 官方与生产案例库多次记录大促洪峰下的间隙锁雪崩 [[12
 
 [1] Hal Berenson, Phil Bernstein, Jim Gray, Jim Melton, Elizabeth O'Neil & Patrick O'Neil. A Critique of ANSI SQL Isolation Levels. Proceedings of ACM SIGMOD '95 (1995) [https://dl.acm.org/doi/10.1145/223784.223785](https://dl.acm.org/doi/10.1145/223784.223785)
 
-[2] Atul Adya, Barbara Liskov & Patrick O'Neil. Generalized Isolation Level Definitions. Proceedings of IEEE ICDE 2000 (2000) [https://pmg.csail.mit.edu/papers/icde00.pdf](https://pmg.csail.mit.edu/papers/icde00.pdf)
+[2] Atul Adya, Barbara Liskov & Patrick O'Neil. Generalized Isolation Level Definitions. Proceedings of IEEE ICDE 2000 (2000) [https://doi.org/10.1109/ICDE.2000.839388](https://doi.org/10.1109/ICDE.2000.839388)
 
 [3] Oracle Corporation. MySQL 8.4 Reference Manual: Section 17.7.2.1 Transaction Isolation Levels (2024) [https://dev.mysql.com/doc/refman/8.4/en/innodb-transaction-isolation-levels.html](https://dev.mysql.com/doc/refman/8.4/en/innodb-transaction-isolation-levels.html)
 
@@ -260,39 +262,39 @@ MySQL 官方与生产案例库多次记录大促洪峰下的间隙锁雪崩 [[12
 
 [6] Oracle Corporation. MySQL 8.4 Reference Manual: Section 17.3 InnoDB Multi-Versioning (2024) [https://dev.mysql.com/doc/refman/8.4/en/innodb-multi-versioning.html](https://dev.mysql.com/doc/refman/8.4/en/innodb-multi-versioning.html)
 
-[7] PostgreSQL Global Development Group. PostgreSQL 17 Documentation: Section 65.6 Database Page Layout (2024) [https://www.postgresql.org/docs/17/storage-page-layout.html](https://www.postgresql.org/docs/17/storage-page-layout.html)
+[7] PostgreSQL Global Development Group. PostgreSQL 17 Documentation: Database Page Layout (2024) [https://www.postgresql.org/docs/17/storage-page-layout.html](https://www.postgresql.org/docs/17/storage-page-layout.html)
 
-[8] PostgreSQL Global Development Group. PostgreSQL 17 Documentation: Section 65.7 Heap-Only Tuples (HOT) (2024) [https://www.postgresql.org/docs/17/storage-hot.html](https://www.postgresql.org/docs/17/storage-hot.html)
+[8] PostgreSQL Global Development Group. PostgreSQL 17 Documentation: Heap-Only Tuples (HOT) (2024) [https://www.postgresql.org/docs/17/storage-hot.html](https://www.postgresql.org/docs/17/storage-hot.html)
 
 [9] Oracle Corporation. MySQL 8.4 Reference Manual: Section 17.8.9 Purge Configuration (2024) [https://dev.mysql.com/doc/refman/8.4/en/innodb-purge-configuration.html](https://dev.mysql.com/doc/refman/8.4/en/innodb-purge-configuration.html)
 
-[10] PostgreSQL Global Development Group. PostgreSQL 17 Documentation: Section 24.1.5 Preventing Transaction ID Wraparound Failures & Routine Vacuuming (2024) [https://www.postgresql.org/docs/17/routine-vacuuming.html](https://www.postgresql.org/docs/17/routine-vacuuming.html)
+[10] PostgreSQL Global Development Group. PostgreSQL 17 Documentation: Preventing Transaction ID Wraparound Failures & Routine Vacuuming (2024) [https://www.postgresql.org/docs/17/routine-vacuuming.html](https://www.postgresql.org/docs/17/routine-vacuuming.html)
 
-[11] PostgreSQL Global Development Group. PostgreSQL 17 Documentation: Section 19.11 Client Connection Defaults (`idle_in_transaction_session_timeout` & `lock_timeout`) (2024) [https://www.postgresql.org/docs/17/runtime-config-client.html](https://www.postgresql.org/docs/17/runtime-config-client.html)
+[11] PostgreSQL Global Development Group. PostgreSQL 17 Documentation: Client Connection Defaults (2024) [https://www.postgresql.org/docs/17/runtime-config-client.html](https://www.postgresql.org/docs/17/runtime-config-client.html)
 
-[12] Oracle Corporation. MySQL 8.4 Reference Manual: Section 17.7.1 InnoDB Locking (Record, Gap, Next-Key, and Insert Intention Locks) (2024) [https://dev.mysql.com/doc/refman/8.4/en/innodb-locking.html](https://dev.mysql.com/doc/refman/8.4/en/innodb-locking.html)
+[12] Oracle Corporation. MySQL 8.4 Reference Manual: Section 17.7.1 InnoDB Locking (2024) [https://dev.mysql.com/doc/refman/8.4/en/innodb-locking.html](https://dev.mysql.com/doc/refman/8.4/en/innodb-locking.html)
 
 [13] Oracle Corporation. MySQL 8.4 Reference Manual: Section 17.7.3 Locks Set by Different SQL Statements in InnoDB (2024) [https://dev.mysql.com/doc/refman/8.4/en/innodb-locks-set.html](https://dev.mysql.com/doc/refman/8.4/en/innodb-locks-set.html)
 
-[14] Oracle Corporation. MySQL 8.4 Reference Manual: Section 17.7.5 Deadlocks in InnoDB & Deadlock Detection (2024) [https://dev.mysql.com/doc/refman/8.4/en/innodb-deadlocks.html](https://dev.mysql.com/doc/refman/8.4/en/innodb-deadlocks.html)
+[14] Oracle Corporation. MySQL 8.4 Reference Manual: Section 17.7.5 Deadlocks in InnoDB (2024) [https://dev.mysql.com/doc/refman/8.4/en/innodb-deadlocks.html](https://dev.mysql.com/doc/refman/8.4/en/innodb-deadlocks.html)
 
-[15] Oracle Corporation. MySQL 8.4 Reference Manual: Section 29.12.12 Performance Schema Lock Tables (`data_locks` and `data_lock_waits`) (2024) [https://dev.mysql.com/doc/refman/8.4/en/performance-schema-lock-tables.html](https://dev.mysql.com/doc/refman/8.4/en/performance-schema-lock-tables.html)
+[15] Oracle Corporation. MySQL 8.4 Reference Manual: Section 29.12.12 Performance Schema Lock Tables (2024) [https://dev.mysql.com/doc/refman/8.4/en/performance-schema-lock-tables.html](https://dev.mysql.com/doc/refman/8.4/en/performance-schema-lock-tables.html)
 
-[16] PostgreSQL Global Development Group. PostgreSQL 17 Documentation: Section 27.2 Viewing Locks & `pg_blocking_pids` (2024) [https://www.postgresql.org/docs/17/monitoring-stats.html](https://www.postgresql.org/docs/17/monitoring-stats.html)
+[16] PostgreSQL Global Development Group. PostgreSQL 17 Documentation: Monitoring Database Activity (2024) [https://www.postgresql.org/docs/17/monitoring-stats.html](https://www.postgresql.org/docs/17/monitoring-stats.html)
 
 [17] Michael J. Cahill, Uwe Röhm & Alan D. Fekete. Serializable Isolation for Snapshot Databases. ACM Transactions on Database Systems (TODS), Vol. 34, No. 4 (2009) [https://dl.acm.org/doi/10.1145/1620585.1620587](https://dl.acm.org/doi/10.1145/1620585.1620587)
 
 [18] Dan R. K. Ports & Kevin Grittner. Serializable Snapshot Isolation in PostgreSQL. Proceedings of the VLDB Endowment, Vol. 5, No. 12 (2012) [https://www.vldb.org/pvldb/vol5/p1850_danrkports_vldb2012.pdf](https://www.vldb.org/pvldb/vol5/p1850_danrkports_vldb2012.pdf)
 
-[19] Cockroach Labs. CockroachDB Architecture: Transaction Layer & Serializable Isolation (2024) [https://www.cockroachlabs.com/docs/stable/architecture/transaction-layer](https://www.cockroachlabs.com/docs/stable/architecture/transaction-layer)
+[19] Cockroach Labs. CockroachDB Architecture: Transaction Layer (2024) [https://docs.cockroachlabs.com/docs/stable/architecture/transaction-layer](https://docs.cockroachlabs.com/docs/stable/architecture/transaction-layer)
 
-[20] Kyle Kingsbury. Jepsen: Consistency Models — Snapshot Isolation, Repeatable Read, and Strict Serializable (2020) [https://jepsen.io/consistency](https://jepsen.io/consistency)
+[20] Kyle Kingsbury. Jepsen: Consistency Models (2020) [https://jepsen.io/consistency](https://jepsen.io/consistency)
 
-[21] Brandur Leach. Implementing Stripe-like Idempotency Keys in Postgres (`SERIALIZABLE` Isolation & `40001` Retries) (Stripe Engineering Blog, 2017) [https://stripe.com/blog/idempotency](https://stripe.com/blog/idempotency)
+[21] Brandur Leach. Implementing Stripe-like Idempotency Keys in Postgres (Stripe Engineering Blog, 2017) [https://stripe.com/blog/idempotency](https://stripe.com/blog/idempotency)
 
-[22] David Cramer. Transaction ID Wraparound in Postgres (Long Snapshots, Autovacuum Starvation & MVCC Horizon Outage) (Sentry Engineering Blog, 2015) [https://blog.sentry.io/transaction-id-wraparound-in-postgres/](https://blog.sentry.io/transaction-id-wraparound-in-postgres/)
+[22] David Cramer. Transaction ID Wraparound in Postgres (Sentry Engineering Blog, 2015) [https://blog.sentry.io/transaction-id-wraparound-in-postgres/](https://blog.sentry.io/transaction-id-wraparound-in-postgres/)
 
-[23] Sami Imseih & AWS Database Team. Understanding Autovacuum and MVCC Dead Tuple Bloat in Amazon RDS for PostgreSQL Environments (AWS Database Blog, 2021) [https://aws.amazon.com/blogs/database/understanding-autovacuum-in-amazon-rds-for-postgresql-environments/](https://aws.amazon.com/blogs/database/understanding-autovacuum-in-amazon-rds-for-postgresql-environments/)
+[23] Sami Imseih. Understanding Autovacuum in Amazon RDS for PostgreSQL Environments (AWS Database Blog, 2021) [https://aws.amazon.com/blogs/database/understanding-autovacuum-in-amazon-rds-for-postgresql-environments/](https://aws.amazon.com/blogs/database/understanding-autovacuum-in-amazon-rds-for-postgresql-environments/)
 
 ---
 

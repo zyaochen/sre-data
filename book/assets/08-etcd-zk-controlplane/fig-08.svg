@@ -27,12 +27,12 @@
 <rect x="612" y="128" width="256" height="186" rx="12" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="milestone"/>
 <circle cx="740" cy="342" r="7" fill="#F54A45" stroke="#FFFFFF" stroke-width="2"/>
 <text x="628" y="156.6" font-size="13" fill="#D83931" font-weight="bold">2020-11</text>
-<text x="628" y="184.1" font-size="16" fill="#1F2329" font-weight="bold">Cloudflare 控制面延迟</text>
-<text x="628" y="209.1" font-size="16" fill="#1F2329" font-weight="bold">连锁故障</text>
-<text x="628" y="230.6" font-size="13" fill="#646A73">网络拥塞与底层 I/O 抖动拖慢控制</text>
-<text x="628" y="250.6" font-size="13" fill="#646A73">面状态同步</text>
-<text x="628" y="270.6" font-size="13" fill="#646A73">重试风暴加剧主节点负载，印证控</text>
-<text x="628" y="290.6" font-size="13" fill="#646A73">制面限流与隔离关键性</text>
+<text x="628" y="184.1" font-size="16" fill="#1F2329" font-weight="bold">Cloudflare 局部断连级</text>
+<text x="628" y="209.1" font-size="16" fill="#1F2329" font-weight="bold">联故障</text>
+<text x="628" y="230.6" font-size="13" fill="#646A73">交换机 6 分钟局部故障令 etcd 选主</text>
+<text x="628" y="250.6" font-size="13" fill="#646A73">活锁退化只读</text>
+<text x="628" y="270.6" font-size="13" fill="#646A73">触发下游数据库误切主与全从库重</text>
+<text x="628" y="290.6" font-size="13" fill="#646A73">建，控制面降级 6h33m</text>
 <line x1="1020" y1="334" x2="1020" y2="314" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
 <rect x="892" y="128" width="256" height="186" rx="12" fill="#E4FAE1" stroke="#34C724" stroke-width="2" data-role="milestone"/>
 <circle cx="1020" cy="342" r="13" fill="#E4FAE1" stroke="#8EE085" stroke-width="1"/>

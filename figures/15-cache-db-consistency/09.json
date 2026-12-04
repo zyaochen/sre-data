@@ -32,7 +32,7 @@
         "tone": "base",
         "children": [
           { "label": "批量 TTL 同刻过期", "sub": "注入 10%–20% 随机抖动打散" },
-          { "label": "单热 Key 失效击穿", "sub": "启用 Singleflight 或 10 ms Lease" }
+          { "label": "单热 Key 失效击穿", "sub": "启用 Singleflight 或 10 s Lease" }
         ]
       }
     ]

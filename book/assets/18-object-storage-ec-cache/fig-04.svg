@@ -50,5 +50,5 @@
 <text x="190" y="615.5" font-size="13" fill="#1F2329">命中</text>
 <polyline points="180,624 1008,624" fill="none" stroke="#8F959E" stroke-width="2"/>
 <polygon points="1008,618 1018,624 1008,630" fill="#8F959E"/>
-<text x="40" y="678" font-size="12" fill="#646A73" data-role="source">来源：AWS S3 Strong Consistency 架构说明与 SOSP 2023 ShardStore 论文</text>
+<text x="40" y="678" font-size="12" fill="#646A73" data-role="source">来源：AWS S3 Strong Consistency 架构说明与 SOSP 2021 ShardStore 论文</text>
 </svg>

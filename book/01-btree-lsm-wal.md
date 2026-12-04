@@ -1,18 +1,18 @@
 # DATA-01｜存储引擎｜B+Tree 与 LSM-Tree 物理解剖：页分裂、WAL/fsync 持久性契约与写放大
 
-> **一句话**：UUID 主键写吞吐腰斩、NVMe 寿命提前耗尽、双 `1` 下单连接 TPS 跌至百位、内核吞掉 `fsync` 报错酿成坏块——这些线上怪象本质都是内存缓冲、预写日志刷盘屏障与磁盘有序结构在读写放大、空间开销与持久契约间的物理交换。
+> **一句话**：UUID 主键写吞吐减半、NVMe 寿命提前耗尽、双 `1` 下单连接 TPS 跌至百位、内核吞掉 `fsync` 报错酿成坏块——这些线上怪象本质都是内存缓冲、预写日志刷盘屏障与磁盘有序结构在读写放大、空间开销与持久契约间的物理交换。
 >
-> 🎯 **这篇文档解决什么问题**：线上存储常撞见四类反直觉现场——「磁盘带宽仅用两成，随机插入延迟却飙升十倍且表体积翻倍」、「启用 `mmap` 或默认页缓存后，实例在高压回写时卡死甚至被 `SIGBUS` 杀进程」、「为保吞吐把 `innodb_flush_log_at_trx_commit` 改 `2` 或关掉 `full_page_writes`，宿主机掉电重启后整库坏页无法拉起」、「RocksDB 前期写入飞快，数小时后刷屏 `Stalling writes` 吞吐归零」。本篇从磁盘字节布局出发，把 B+Tree、LSM-Tree、WAL 组提交与内核 I/O 路径还原成可测量、可复算的工程模型。
+> 🎯 **这篇文档解决什么问题**：线上存储常撞见四类反直觉现场——「磁盘带宽仅用两成，随机插入延迟却上升十倍且表体积翻倍」、「启用 `mmap` 或默认页缓存后，实例在高压回写时卡死甚至被 `SIGBUS` 杀进程」、「为保吞吐把 `innodb_flush_log_at_trx_commit` 改 `2` 或关掉 `full_page_writes`，宿主机掉电重启后整库坏页无法拉起」、「RocksDB 前期写入飞快，数小时后刷屏 `Stalling writes` 吞吐归零」。本篇从磁盘字节布局出发，把 B+Tree、LSM-Tree、WAL 组提交与内核 I/O 路径还原成可测量、可复算的工程模型。
 >
-> 使用方式：第 1 章拆解 InnoDB `16 KiB` 聚簇页与 PostgreSQL `8 KiB` 堆页布局、扇出算术、随机页分裂与半页写防护；第 2 章剖析 LSM-Tree 的 `MemTable`、多层 `SSTable` 与 Bloom 点查算术；第 3 章量化 Leveled/Tiered 写放大（WAF）并推导双 `1` 组提交吞吐；第 4 章对比 `Buffered I/O`、`mmap` 与 `O_DIRECT` 及 `fsync` `EIO` 陷阱；第 5 章复盘三起公开事故。值班排障可直接翻至第 6 章执行 12 项量化 Runbook。文中公开数据核对于 2026 年 12 月。
+> 使用方式：第 1 章拆解 InnoDB `16 KiB` 聚簇页与 PostgreSQL `8 KiB` 堆页布局、扇出算术、随机页分裂与半页写防护；第 2 章剖析 LSM-Tree 的 `MemTable`、多层 `SSTable` 与 Bloom 点查算术；第 3 章量化 Leveled/Tiered 写放大（WAF）并推导双 `1` 组提交吞吐；第 4 章对比 `Buffered I/O`、`mmap` 与 `O_DIRECT` 及 `fsync` `EIO` 陷阱；第 5 章复盘三起存储故障案例。值班排障可直接翻至第 6 章执行 12 项量化 Runbook。文中公开数据核对于 2026 年 12 月。
 
 ## 导读 · 先给结论
 
 - **B+Tree 靠高扇出把亿级点查锁在 `4` 层内，代价是无序主键引发 `50%` 页分裂与双写放大**。单行 `200 B`、填充率 `0.7` 下，`1` 亿行 InnoDB `16 KiB` 页扇出 `477`、树高 `4` 层，内部页仅占 `0.06 GiB` 内存 [[1]](https://doi.org/10.1145/356770.356776) [[3]](https://dev.mysql.com/doc/refman/8.4/en/innodb-disk-structures.html)；但 `UUIDv4` 随机插入反复劈开满页，叠加跨 `4 KiB` 原子块边界的 `2×16 KiB` Doublewrite 或 `8 KiB` `full_page_writes` 防护，单次 `200 B` 修改会放大为数十 KiB 盘写 [[4]](https://www.postgresql.org/docs/17/storage-page-layout.html)。
 - **LSM-Tree 把随机写拉直为 `WAL + MemTable` 顺序流，代价转嫁给后台合并与多层点查**。`64 MiB` `SkipList` 冻结刷入 `L0` 后，默认 `4` 个 `L0` SSTable 键区间重叠 [[7]](https://doi.org/10.1007/s002360050048) [[8]](https://github.com/facebook/rocksdb/wiki/RocksDB-Overview)；`1%` 误判率 Bloom 过滤器（`9.59 bits/key`，工程常取 `10 bits`）可挡掉 `99%` 不存在键空读，而无前缀范围扫描仍需多路归并。
-- **RUM 猜想限定读、写、空间最多优化两项：Leveled 用 `32.0x` 写放大换 `1.11x` 空间，Tiered 用 `10.0x` 空间换 `5.0x` 写放大**。在 $`L=4`$、层比 $`T=10`$ 含 `1.0x` WAL 时，Leveled 跨层十倍重排最坏写放大达 `32.0x`，易加速 SSD 磨损或触发 `L0 >= 20` 停写；Size-Tiered 写放大仅 `5.0x`，却需预留 `10.0x` 峰值空间 [[10]](https://doi.org/10.1145/3003665.3003670)。
+- **RUM 猜想限定读、写、空间最多优化两项：Leveled 用 `32.0x` 写放大换 `1.11x` 空间，Tiered 用 `10.0x` 空间换 `5.0x` 写放大**。在 $`L=4`$、层比 $`T=10`$ 含 `1.0x` WAL 时，Leveled 跨层十倍重排最坏写放大达 `32.0x`，易加速 SSD 磨损或触发 `L0 >= 20` 停写；Size-Tiered 写放大仅 `5.0x`，却需预留 `10.0x` 峰值空间 [[10]](https://doi.org/10.5441/002/edbt.2016.42)。
 - **崩溃不丢单的物理判据是日志 LSN 经 `fdatasync` 穿透易失缓存，吞吐靠组提交线性挽回**。按 ARIES 规则，脏页落盘前对应 Redo 必须先持久化 [[14]](https://doi.org/10.1145/128765.128770)；在 `2.0 ms` `fsync` 云盘上，串行上限仅 `500 TPS`，而 MySQL 双 `1` 三阶段队列将 `32` 笔并发事务合并进单次 `fdatasync()`，零丢数下吞吐可达 `16000 TPS`（WAL 带宽 `7.81 MiB/s`）。
-- **自管缓冲池引擎应首选 `O_DIRECT`，严防超内存 `mmap` 抖动与 `fsync` `EIO` 静默坏块**。`Buffered I/O` 造成 `2x` 双重驻留与 `dirty_ratio` 阻塞；`mmap` 纵容 OS 偷刷未持久 WAL 的脏页，超内存时更因 `TLB Shootdown` 使吞吐跌至 `1/10` [[18]](https://db.cs.cmu.edu/mmap-cidr2022/)；旧内核在页缓存回写报 `EIO` 后清零脏位，重调 `fsync` 反回成功，直接酿成 2018 年 PostgreSQL `fsyncgate` 事故 [[20]](https://lwn.net/Articles/752063/)。
+- **自管缓冲池引擎宜选用 `O_DIRECT`，规避超内存 `mmap` 抖动与 `fsync` `EIO` 静默坏块**。`Buffered I/O` 造成 `2x` 双重驻留与 `dirty_ratio` 阻塞；`mmap` 纵容 OS 偷刷未持久 WAL 的脏页，超内存时更因 `TLB Shootdown` 使吞吐降至 `1/10` [[18]](https://db.cs.cmu.edu/mmap-cidr2022/)；旧内核在页缓存回写报 `EIO` 后清零脏位，重调 `fsync` 反回成功，直接酿成 2018 年 PostgreSQL `fsyncgate` 事故 [[20]](https://lwn.net/Articles/752063/)。
 
 本篇把全书四个数据维度锚定到存储文件与块层交界：持久与事务压实 WAL 先行契约、组提交屏障、半页写修复与 `fsync` 错误处理；复制与共识拆解 Redo 与 Binlog 内部 XA 两阶段流水线；吞吐与放大复算页分裂、Leveled/Tiered 的 `WAF/RAF/SAF` 与 `L0` 停写水位；分片与恢复建立页面校验和（`data_checksums`）与检查点 LSN 边界。
 
@@ -24,7 +24,7 @@
 | 第 2 章 · LSM-Tree 顺序写 | LSM 如何消灭随机写？不存在的键为何拖慢读？ | `64 MiB` MemTable、`L0` 重叠、SSTable 块、Bloom 过滤 | `tools/arith.py bloom`、RocksDB `ldb` |
 | 第 3 章 · 写放大与组提交 | Leveled 为何写穿 SSD？双 `1` 怎样跑到万级 TPS？ | RUM 猜想、`WAF/SAF`、ARIES `WAL`、Flush/Sync/Commit | `tools/arith.py lsm_waf` / `wal_sync` |
 | 第 4 章 · 内核 I/O 路径 | 为何数据库不用 `mmap`？`fsync` 报错为何会丢数？ | `O_DIRECT`、双重缓存、TLB 风暴、`errseq_t`、`FUA` | `iostat -xz`、`smartctl`、`dmesg` |
-| 第 5–6 章 · 复盘与 Runbook | 遇到写停顿、坏页或丢单告警怎样十分钟内止血？ | 三起公开存储事故复盘 + 四路定界树 + 12 项核查表 | `SHOW ENGINE INNODB STATUS`、`psql` |
+| 第 5–6 章 · 复盘与 Runbook | 遇到写停顿、坏页或丢单告警怎样十分钟内止血？ | 三起存储故障复盘 + 四路定界树 + 12 项核查表 | `SHOW ENGINE INNODB STATUS`、`psql` |
 
 ## 第 1 章 · B+Tree 物理解剖：槽位页、扇出算术、随机页分裂与半页写防护
 
@@ -37,7 +37,7 @@
 ![InnoDB 16 KiB 聚簇页与 PostgreSQL 8 KiB 堆页各有取舍](assets/01-btree-lsm-wal/fig-02.svg)
 
 - **InnoDB 聚簇 B+Tree（索引组织表，IOT）**：默认页大小 `16 KiB` [[3]](https://dev.mysql.com/doc/refman/8.4/en/innodb-disk-structures.html)。表本身即按主键排序的 B+Tree，叶子页直接存放完整行（含 `6 B` 事务 ID 与 `7 B` 回滚指针），主键点查单次遍历即可取回整行。代价在于二级索引叶子页只存主键值：未覆盖查询需回聚簇树二次查找（回表），且若主键用 `36 B` 字符串 UUID，所有二级索引体积同步膨胀。
-- **PostgreSQL 堆表 + B+Tree（堆组织表，Heap）**：默认页大小 `8 KiB` [[4]](https://www.postgresql.org/docs/17/storage-page-layout.html)。行数据无序存于堆表，主键与二级索引地位平等，叶子载荷均为指向堆页槽位的 `6 B` 物理指针 `ctid`（`4 B` 块号 + `2 B` 偏移）。回表只需一次 `O(1)` 堆页直取，随机主键插入也在堆尾追加而仅分裂索引。但 PG 每次 `UPDATE` 都会写入带新 `ctid` 的新元组——一旦触碰任意索引列，表上所有二级索引均须追加新项（Uber 2016 年迁往 MySQL 复盘的核心痛点 [[21]](https://www.uber.com/blog/postgres-to-mysql-migration/)）；仅当不改索引列且同个 `8 KiB` 页尚有余量时，才走 HOT（Heap-Only Tuple） 页内链式跳转免除索引维护 [[4]](https://www.postgresql.org/docs/17/storage-page-layout.html)。
+- **PostgreSQL 堆表 + B+Tree（堆组织表，Heap）**：默认页大小 `8 KiB` [[4]](https://www.postgresql.org/docs/17/storage-page-layout.html)。行数据无序存于堆表，主键与二级索引地位平等，叶子载荷均为指向堆页槽位的 `6 B` 物理指针 `ctid`（`4 B` 块号 + `2 B` 偏移）。回表只需一次 `O(1)` 堆页直取，随机主键插入也在堆尾追加而仅分裂索引。但 PG 每次 `UPDATE` 都会写入带新 `ctid` 的新元组——一旦触碰任意索引列，表上所有二级索引均须追加新项（Uber 2016 年迁往 MySQL 复盘的核心痛点 [[21]](https://web.archive.org/web/20220629064234/https://eng.uber.com/postgres-to-mysql-migration/)）；仅当不改索引列且同个 `8 KiB` 页尚有余量时，才走 HOT（Heap-Only Tuple） 页内链式跳转免除索引维护 [[4]](https://www.postgresql.org/docs/17/storage-page-layout.html)。
 
 ### 1.2 1 亿行 B+Tree 扇出、树高与缓冲池内存算术（`tools/arith.py btree`）
 
@@ -57,7 +57,7 @@ fanout 238, leaf pages 3,571,429, height 4, internal RAM 0.11 GiB, disk read 500
 ```
 
 1. **亿行树高仅 `4` 层，非叶子路由页不足百余 MiB**：`16 KiB` 页扇出 `477`，内部页仅占 `0.06 GiB`；`8 KiB` 页扇出 `238`、叶子 `3,571,429` 页，树高同样 `4` 层、内部页仅 `0.11 GiB`，全部常驻缓冲池，主键点查最多 `1` 次随机读盘。
-2. **延迟拐点取决于热叶子集命中率而非总行数**：`1,754,386` 个 `16 KiB` 叶子页共 `26.77 GiB`。叶子命中率维持 `95%` 时，`10,000 QPS` 仅产生 `500.0 IOPS` 读盘；若全表随机扫穿大表令命中率跌至 `20%`，读盘立刻飙至 `8,000 IOPS`。
+2. **延迟拐点取决于热叶子集命中率而非总行数**：`1,754,386` 个 `16 KiB` 叶子页共 `26.77 GiB`。叶子命中率维持 `95%` 时，`10,000 QPS` 仅产生 `500.0 IOPS` 读盘；若全表随机扫穿大表令命中率跌至 `20%`，读盘随即升至 `8,000 IOPS`。
 
 ### 1.3 随机主键页分裂、填充率塌陷与半页写（Torn Page）防护机制
 
@@ -127,7 +127,7 @@ $ python3 tools/arith.py bloom 100000000 0.01
 
 ### 3.1 RUM 猜想与写放大（WAF）/ 空间放大（SAF）算术（`tools/arith.py lsm_waf`）
 
-SIGMOD 2016 RUM 猜想指出：读开销（RAF）、写开销（WAF）与空间开销（SAF）三者最多同时优化两项 [[10]](https://doi.org/10.1145/3003665.3003670)。设 LSM 共 $`L`$ 层、层间比 $`T=10`$、前台日志倍数 $`w_{\text{wal}}=1.0`$：
+EDBT 2016 RUM 猜想指出：读开销（RAF）、写开销（WAF）与空间开销（SAF）三者最多同时优化两项 [[10]](https://doi.org/10.5441/002/edbt.2016.42)。设 LSM 共 $`L`$ 层、层间比 $`T=10`$、前台日志倍数 $`w_{\text{wal}}=1.0`$：
 
 - **Leveled 归并**：数据写 `1.0x` WAL 与 `1.0x` Flush 后，每往下推一层最坏需读出下层重叠的 $`T`$ 倍文件重排写回；空间上仅上层留存约 $`1/(T-1)`$ 旧版本：
 
@@ -156,18 +156,18 @@ leveled WAF 42.0x / SAF 1.11x, tiered WAF 6.0x / SAF 10.0x
 
 ![Leveled 用 32.0x 写放大换 1.11x 空间，Tiered 恰好相反](assets/01-btree-lsm-wal/fig-05.svg)
 
-1. **Leveled 在典型 `L = 4` 层最坏 WAF 达 `32.0x`（`L = 5` 为 `42.0x`），换取 `1.11x` 紧凑空间**：`50 MiB/s` 随机更新可放大成 `1.6 GiB/s` 盘写，需开启 `level_compaction_dynamic_level_bytes=true` 压回 `10x–18x` [[11]](https://doi.org/10.1145/3483840)。当后台合并滞后时，RocksDB 在 `L0 >= 20` 触发限速减速、`36` 个文件彻底停写 [[22]](https://github.com/facebook/rocksdb/wiki/Write-Stalls)。
-2. **Size-Tiered 在 `L = 4` 层 WAF 仅 `5.0x`（`L = 2, 3, 5` 为 `3.0x, 4.0x, 6.0x`），但须守住 `50%` 磁盘余量红线**：因峰值空间放大达 `10.0x`，磁盘过半后大合并极易写满宕机。
+1. **Leveled 在典型 `L = 4` 层最坏 WAF 达 `32.0x`（`L = 5` 为 `42.0x`），换取 `1.11x` 紧凑空间**：`50 MiB/s` 随机更新可放大成 `1.6 GiB/s` 盘写，需开启 `level_compaction_dynamic_level_bytes=true` 压回 `10x–18x` [[11]](https://doi.org/10.1145/3483840)。当后台合并滞后时，RocksDB 在 `L0 >= 20` 触发限速减速、`36` 个文件挂起前台写入 [[22]](https://github.com/facebook/rocksdb/wiki/Write-Stalls)。
+2. **Size-Tiered 在 `L = 4` 层 WAF 仅 `5.0x`（`L = 2, 3, 5` 为 `3.0x, 4.0x, 6.0x`），但要留足 `50%` 磁盘余量**：因峰值空间放大达 `10.0x`，磁盘过半后大合并容易写满宕机。
 
 ### 3.2 ARIES 预写日志契约与刷盘持久矩阵
 
-按 ARIES 预写日志（WAL）规则 [[14]](https://doi.org/10.1145/128765.128770)：返回 `COMMIT` 前对应日志 LSN 必须落盘，且任何脏页在其 `Page LSN <= Flushed LSN` 之前严禁刷回磁盘。从 `write()` 到 NAND 颗粒之间隔着 OS 页缓存与磁盘易失 DRAM 缓存两道关卡 [[16]](https://www.usenix.org/conference/osdi14/technical-sessions/presentation/pillai) [[17]](https://www.usenix.org/conference/fast13/technical-sessions/presentation/zheng)，唯有调用 `fdatasync()` [[23]](https://man7.org/linux/man-pages/man2/fsync.2.html) 配合带掉电保护电容（PLP）的企业盘才能兑现 `RPO = 0` [[5]](https://www.postgresql.org/docs/17/wal.html) [[15]](https://dev.mysql.com/doc/refman/8.4/en/innodb-redo-log.html)：
+按 ARIES 预写日志（WAL）规则 [[14]](https://doi.org/10.1145/128765.128770)：返回 `COMMIT` 前对应日志 LSN 必须落盘，且任何脏页在其 `Page LSN <= Flushed LSN` 之前不得刷回磁盘。从 `write()` 到 NAND 颗粒之间隔着 OS 页缓存与磁盘易失 DRAM 缓存两道关卡 [[16]](https://www.usenix.org/conference/osdi14/technical-sessions/presentation/pillai) [[17]](https://www.usenix.org/conference/fast13/technical-sessions/presentation/zheng)，唯有调用 `fdatasync()` [[23]](https://man7.org/linux/man-pages/man2/fsync.2.html) 配合带掉电保护电容（PLP）的企业盘才能兑现 `RPO = 0` [[5]](https://www.postgresql.org/docs/17/wal.html) [[15]](https://dev.mysql.com/doc/refman/8.4/en/innodb-redo-log.html)：
 
 | 引擎与持久参数组合 | `COMMIT` 时动作 | `kill -9` | 整机掉电 / Panic | 适用场景 |
 |---|---|---|---|---|
 | MySQL `trx_commit=1` + `sync_binlog=1`（双 `1`） | Redo 与 Binlog 均 `fdatasync` | `0` 丢数 | `0` 丢数（需 PLP 盘） | 交易、核心元数据标准基线 |
 | MySQL `trx_commit=2` + `sync_binlog=0/1000` | 仅 `write()` 入页缓存，每秒刷盘 | `0` 丢数 | 丢约 `1 s` 且主从失步 | 非关键日志、临时导数 |
-| MySQL `trx_commit=0` | 留进程缓冲，每秒 `write+fsync` | 丢约 `1 s` | 丢约 `1 s` | 生产严禁用于在线库 |
+| MySQL `trx_commit=0` | 留进程缓冲，每秒 `write+fsync` | 丢约 `1 s` | 丢约 `1 s` | 不宜用于生产在线库 |
 | PG `synchronous_commit = on`（默认） | `XLogFlush` 推进并 `fdatasync` | `0` 丢数 | `0` 丢数 | 核心生产默认基线 |
 | PG `synchronous_commit = off` | 异步按 `200 ms` 周期刷 WAL | 丢 `≤ 600 ms` | 丢 `≤ 600 ms`（不坏页） | 高频埋点与遥测流水 |
 | RocksDB `WriteOptions::sync = false`（默认） | WAL 仅 `write()` 不调 `fsync` | `0` 丢数 | 丢失未刷页缓存尾巴 | 上层自带 Raft 刷盘或允许丢尾 |
@@ -212,26 +212,28 @@ Crotty、Leis 与 Pavlo 在 CIDR 2022 论文 [[18]](https://db.cs.cmu.edu/mmap-c
 ![O_DIRECT 自管缓冲池规避双重缓存与 mmap 缺页失控陷阱](assets/01-btree-lsm-wal/fig-08.svg)
 
 1. **`Buffered I/O`（经内核 Page Cache）**：自带缓冲池的引擎若走标准读写，同一页在用户态与内核态 `2x` 重复驻留；且内核脏页触及 `dirty_ratio` 时会触发同步回写阻塞前台写入。
-2. **`mmap` 内存映射**：埋有三大隐患 [[18]](https://db.cs.cmu.edu/mmap-cidr2022/)——其一，`kswapd` 可随时偷刷未落 WAL 的脏页，破坏 WAL 先行落盘契约（除非采用 LMDB/BoltDB 写时拷贝影子页）；其二，读坏块触发缺页异常时内核直抛 `SIGBUS` 杀进程；其三，工作集超出物理内存后，页框回收引发跨核 `TLB Shootdown` 中断风暴与页表锁争用，NVMe 随机读吞吐暴跌至 `O_DIRECT` 的 `1/10`。
-3. **`O_DIRECT` + 自管缓冲池（生产标准）**：InnoDB `innodb_flush_method = O_DIRECT` [[15]](https://dev.mysql.com/doc/refman/8.4/en/innodb-redo-log.html) 与 RocksDB `use_direct_io_for_flush_and_compaction = true` 让对齐块直走 DMA，实现 `0` 内核数据页缓存，将 `70%–80%` 内存交由感知冷热链表的引擎缓冲池按 `LSN` 严控刷脏。
+2. **`mmap` 内存映射**：埋有三大隐患 [[18]](https://db.cs.cmu.edu/mmap-cidr2022/)——其一，`kswapd` 可随时偷刷未落 WAL 的脏页，破坏 WAL 先行落盘契约（除非采用 LMDB/BoltDB 写时拷贝影子页）；其二，读坏块触发缺页异常时内核直抛 `SIGBUS` 杀进程；其三，工作集超出物理内存后，页框回收引发跨核 `TLB Shootdown` 中断风暴与页表锁争用，NVMe 随机读吞吐降至 `O_DIRECT` 的 `1/10`。
+3. **`O_DIRECT` + 自管缓冲池（生产标准）**：InnoDB `innodb_flush_method = O_DIRECT` [[15]](https://dev.mysql.com/doc/refman/8.4/en/innodb-redo-log.html) 与 RocksDB `use_direct_io_for_flush_and_compaction = true` 让对齐块直走 DMA，实现 `0` 内核数据页缓存，将 `70%–80%` 内存交由感知冷热链表的引擎缓冲池按 `LSN` 管控刷脏。
 
 ### 4.2 `fsync` 失败后重试反而返回 `0`？`EIO` 状态清除与 `PANIC` 保命法则
 
-在 `Buffered I/O` 下调用 `fsync(fd)` 收到 `-1 (EIO)` 后睡眠重试，第二次往往返回 `0 (OK)`——但那批脏页早已被丢弃，磁盘仍是旧数据。 USENIX ATC 2020 研究 [[19]](https://www.usenix.org/conference/atc20/presentation/rebello) 与 LWN `fsyncgate` 报道 [[20]](https://lwn.net/Articles/752063/) 揭示：旧内核（`< 4.13`）在回写遭遇 `EIO` 时会直接清除页 `Dirty` 位并清零错误状态，导致重调 `fsync` 因无脏页而误返 `0`；即便 `4.13+` 引入 `errseq_t` 游标，新打开的文件描述符仍可能漏报前序后台回写失败 [[24]](https://wiki.postgresql.org/wiki/Fsync_Errors)。因此 PostgreSQL `12+` 确立铁律：`fsync` 报 `EIO` 绝不原地重试，立即触发 `PANIC` 停库，清空不可信页缓存后从上一检查点重放 WAL 恢复 [[24]](https://wiki.postgresql.org/wiki/Fsync_Errors)；而 `O_DIRECT` 写入不经异步页缓存，坏块当场在 `pwrite()` 同步报错。
+在 `Buffered I/O` 下调用 `fsync(fd)` 收到 `-1 (EIO)` 后睡眠重试，第二次往往返回 `0 (OK)`——但那批脏页早已被丢弃，磁盘仍是旧数据。USENIX ATC 2020 研究 [[19]](https://www.usenix.org/conference/atc20/presentation/rebello) 与 LWN `fsyncgate` 报道 [[20]](https://lwn.net/Articles/752063/) 揭示：旧内核（`< 4.13`）在回写遭遇 `EIO` 时会直接清除页 `Dirty` 位并清零错误状态，导致重调 `fsync` 因无脏页而误返 `0`；即便 `4.13+` 引入 `errseq_t` 游标，新打开的文件描述符仍可能漏报前序后台回写失败 [[24]](https://wiki.postgresql.org/wiki/Fsync_Errors)。因此 PostgreSQL `12+` 确立默认保护机制：`fsync` 报 `EIO` 不再原地重试，直接触发 `PANIC` 停库，清空不可信页缓存后从上一检查点重放 WAL 恢复 [[24]](https://wiki.postgresql.org/wiki/Fsync_Errors)；而 `O_DIRECT` 写入不经异步页缓存，坏块当场在 `pwrite()` 同步报错。
 
-## 第 5 章 · 三起公开存储引擎生产故障复盘
+## 第 5 章 · 三起存储引擎故障复盘
 
-### 5.1 事故一：2018 年 PostgreSQL `fsyncgate` 静默坏块危机（`Buffered I/O` 重试吞 `EIO`）
+> 说明：5.1（2018 年 PostgreSQL `fsyncgate`）与 5.2（2016 年 Uber Postgres 迁 MySQL 工程报告，其中 `UUIDv4` 页分裂段为引擎机制延伸）为公开报告，细节以引用原文为准；5.3 按 RocksDB 与 CIDR 2022 文献描述的机制构造，场景与数字为示意。
+
+### 5.1 2018 年 PostgreSQL `fsyncgate` 静默坏块事件（`Buffered I/O` 重试吞 `EIO`）
 
 故障现场与根因：2018 年用户报告生产 PG 在存储卷短暂报错恢复后未宕机，数天后陆续爆出索引错乱与坏块 [[20]](https://lwn.net/Articles/752063/)。根因是 Checkpointer 通过 `Buffered I/O` 刷脏并在首次 `fsync` 报 `EIO` 后于下一轮重试；内核早在首次报错时清除了 `8 KiB` 页的 `Dirty` 位，第二次 `fsync` 误返 `0`，骗过引擎推进检查点并回收了救命的旧 WAL 段 [[19]](https://www.usenix.org/conference/atc20/presentation/rebello)。修复：全版本默认 `data_sync_retry = off`（遇 `EIO` 直接 `PANIC` 重放 WAL），并推广 `data_checksums` 页面校验和拦截静默损坏 [[24]](https://wiki.postgresql.org/wiki/Fsync_Errors)。
 
-### 5.2 事故二：Uber 高频行更新下的二级索引写放大与无序主键分裂风暴
+### 5.2 Uber 高频行更新下的二级索引写放大与无序主键分裂
 
-故障现场与根因：2016 年 Uber 披露其核心行程库在高频更新非主键字段时遭遇磁盘 IOPS 打满与复制延迟雪崩 [[21]](https://www.uber.com/blog/postgres-to-mysql-migration/)。PG 堆表挂有多个二级索引时，只要 `UPDATE` 改动任一索引列或 `8 KiB` 页满无法走 `HOT`，就必须生成新 `ctid` 并向全部二级索引插入新指针 [[4]](https://www.postgresql.org/docs/17/storage-page-layout.html)；而迁入 InnoDB 聚簇表虽解耦了非关联二级索引，但若误用无序 `UUIDv4` 主键，又会陷入 `50%` 页分裂与 `2×16 KiB` Doublewrite 随机刷脏 [[3]](https://dev.mysql.com/doc/refman/8.4/en/innodb-disk-structures.html)。修复：PG 高频更新表调低 `fillfactor = 80` 提升 `HOT` 比例；InnoDB 聚簇表统一改用自增 ID 或 `UUIDv7` [[6]](https://datatracker.ietf.org/doc/html/rfc9562)。
+故障现场与根因：2016 年 Uber 披露其核心行程库在高频更新非主键字段时遭遇磁盘 IOPS 打满与复制延迟上升 [[21]](https://web.archive.org/web/20220629064234/https://eng.uber.com/postgres-to-mysql-migration/)。PG 堆表挂有多个二级索引时，只要 `UPDATE` 改动任一索引列或 `8 KiB` 页满无法走 `HOT`，就会生成新 `ctid` 并向全部二级索引插入新指针 [[4]](https://www.postgresql.org/docs/17/storage-page-layout.html)；而迁入 InnoDB 聚簇表虽解耦了非关联二级索引，但若误用无序 `UUIDv4` 主键，又会陷入 `50%` 页分裂与 `2×16 KiB` Doublewrite 随机刷脏 [[3]](https://dev.mysql.com/doc/refman/8.4/en/innodb-disk-structures.html)。修复：PG 高频更新表调低 `fillfactor = 80` 提升 `HOT` 比例；InnoDB 聚簇表统一改用自增 ID 或 `UUIDv7` [[6]](https://datatracker.ietf.org/doc/html/rfc9562)。
 
-### 5.3 事故三：RocksDB `L0` 合并失速写停顿与超内存 `mmap` 缺页雪崩
+### 5.3 RocksDB `L0` 合并失速写停顿与超内存 `mmap` 缺页退化
 
-故障现场：在大规模 KV 与时序生产实践中（见 Meta RocksDB 总结 [[11]](https://doi.org/10.1145/3483840) 及 CIDR 2022 剖析 [[18]](https://db.cs.cmu.edu/mmap-cidr2022/)），批量导数数小时后常现两类断崖故障：一是 RocksDB 刷屏 `Stalling writes because we have 20 level-0 files`，写入 P99 从 `2 ms` 飙至数秒甚至卡死；二是开 `allow_mmap_reads=true` 的实例在数据量越过 `128 GiB` 内存后，CPU `%sys` 飙超 `80%`，读吞吐暴跌十倍。
+故障现场：在大规模 KV 与时序生产负载下（机制见 Meta RocksDB 总结 [[11]](https://doi.org/10.1145/3483840) 及 CIDR 2022 剖析 [[18]](https://db.cs.cmu.edu/mmap-cidr2022/)），批量导数数小时后容易出现两类性能退化：一是 RocksDB 刷屏 `Stalling writes because we have 20 level-0 files`，写入 P99 从 `2 ms` 升至数秒甚至挂起；二是开 `allow_mmap_reads=true` 的实例在数据量越过 `128 GiB` 内存后，CPU `%sys` 升至 `80%` 以上，读吞吐降至十分之一。
 
 根因链条：前者源于前台突发导数速率超越了后台 `max_background_jobs`（旧配置常仅 `2–4` 线程）的 `32.0x` Leveled 归并消化上限，导致 `64 MiB` `MemTable` 刷出的 `L0` 文件一路越过 `20` 减速线直至撞上 `36` 停写红线 [[22]](https://github.com/facebook/rocksdb/wiki/Write-Stalls)；后者则是工作集溢出 RAM 后，多线程并发访问 `mmap` 映射的 SSTable 频繁触发缺页中断与 `kswapd` 页框回收，全核陷入跨核 `TLB Shootdown` IPI 风暴与页表锁互斥 [[18]](https://db.cs.cmu.edu/mmap-cidr2022/)。
 
@@ -243,18 +245,18 @@ Crotty、Leis 与 Pavlo 在 CIDR 2022 论文 [[18]](https://db.cs.cmu.edu/mmap-c
 
 ![存储引擎写停顿、丢数与坏页告警的四路定界树](assets/01-btree-lsm-wal/fig-09.svg)
 
-- [ ] **1. 核查 MySQL 双 `1` 与 PostgreSQL 同步提交持久契约**：执行 `SHOW VARIABLES WHERE Variable_name IN ('innodb_flush_log_at_trx_commit', 'sync_binlog');` 或 `psql -c "SHOW synchronous_commit; SHOW wal_sync_method;"`。判据：核心库必须满足 `trx_commit=1` 且 `sync_binlog=1`（PG 为 `synchronous_commit=on` 且 `fdatasync`）；发现被临时改成 `0/2` 须立即评估掉电丢数窗口并排期切回双 `1`。
-- [ ] **2. 审计半页写（Torn Page）防护开关**：MySQL 核对 `SELECT @@innodb_doublewrite;`（应为 `ON` 或 `DETECT_AND_RECOVER`）；PostgreSQL 核对 `SHOW full_page_writes;`（应为 `on`）。判据：除非底层文件系统与存储硬件经官方认证具备 `16 KiB/8 KiB` 原子写能力，严禁在生产关闭 `dblwr` 或 `full_page_writes`，否则掉电必现无法通过 Redo 修复的撕裂坏页。
-- [ ] **3. 开启页面校验和并严查内核 `EIO` 与 `PANIC` 日志**：检查 `psql -c "SHOW data_checksums;"`（MySQL 核查 `@@innodb_checksum_algorithm` 为 `crc32`），同时执行 `dmesg -T | grep -iE 'I/O error|blk_update_request|Buffer I/O error|nvme'` 与 `smartctl -a /dev/nvme0n1`。判据：`media_errors` 或内核 `EIO` 计数 必须为 `0`；一旦出现块层写报错，禁止手工跳过 WAL 强拉进程，立即切流至健康从库并排空换盘。
+- [ ] **1. 核查 MySQL 双 `1` 与 PostgreSQL 同步提交持久契约**：执行 `SHOW VARIABLES WHERE Variable_name IN ('innodb_flush_log_at_trx_commit', 'sync_binlog');` 或 `psql -c "SHOW synchronous_commit; SHOW wal_sync_method;"`。判据：核心库应满足 `trx_commit=1` 且 `sync_binlog=1`（PG 为 `synchronous_commit=on` 且 `fdatasync`）；发现被临时改成 `0/2` 应立即评估掉电丢数窗口并排期切回双 `1`。
+- [ ] **2. 审计半页写（Torn Page）防护开关**：MySQL 核对 `SELECT @@innodb_doublewrite;`（应为 `ON` 或 `DETECT_AND_RECOVER`）；PostgreSQL 核对 `SHOW full_page_writes;`（应为 `on`）。判据：除非底层文件系统与存储硬件经官方认证具备 `16 KiB/8 KiB` 原子写能力，切勿在生产关闭 `dblwr` 或 `full_page_writes`，否则掉电可能留下无法通过 Redo 修复的撕裂坏页。
+- [ ] **3. 开启页面校验和并核查内核 `EIO` 与 `PANIC` 日志**：检查 `psql -c "SHOW data_checksums;"`（MySQL 核查 `@@innodb_checksum_algorithm` 为 `crc32`），同时执行 `dmesg -T | grep -iE 'I/O error|blk_update_request|Buffer I/O error|nvme'` 与 `smartctl -a /dev/nvme0n1`。判据：`media_errors` 或内核 `EIO` 计数应为 `0`；一旦出现块层写报错，不要手工跳过 WAL 强拉进程，应立即切流至健康从库并排空换盘。
 - [ ] **4. 实测底层磁盘 `fdatasync` 物理延迟与掉电保护（PLP）**：查看 `iostat -xzm 1 5` 的 `w_await` / `f_await`（Flush 请求延迟），或对独立测试目录执行 `fio --name=wal --rw=write --bs=4k --fsync=1 --size=64M --runtime=10`。判据：本地企业级 NVMe 单次 `fsync` p99 应 `< 0.3 ms`，高可用云盘应 `< 3.0 ms`；若 `f_await > 10 ms`，排查云盘 IOPS/吞吐突发额度耗尽或 RAID 卡电池（BBU）充放电学习降级为 Write-Through。
 - [ ] **5. 核算组提交批大小并调优并发吞吐**：在双 `1` 吞吐受限实例上查 `SHOW GLOBAL STATUS LIKE 'Binlog_commits';` 与 `Binlog_group_commits`，计算平均合并比 `Binlog_commits / Binlog_group_commits`（并用 `python3 tools/arith.py wal_sync <fsync_ms> <batch> 512` 复算上限）。判据：高并发下若合并比接近 `1.0`，适度设置 `binlog_group_commit_sync_delay = 500`（`0.5 ms`）与 `sync_no_delay_count = 32` 攒批提速。
 - [ ] **6. 筛查 B+Tree 随机主键导致的 `50%` 页分裂与碎片膨胀**：查询 `information_schema.INNODB_METRICS` 的 `index_page_splits` 增量速率及大表 `DATA_FREE / (DATA_LENGTH + INDEX_LENGTH)`（PG 查 `pgstatindex` 的 `avg_leaf_density`）。判据：表大于 `10 GiB` 且空洞率 `> 35%`（或 `avg_leaf_density < 55%`）且主键为随机 `UUIDv4` 时，新增业务表强制改为 `BINARY(16)` `UUIDv7`，存量表在低峰期用 `gh-ost` / `pg_repack` 在线重整回收空间。
 - [ ] **7. 监控 PostgreSQL `HOT` 页内更新命中率以压制二级索引放大**：执行 `SELECT relname, n_tup_upd, n_tup_hot_upd, ROUND(n_tup_hot_upd*100.0/NULLIF(n_tup_upd,0),1) AS hot_pct FROM pg_stat_user_tables ORDER BY n_tup_upd DESC LIMIT 10;`。判据：高频更新非索引列的大表若 `hot_pct < 50%`，将表 `fillfactor` 调至 `80–85` 留出页内冗余槽位，并删掉无人使用的冗余二级索引。
-- [ ] **8. 核算 B+Tree 热叶子集缓存命中率**：MySQL 核对 `1 - Innodb_buffer_pool_reads / Innodb_buffer_pool_read_requests`；PostgreSQL 核对 `pg_statio_user_tables` 块命中率（配合 `python3 tools/arith.py btree` 核算内部页与磁盘读 IOPS）。判据：在线 OLTP 缓冲池命中率跌破 `95%` 且伴随磁盘随机读 `r/s` 激增时，排查缺失索引引发的全表扫描污染或扩容内存缓冲池。
+- [ ] **8. 核算 B+Tree 热叶子集缓存命中率**：MySQL 核对 `1 - Innodb_buffer_pool_reads / Innodb_buffer_pool_read_requests`；PostgreSQL 核对 `pg_statio_user_tables` 块命中率（配合 `python3 tools/arith.py btree` 核算内部页与磁盘读 IOPS）。判据：在线 OLTP 缓冲池命中率跌破 `95%` 且伴随磁盘随机读 `r/s` 大幅上升时，排查缺失索引引发的全表扫描污染或扩容内存缓冲池。
 - [ ] **9. 盯防 RocksDB `L0` 文件堆积与写停顿水位**：检索 RocksDB `LOG` 或 Prometheus 指标 `rocksdb_num_files_at_level0`、`rocksdb_compaction_pending_bytes` 与 `stall_micros`。判据：`L0` 文件数常态应 `< 8`；一旦逼近 `L0 >= 20`（减速线）或 `36`（停写线），立即上调 `max_background_jobs`（如 `4 → 12`）、检查磁盘带宽是否被旁路备份抢占，并对批量导数客户端启用限流。
-- [ ] **10. 按业务读写画像复核 LSM 合并策略与 SSD 寿命余量**：用 `python3 tools/arith.py lsm_waf 4 10 1` 与 `iostat` 实际写字节比值测算真实 WAF，并查 `smartctl -a` 的 `Percentage Used`。判据：纯追加时序/日志负载若误用默认 Leveled 跑出 `> 25x` WAF，切换为 Universal/FIFO Compaction 或开启 `level_compaction_dynamic_level_bytes=true`；大 Value（`> 4 KiB`）开启 `BlobDB` 键值分离；Tiered 策略下磁盘空闲空间严禁低于 `50%`。
-- [ ] **11. 为点查密集型 LSM 配齐 `10 bits` Bloom 过滤器并钉住索引块**：核查 RocksDB `OPTIONS` 文件中 `filter_policy=bloomfilter:10` 及 `rocksdb.bloom.filter.useful` 命中计数。判据：存在大量空键点查（如防重校验、缓存穿透）的列族必须开启 `10 bits/key` 全文件/分块 Bloom（省掉 `99%` 不存在键读盘），并开启 `pin_l0_filter_and_index_blocks_in_cache=true`。
-- [ ] **12. 统一启用 `O_DIRECT` 并清退超内存 `mmap` 映射**：核查 MySQL `@@innodb_flush_method = O_DIRECT`、RocksDB `use_direct_io_for_flush_and_compaction = true` 且 `allow_mmap_reads = false`。判据：自管缓冲池实例严禁混用大内存 `Buffered I/O`（防 `2x` 双重缓存与内核回写卡顿），工作集超出可用内存 `80%` 的节点严禁启用 `mmap`（防 `TLB Shootdown` 吞吐跌至 `1/10` 及坏块 `SIGBUS` 杀库）。
+- [ ] **10. 按业务读写画像复核 LSM 合并策略与 SSD 寿命余量**：用 `python3 tools/arith.py lsm_waf 4 10 1` 与 `iostat` 实际写字节比值测算真实 WAF，并查 `smartctl -a` 的 `Percentage Used`。判据：纯追加时序/日志负载若误用默认 Leveled 跑出 `> 25x` WAF，切换为 Universal/FIFO Compaction 或开启 `level_compaction_dynamic_level_bytes=true`；大 Value（`> 4 KiB`）开启 `BlobDB` 键值分离；Tiered 策略下磁盘空闲空间不应低于 `50%`。
+- [ ] **11. 为点查密集型 LSM 配齐 `10 bits` Bloom 过滤器并钉住索引块**：核查 RocksDB `OPTIONS` 文件中 `filter_policy=bloomfilter:10` 及 `rocksdb.bloom.filter.useful` 命中计数。判据：存在大量空键点查（如防重校验、缓存穿透）的列族应开启 `10 bits/key` 全文件/分块 Bloom（省掉 `99%` 不存在键读盘），并开启 `pin_l0_filter_and_index_blocks_in_cache=true`。
+- [ ] **12. 统一启用 `O_DIRECT` 并清退超内存 `mmap` 映射**：核查 MySQL `@@innodb_flush_method = O_DIRECT`、RocksDB `use_direct_io_for_flush_and_compaction = true` 且 `allow_mmap_reads = false`。判据：自管缓冲池实例不宜混用大内存 `Buffered I/O`（防 `2x` 双重缓存与内核回写卡顿），工作集超出可用内存 `80%` 的节点不要启用 `mmap`（防 `TLB Shootdown` 吞吐降至 `1/10` 及坏块 `SIGBUS` 杀库）。
 
 ## 延伸阅读
 
@@ -286,7 +288,7 @@ Crotty、Leis 与 Pavlo 在 CIDR 2022 论文 [[18]](https://db.cs.cmu.edu/mmap-c
 
 [9] Burton H. Bloom. Space/Time Trade-offs in Hash Coding with Allowable Errors (Communications of the ACM, 1970) [https://doi.org/10.1145/362686.362692](https://doi.org/10.1145/362686.362692)
 
-[10] Manos Athanassoulis, Michael S. Kester, Lukas M. Maas, Radu Stoica, Stratos Idreos, Anastasia Ailamaki & Mark Callaghan. Designing Access Methods: The RUM Conjecture (ACM SIGMOD Record, 2016) [https://doi.org/10.1145/3003665.3003670](https://doi.org/10.1145/3003665.3003670)
+[10] Manos Athanassoulis, Michael S. Kester, Lukas M. Maas, Radu Stoica, Stratos Idreos, Anastasia Ailamaki & Mark Callaghan. Designing Access Methods: The RUM Conjecture (EDBT, 2016) [https://doi.org/10.5441/002/edbt.2016.42](https://doi.org/10.5441/002/edbt.2016.42)
 
 [11] Siying Dong, Andrew Kryczka, Yanqin Jin & Michael Stumm. RocksDB: Evolution of Development Priorities in a Key-Value Store Serving Large-Scale Applications (ACM Transactions on Storage, 2021) [https://doi.org/10.1145/3483840](https://doi.org/10.1145/3483840)
 
@@ -308,13 +310,13 @@ Crotty、Leis 与 Pavlo 在 CIDR 2022 论文 [[18]](https://db.cs.cmu.edu/mmap-c
 
 [20] Jonathan Corbet. PostgreSQL's fsync() Surprise (LWN.net, 2018) [https://lwn.net/Articles/752063/](https://lwn.net/Articles/752063/)
 
-[21] Evan Klitzke. Why Uber Engineering Switched from Postgres to MySQL (Uber Engineering Blog, 2016) [https://www.uber.com/blog/postgres-to-mysql-migration/](https://www.uber.com/blog/postgres-to-mysql-migration/)
+[21] Evan Klitzke. Why Uber Engineering Switched from Postgres to MySQL (Uber Engineering Blog, 2016; Wayback archive) [https://web.archive.org/web/20220629064234/https://eng.uber.com/postgres-to-mysql-migration/](https://web.archive.org/web/20220629064234/https://eng.uber.com/postgres-to-mysql-migration/)
 
-[22] Meta Platforms. RocksDB Wiki: Write Stalls — Causes, Thresholds and Tuning (2024) [https://github.com/facebook/rocksdb/wiki/Write-Stalls](https://github.com/facebook/rocksdb/wiki/Write-Stalls)
+[22] Meta Platforms. RocksDB Wiki: Write Stalls (2024) [https://github.com/facebook/rocksdb/wiki/Write-Stalls](https://github.com/facebook/rocksdb/wiki/Write-Stalls)
 
 [23] Linux man-pages Project. fsync(2) & fdatasync(2) — Synchronize a File's In-Core State with Storage Device (2024) [https://man7.org/linux/man-pages/man2/fsync.2.html](https://man7.org/linux/man-pages/man2/fsync.2.html)
 
-[24] PostgreSQL Wiki. Fsync Errors & Checksum Operational Guidance (2019) [https://wiki.postgresql.org/wiki/Fsync_Errors](https://wiki.postgresql.org/wiki/Fsync_Errors)
+[24] PostgreSQL Wiki. Fsync Errors (2019) [https://wiki.postgresql.org/wiki/Fsync_Errors](https://wiki.postgresql.org/wiki/Fsync_Errors)
 
 ---
 
