@@ -1,0 +1,19 @@
+{
+  "title": "SRE-Data",
+  "github_user": "zyaochen",
+  "repo": "sre-data",
+  "prefix": "DATA",
+  "stages": [
+    "存储引擎",
+    "共识与协调",
+    "数据库与多活",
+    "缓存与流存储",
+    "AI 数据底座"
+  ],
+  "min_chars": 20000,
+  "max_chars": 48000,
+  "min_figs": 8,
+  "min_refs": 15,
+  "min_runbook_items": 8,
+  "max_inline_bold": 3
+}
