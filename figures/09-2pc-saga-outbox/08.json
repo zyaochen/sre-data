@@ -2,7 +2,7 @@
   "type": "table",
   "title": "幂等键五分支状态机拦截并发重放、篡改与中途崩溃",
   "subtitle": "所有写接口以 (tenant_id, idempotency_key) 唯一约束落库，比较 SHA-256 请求指纹与执行生命周期",
-  "source": "来源：Stripe Designing Robust and Predictable APIs with Idempotency",
+  "source": "来源：IETF Idempotency-Key 草案、Brandur《Implementing Stripe-like Idempotency Keys in Postgres》；五分支划分为本文归纳",
   "columns": [
     "命中分支",
     "库内记录与指纹状态",

@@ -5,7 +5,7 @@
 <rect x="40" y="128" width="1120" height="46" rx="8" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1" data-role="callout"/>
 <rect x="40" y="128" width="4" height="46" rx="2" fill="#F54A45"/>
 <text x="60" y="155.9" font-size="14" fill="#D83931" font-weight="bold">结论：</text>
-<text x="114.4" y="155.9" font-size="14" fill="#1F2329">稳态 45.0 ms 跨网持锁把单热行吞吐压至 25.0 TPS；协调者失联 1800 s 将堆积 9,000,000 死元组</text>
+<text x="114.4" y="155.9" font-size="14" fill="#1F2329">跨网持锁 40.0 ms 把单热行吞吐压至 25.0 TPS；协调者失联 1800 s 将堆积 9,000,000 死元组</text>
 <line x1="226.7" y1="256" x2="226.7" y2="705" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
 <rect x="126.7" y="198" width="200" height="58" rx="8" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="actor"/>
 <text x="226.7" y="223" font-size="14" fill="#245BDB" font-weight="bold" text-anchor="middle">协调者 TM</text>
