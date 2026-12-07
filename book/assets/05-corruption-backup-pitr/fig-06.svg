@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 653" width="1200" height="653">
 <rect x="0" y="0" width="1200" height="653" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
 <text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">延迟备库卡住 3600 秒时间窗，把整库恢复缩短为精准截停</text>
-<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">同城高可用从库在 10 ms 内同步执行误删 DDL，唯有 SQL 回放延迟备库能停在灾难事务前一刻</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">同城高可用从库在 10 ms 内同步执行误删 DDL，SQL 回放延迟的备库能在灾难事务前一刻停下，比整库 PITR 快得多</text>
 <line x1="180" y1="186" x2="180" y2="589" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
 <rect x="80" y="128" width="200" height="58" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="actor"/>
 <text x="180" y="153" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">变更端 / DBA</text>

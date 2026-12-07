@@ -1,6 +1,6 @@
 {
   "type": "milestones",
-  "title": "GitLab 2017 删库事故中五道备份机制在六小时内连环失效",
+  "title": "GitLab 2017 删库事故中五道备份机制无一可用，只能退回六小时前的快照",
   "subtitle": "未经自动恢复演练与非零告警校验的备份管线，在真实灾难现场等同于零备份",
   "source": "来源：GitLab Postmortem of Database Outage of January 31 (2017)",
   "items": [
@@ -11,21 +11,21 @@
       "tone": "contrast"
     },
     {
-      "when": "21:00 UTC",
+      "when": "22:00 UTC",
       "title": "主从复制断链",
       "lines": ["垃圾写入冲爆 WAL", "db2 落后 4 GB 停摆"],
       "tone": "risk"
     },
     {
-      "when": "23:00 UTC",
+      "when": "23:27 UTC",
       "title": "主库误敲 rm -rf",
       "lines": ["终端连错主库 db1", "300 GB 仅残余 4.5 GB"],
       "tone": "risk"
     },
     {
-      "when": "23:05 UTC",
+      "when": "删库之后",
       "title": "五路备份全空",
-      "lines": ["pg_dump 9.2/9.6 失配 0 B", "S3 空桶且无磁盘快照"],
+      "lines": ["pg_dump 9.2/9.6 失配报错", "S3 空桶且无磁盘快照"],
       "tone": "risk"
     },
     {
