@@ -1,6 +1,6 @@
 {
   "type": "line",
-  "title": "32 连接池在利用率跨过 85% 拐点后，排队等待呈指数级爆炸",
+  "title": "32 连接池在利用率跨过 85% 拐点后，排队等待急剧陡增",
   "subtitle": "固定 4000 QPS、32 连接池：横轴为单次 SQL 服务耗时（对应池利用率），纵轴为请求响应耗时",
   "source": "来源：tools/arith.py pool 4000 <service_ms> 32 基于 Erlang-C 公式复算",
   "x": {

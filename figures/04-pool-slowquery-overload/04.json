@@ -9,7 +9,7 @@
       "nodes": [
         { "id": "skew", "title": "长尾倾斜大租户", "sub": "高频值漏采样或桶精度不够", "tone": "base" },
         { "id": "corr", "title": "多列强相关条件", "sub": "独立假设 0.01×0.01 连乘过小", "tone": "base" },
-        { "id": "empty", "title": "空表突发灌入数据", "sub": "统计仍停留在 0 行旧快照", "tone": "contrast" },
+        { "id": "empty", "title": "空表突发灌入数据", "sub": "新分区尚无列统计，按默认选择率估算", "tone": "contrast" },
         { "id": "peek", "title": "绑定变量首参窥探", "sub": "小客户首查生成缓存计划", "tone": "contrast" }
       ]
     },
