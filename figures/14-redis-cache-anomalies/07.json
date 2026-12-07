@@ -2,7 +2,7 @@
   "type": "line",
   "title": "开启 2 MiB 透明大页会让 32 GiB 实例在 BGSAVE 期间内存翻倍 OOM",
   "subtitle": "32 GiB 数据集在 60 s RDB 快照窗口内，2 MiB THP 与标准 4 KiB 页的峰值物理内存 RSS 对比",
-  "source": "来源：tools/arith.py redis_cow 32 <200..100000> 60 <4|2048> 精确复算",
+  "source": "来源：tools/arith.py redis_cow 32 <200..100000> 60 <4|2048> 模型推算（THP 一行按 Linux 5.8 之前整页 CoW 语义）",
   "x": {
     "labels": ["200", "1,000", "5,000", "20,000", "50,000", "100,000"],
     "title": "快照期间每秒随机写次数（ops/s）"
