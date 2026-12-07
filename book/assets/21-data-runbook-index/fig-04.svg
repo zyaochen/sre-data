@@ -46,6 +46,6 @@
 <polyline points="760,534.5 840,534.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
 <rect x="840" y="505" width="240" height="59" rx="8" fill="#E1EAFF" stroke="#3370FF" stroke-width="2" data-role="node"/>
 <text x="960" y="529.9" font-size="14" fill="#245BDB" font-weight="bold" text-anchor="middle">万卡断流或对象 503 限流</text>
-<text x="960" y="549.7" font-size="12" fill="#646A73" text-anchor="middle">前缀 5500 GET/s / 小文件</text>
+<text x="960" y="549.7" font-size="12" fill="#646A73" text-anchor="middle">前缀 11000 GET/s / 小文件</text>
 <text x="40" y="604" font-size="12" fill="#646A73" data-role="source">来源：本文第 3 章六大反直觉数据面症状反向定界树</text>
 </svg>

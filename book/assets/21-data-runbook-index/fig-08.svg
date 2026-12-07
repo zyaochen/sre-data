@@ -17,11 +17,11 @@
 <circle cx="729.6" cy="243" r="3" fill="#F54A45"/>
 <text x="741.6" y="247.9" font-size="14" fill="#1F2329">⑦ Cloudflare 偏瘫分区 / ⑩ 时钟与租约</text>
 <circle cx="729.6" cy="265" r="3" fill="#F54A45"/>
-<text x="741.6" y="269.9" font-size="14" fill="#1F2329">⑨ OpenAI etcd 过载 / ⑧ Kafka 依赖级联</text>
+<text x="741.6" y="269.9" font-size="14" fill="#1F2329">⑨ OpenAI K8s API 过载 / ⑧ Kafka 依赖级联</text>
 <rect x="239.1" y="314" width="454.4" height="150" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="quadrant"/>
 <text x="259.1" y="354.3" font-size="18" fill="#646A73" font-weight="bold">单引擎锁链与内存毛刺（4 起）</text>
 <circle cx="263.1" cy="383" r="3" fill="#BBBFC4"/>
-<text x="275.1" y="387.9" font-size="14" fill="#1F2329">⑮ Figma 分片无超时 DDL 锁全表</text>
+<text x="275.1" y="387.9" font-size="14" fill="#1F2329">⑮ Figma 大表 vacuum 与 IOPS 逼近上限</text>
 <circle cx="263.1" cy="405" r="3" fill="#BBBFC4"/>
 <text x="275.1" y="409.9" font-size="14" fill="#1F2329">⑬ GitHub 连接过载 / ⑭ Discord GC 毛刺</text>
 <circle cx="263.1" cy="427" r="3" fill="#BBBFC4"/>
@@ -31,7 +31,7 @@
 <circle cx="729.6" cy="383" r="3" fill="#3370FF"/>
 <text x="741.6" y="387.9" font-size="14" fill="#1F2329">⑪ DynamoDB 元数据重试亚稳态风暴</text>
 <circle cx="729.6" cy="405" r="3" fill="#3370FF"/>
-<text x="741.6" y="409.9" font-size="14" fill="#1F2329">⑫ Slack 开年洪峰击穿 Vitess 连接池</text>
+<text x="741.6" y="409.9" font-size="14" fill="#1F2329">⑫ Slack 开年 TGW 丢包与扩容放大</text>
 <circle cx="729.6" cy="427" r="3" fill="#3370FF"/>
 <text x="741.6" y="431.9" font-size="14" fill="#1F2329">⑯ AWS S3 误摘索引 / ⑰ Meta 缓存惊群</text>
 <polyline points="217.1,464 217.1,162" fill="none" stroke="#8F959E" stroke-width="1.5"/>
