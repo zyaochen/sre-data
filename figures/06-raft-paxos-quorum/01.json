@@ -45,12 +45,13 @@
     }
   ],
   "side": {
-    "title": "Raft 四大安全定理",
+    "title": "Raft 五条安全性质",
     "tone": "good",
     "items": [
       "Election Safety",
       "Leader Append-Only",
       "Log Matching",
+      "Leader Completeness",
       "State Machine Safety"
     ]
   }

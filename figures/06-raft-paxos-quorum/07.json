@@ -12,7 +12,7 @@
     },
     {
       "title": "先加无投票权节点",
-      "lines": ["S4 以 Learner 追快照", "差距 < 10 MiB 不拖提交"],
+      "lines": ["S4 以 Learner 追快照", "追到主 90% 再升格"],
       "tone": "base"
     },
     {

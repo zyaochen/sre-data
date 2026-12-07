@@ -48,7 +48,7 @@
 <text x="724.6" y="467" font-size="14" fill="#1F2329" text-anchor="middle">跨 3 AZ 摆位</text>
 <text x="724.6" y="487" font-size="12" fill="#646A73" text-anchor="middle">单机房断电仍保多数派</text>
 <rect x="917.6" y="128" width="242.4" height="388" rx="12" fill="#F0FBEF" stroke="#8EE085" stroke-width="1.5" data-role="side"/>
-<text x="1038.8" y="162" font-size="18" fill="#2EA121" font-weight="bold" text-anchor="middle">Raft 四大安全定理</text>
+<text x="1038.8" y="162" font-size="18" fill="#2EA121" font-weight="bold" text-anchor="middle">Raft 五条安全性质</text>
 <rect x="933.6" y="184" width="210.4" height="44" rx="8" fill="#FFFFFF" stroke="#8EE085" stroke-width="1"/>
 <text x="1038.8" y="211" font-size="14" fill="#1F2329" text-anchor="middle">Election Safety</text>
 <rect x="933.6" y="238" width="210.4" height="44" rx="8" fill="#FFFFFF" stroke="#8EE085" stroke-width="1"/>
@@ -56,6 +56,8 @@
 <rect x="933.6" y="292" width="210.4" height="44" rx="8" fill="#FFFFFF" stroke="#8EE085" stroke-width="1"/>
 <text x="1038.8" y="319" font-size="14" fill="#1F2329" text-anchor="middle">Log Matching</text>
 <rect x="933.6" y="346" width="210.4" height="44" rx="8" fill="#FFFFFF" stroke="#8EE085" stroke-width="1"/>
-<text x="1038.8" y="373" font-size="14" fill="#1F2329" text-anchor="middle">State Machine Safety</text>
+<text x="1038.8" y="373" font-size="14" fill="#1F2329" text-anchor="middle">Leader Completeness</text>
+<rect x="933.6" y="400" width="210.4" height="44" rx="8" fill="#FFFFFF" stroke="#8EE085" stroke-width="1"/>
+<text x="1038.8" y="427" font-size="14" fill="#1F2329" text-anchor="middle">State Machine Safety</text>
 <text x="40" y="556" font-size="12" fill="#646A73" data-role="source">来源：Ongaro &amp; Ousterhout USENIX ATC 2014 与 etcd raft 实现</text>
 </svg>
