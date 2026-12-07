@@ -140,10 +140,10 @@ $$T_{\text{catchup}} = \frac{B}{\mu_a - \lambda_{\text{post}}} = \frac{(\lambda_
 
 ```bash
 $ python3 tools/arith.py repl_lag 8000 2000 10 1000
-backlog 3,600,000 tx, peak lag 450 s, catch-up 60.0 min
+backlog 3,600,000 tx, lag at burst end 450 s, peak lag 1800 s at 40.0 min, catch-up 60.0 min after burst
 
 $ python3 tools/arith.py repl_lag 8000 10000 10 1000   # 开启 WRITESET 8 线程超 10000 TPS
-backlog 0 tx, peak lag 0 s, catch-up 0.0 min
+backlog 0 tx, lag at burst end 0 s, peak lag 0 s at 0.0 min, catch-up 0.0 min after burst
 ```
 
 ![主库 8000 TPS 突刺 10 分钟，单线程从库需 60 分钟追平](assets/10-mysql-pg-replication-ha/fig-04.svg)

@@ -94,11 +94,15 @@ class ArithTest(unittest.TestCase):
         self.assertAlmostEqual(hrs, 0.9320676, places=5)
 
     def test_group4_replication_sharding_and_online_ddl(self):
-        btx, lsec, cmin = arith.replication_lag(8000.0, 2000.0, 10.0, 1000.0)
+        btx, esec, psec, pmin, cmin = arith.replication_lag(
+            8000.0, 2000.0, 10.0, 1000.0
+        )
         self.assertAlmostEqual(btx, 3_600_000.0)
-        self.assertAlmostEqual(lsec, 450.0)
+        self.assertAlmostEqual(esec, 450.0)
+        self.assertAlmostEqual(psec, 1800.0)
+        self.assertAlmostEqual(pmin, 40.0)
         self.assertAlmostEqual(cmin, 60.0)
-        self.assertEqual(arith.replication_lag(1500.0, 2000.0, 10.0), (0.0, 0.0, 0.0))
+        self.assertEqual(arith.replication_lag(1500.0, 2000.0, 10.0), (0.0,) * 5)
 
         mq, hq, sk = arith.shard_skew(64, 128000.0, 1.2, 100000)
         self.assertAlmostEqual(mq, 2000.0)

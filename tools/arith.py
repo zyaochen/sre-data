@@ -11,7 +11,7 @@
   python3 tools/arith.py quorum 5 3 3 99.9                        # N=5, W=3, R=3 at 99.9% node availability
   python3 tools/arith.py raft_lease 1000 500 10 200               # 1000ms lease, 500ppm drift, 10ms RTT, 200ms GC
   python3 tools/arith.py etcd_quota 2000 1024 8 1.25              # 2k write/s * 1KiB vs 8GiB BoltDB quota
-  python3 tools/arith.py repl_lag 8000 2000 10 1000               # 8k vs 2k TPS for 10min, post 1k -> lag & drain
+  python3 tools/arith.py repl_lag 8000 2000 10 1000               # 8k vs 2k TPS for 10min, post 1k -> lag, peak & drain
   python3 tools/arith.py shard_hotspot 64 128000 1.2 100000       # 64 shards, 128k QPS, Zipf s=1.2 -> skew
   python3 tools/arith.py ddl_copy 200000000 20000 3000 15000      # 200M rows online DDL copy + binlog catch-up
   python3 tools/arith.py bloom 100000000 0.01                     # 100M keys at 1% FP -> bits/key, k & MiB
@@ -207,19 +207,26 @@ def etcd_quota_tte(write_qps, entry_bytes=1024.0, quota_gib=8.0, page_overhead=1
 
 
 def replication_lag(primary_tps, apply_tps, burst_min, post_tps=None):
-    """Return (backlog_tx, lag_sec, catchup_min) after a primary write burst."""
+    """Return (backlog_tx, end_lag_sec, peak_lag_sec, peak_min, catchup_min) for a primary write burst.
+
+    Lag is commit-time lag of the transaction being applied. It keeps rising after the burst
+    until the replica has applied every burst transaction (at peak_min, counted from burst
+    start); catchup_min is counted from burst end.
+    """
     if primary_tps <= 0 or apply_tps <= 0 or burst_min <= 0:
         raise ValueError("primary_tps, apply_tps, and burst_min must be positive")
     if primary_tps <= apply_tps:
-        return 0.0, 0.0, 0.0
+        return 0.0, 0.0, 0.0, 0.0, 0.0
     steady = 0.5 * apply_tps if post_tps is None else float(post_tps)
     if steady < 0 or steady >= apply_tps:
         raise ValueError("0 <= post_tps < apply_tps required for lag recovery")
     burst_s = burst_min * 60.0
     backlog_tx = (primary_tps - apply_tps) * burst_s
-    lag_sec = burst_s * (1.0 - apply_tps / primary_tps)
+    end_lag_sec = burst_s * (1.0 - apply_tps / primary_tps)
+    peak_lag_sec = burst_s * (primary_tps / apply_tps - 1.0)
+    peak_min = burst_min * primary_tps / apply_tps
     catchup_min = (backlog_tx / (apply_tps - steady)) / 60.0
-    return backlog_tx, lag_sec, catchup_min
+    return backlog_tx, end_lag_sec, peak_lag_sec, peak_min, catchup_min
 
 
 def _harmonic_generalized(n, s):
@@ -488,8 +495,11 @@ def run(cmd, a):
         return f"growth {g_min:.1f} MiB/min, max revisions {revs:,}, NOSPACE in {hrs:.2f} h"
     if cmd == "repl_lag":
         pt = f[3] if len(f) > 3 else None
-        btx, lsec, cmin = replication_lag(f[0], f[1], f[2], pt)
-        return f"backlog {btx:,.0f} tx, peak lag {lsec:.0f} s, catch-up {cmin:.1f} min"
+        btx, esec, psec, pmin, cmin = replication_lag(f[0], f[1], f[2], pt)
+        return (
+            f"backlog {btx:,.0f} tx, lag at burst end {esec:.0f} s, "
+            f"peak lag {psec:.0f} s at {pmin:.1f} min, catch-up {cmin:.1f} min after burst"
+        )
     if cmd == "shard_hotspot":
         zs = f[2] if len(f) > 2 else 1.0
         nk = int(f[3]) if len(f) > 3 else 100000
