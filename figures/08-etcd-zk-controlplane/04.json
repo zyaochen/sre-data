@@ -33,5 +33,5 @@
       "text": "100 并发即冲破 48.83 GiB 触发 etcd OOM"
     }
   ],
-  "source": "来源：Kubernetes API Priority and Fairness / Large Cluster Scalability 模型复算"
+  "source": "来源：本文 2.2 节假设模型（2.5x 放大与 Watch Cache 曲线均为假设值，非实测）"
 }

@@ -4,11 +4,11 @@
   "subtitle": "无论底层是 ZooKeeper 还是 etcd，把它当成大容量业务数据库或放任无界查询都会直接击穿全站",
   "items": [
     {
-      "when": "2014–2018",
+      "when": "2011–2012",
       "title": "ZK zxid 低 32 位溢出切主",
       "lines": [
         "事务计数达 0xFFFFFFFF（约 42.9 亿次）触发纪元滚动",
-        "早期版本 ZOOKEEPER-1277 边界缺陷导致集群重连中断"
+        "3.3 分支 Follower 误判为 NEWLEADER 而停服，修复改为强制重选"
       ],
       "tone": "contrast"
     },
@@ -16,8 +16,8 @@
       "when": "2018–2021",
       "title": "OpenAI 超大 K8s 控制面过载",
       "lines": [
-        "集群从 2,500 扩至 7,500 节点，大对象 LIST 撑爆内存",
-        "剥离高频心跳事件并严禁穿透 Watch Cache 后才稳住"
+        "2018：监控进程逐节点轮询 LIST，etcd 撞 2 GB 配额停写",
+        "Events 拆独立 etcd；2021 用 EndpointSlices 压下 N² Watch"
       ],
       "tone": "risk"
     },

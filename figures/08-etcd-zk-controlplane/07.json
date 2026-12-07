@@ -20,7 +20,7 @@
       "db_total_size / quota_bytes",
       "< 60%（开启每 5 min 压缩）",
       { "text": "> 85%（触及 100% 锁死）", "tone": "risk", "bold": true },
-      "报 NOSPACE 告警，拒绝一切 Put/Delete（集群只读）"
+      "报 NOSPACE 告警，拒绝 Put 与含写入的 Txn，只放行读与删除"
     ],
     [
       "network_peer_round_trip_time p99",

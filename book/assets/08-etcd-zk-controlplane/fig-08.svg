@@ -1,31 +1,32 @@
-<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 420" width="1200" height="420">
-<rect x="0" y="0" width="1200" height="420" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 440" width="1200" height="440">
+<rect x="0" y="0" width="1200" height="440" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
 <text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">四起公开控制面故障揭示配额锁死、全量拉取与纪元溢出的破坏力</text>
 <text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">无论底层是 ZooKeeper 还是 etcd，把它当成大容量业务数据库或放任无界查询都会直接击穿全站</text>
-<line x1="40" y1="342" x2="1160" y2="342" stroke="#C9CDD4" stroke-width="2"/>
-<line x1="180" y1="334" x2="180" y2="314" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
-<rect x="52" y="128" width="256" height="186" rx="12" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="milestone"/>
-<circle cx="180" cy="342" r="7" fill="#FF8800" stroke="#FFFFFF" stroke-width="2"/>
-<text x="68" y="156.6" font-size="13" fill="#D46B08" font-weight="bold">2014–2018</text>
+<line x1="40" y1="362" x2="1160" y2="362" stroke="#C9CDD4" stroke-width="2"/>
+<line x1="180" y1="354" x2="180" y2="334" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="52" y="128" width="256" height="206" rx="12" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="milestone"/>
+<circle cx="180" cy="362" r="7" fill="#FF8800" stroke="#FFFFFF" stroke-width="2"/>
+<text x="68" y="156.6" font-size="13" fill="#D46B08" font-weight="bold">2011–2012</text>
 <text x="68" y="184.1" font-size="16" fill="#1F2329" font-weight="bold">ZK zxid 低 32 位溢出</text>
 <text x="68" y="209.1" font-size="16" fill="#1F2329" font-weight="bold">切主</text>
 <text x="68" y="230.6" font-size="13" fill="#646A73">事务计数达 0xFFFFFFFF（约</text>
 <text x="68" y="250.6" font-size="13" fill="#646A73">42.9 亿次）触发纪元滚动</text>
-<text x="68" y="270.6" font-size="13" fill="#646A73">早期版本 ZOOKEEPER-1277 边界</text>
-<text x="68" y="290.6" font-size="13" fill="#646A73">缺陷导致集群重连中断</text>
-<line x1="460" y1="334" x2="460" y2="314" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
-<rect x="332" y="128" width="256" height="186" rx="12" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="milestone"/>
-<circle cx="460" cy="342" r="7" fill="#F54A45" stroke="#FFFFFF" stroke-width="2"/>
+<text x="68" y="270.6" font-size="13" fill="#646A73">3.3 分支 Follower 误判为</text>
+<text x="68" y="290.6" font-size="13" fill="#646A73">NEWLEADER 而停服，修复改为强</text>
+<text x="68" y="310.6" font-size="13" fill="#646A73">制重选</text>
+<line x1="460" y1="354" x2="460" y2="334" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="332" y="128" width="256" height="206" rx="12" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="milestone"/>
+<circle cx="460" cy="362" r="7" fill="#F54A45" stroke="#FFFFFF" stroke-width="2"/>
 <text x="348" y="156.6" font-size="13" fill="#D83931" font-weight="bold">2018–2021</text>
 <text x="348" y="184.1" font-size="16" fill="#1F2329" font-weight="bold">OpenAI 超大 K8s 控制面</text>
 <text x="348" y="209.1" font-size="16" fill="#1F2329" font-weight="bold">过载</text>
-<text x="348" y="230.6" font-size="13" fill="#646A73">集群从 2,500 扩至 7,500 节点，大</text>
-<text x="348" y="250.6" font-size="13" fill="#646A73">对象 LIST 撑爆内存</text>
-<text x="348" y="270.6" font-size="13" fill="#646A73">剥离高频心跳事件并严禁穿透</text>
-<text x="348" y="290.6" font-size="13" fill="#646A73">Watch Cache 后才稳住</text>
-<line x1="740" y1="334" x2="740" y2="314" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
-<rect x="612" y="128" width="256" height="186" rx="12" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="milestone"/>
-<circle cx="740" cy="342" r="7" fill="#F54A45" stroke="#FFFFFF" stroke-width="2"/>
+<text x="348" y="230.6" font-size="13" fill="#646A73">2018：监控进程逐节点轮询 LIST，</text>
+<text x="348" y="250.6" font-size="13" fill="#646A73">etcd 撞 2 GB 配额停写</text>
+<text x="348" y="270.6" font-size="13" fill="#646A73">Events 拆独立 etcd；2021 用</text>
+<text x="348" y="290.6" font-size="13" fill="#646A73">EndpointSlices 压下 N² Watch</text>
+<line x1="740" y1="354" x2="740" y2="334" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="612" y="128" width="256" height="206" rx="12" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="milestone"/>
+<circle cx="740" cy="362" r="7" fill="#F54A45" stroke="#FFFFFF" stroke-width="2"/>
 <text x="628" y="156.6" font-size="13" fill="#D83931" font-weight="bold">2020-11</text>
 <text x="628" y="184.1" font-size="16" fill="#1F2329" font-weight="bold">Cloudflare 局部断连级</text>
 <text x="628" y="209.1" font-size="16" fill="#1F2329" font-weight="bold">联故障</text>
@@ -33,10 +34,10 @@
 <text x="628" y="250.6" font-size="13" fill="#646A73">活锁退化只读</text>
 <text x="628" y="270.6" font-size="13" fill="#646A73">触发下游数据库误切主与全从库重</text>
 <text x="628" y="290.6" font-size="13" fill="#646A73">建，控制面降级 6h33m</text>
-<line x1="1020" y1="334" x2="1020" y2="314" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
-<rect x="892" y="128" width="256" height="186" rx="12" fill="#E4FAE1" stroke="#34C724" stroke-width="2" data-role="milestone"/>
-<circle cx="1020" cy="342" r="13" fill="#E4FAE1" stroke="#8EE085" stroke-width="1"/>
-<circle cx="1020" cy="342" r="7" fill="#34C724" stroke="#FFFFFF" stroke-width="2"/>
+<line x1="1020" y1="354" x2="1020" y2="334" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="892" y="128" width="256" height="206" rx="12" fill="#E4FAE1" stroke="#34C724" stroke-width="2" data-role="milestone"/>
+<circle cx="1020" cy="362" r="13" fill="#E4FAE1" stroke="#8EE085" stroke-width="1"/>
+<circle cx="1020" cy="362" r="7" fill="#34C724" stroke="#FFFFFF" stroke-width="2"/>
 <text x="908" y="156.6" font-size="13" fill="#2EA121" font-weight="bold">2023+</text>
 <text x="908" y="184.1" font-size="16" fill="#1F2329" font-weight="bold">K8s 1.27+ 流式 LIST</text>
 <text x="908" y="209.1" font-size="16" fill="#1F2329" font-weight="bold">与配额自治</text>
@@ -44,5 +45,5 @@
 <text x="908" y="250.6" font-size="13" fill="#646A73">替代巨型快照块分配</text>
 <text x="908" y="270.6" font-size="13" fill="#646A73">etcd 3.5+ 完善腐败检测</text>
 <text x="908" y="290.6" font-size="13" fill="#646A73">（CorruptCheck）与平滑碎片回收</text>
-<text x="40" y="396" font-size="12" fill="#646A73" data-role="source">来源：Apache Jira ZOOKEEPER-1277、OpenAI Scaling K8s to 7,500 Nodes (2021) 与 KEP-3157</text>
+<text x="40" y="416" font-size="12" fill="#646A73" data-role="source">来源：Apache Jira ZOOKEEPER-1277、OpenAI Scaling K8s to 7,500 Nodes (2021) 与 KEP-3157</text>
 </svg>
