@@ -251,6 +251,7 @@ UNLOCK TABLES;
 - 📎 [DATA-13｜数据库与多活｜异地多活数据面：单元化分片路由、CRDT/LWW 双向同步冲突、CDC 延迟护栏与跨地域对账](./13-multi-region-data-reconcile.md)：跨机房多活与局部恢复后的准实时流式对账与差异修复。
 - 📎 [DATA-18｜AI 数据底座｜超大规模对象存储与缓存加速：纠删码重建带宽、强一致元数据、前缀限流与 JuiceFS/Alluxio 预热](./18-object-storage-ec-cache.md)：从单阵列泊松误码推广至百 PB 对象存储 `RS(8+4)` 纠删码重建带宽与持久性推导。
 - 📎 [DATA-21｜索引｜数据面排障 Runbook 总表与公开数据事故案例库](./21-data-runbook-index.md) 与 [DATA-22｜索引｜数据工程算术速查：七组公式、适用条件与复算脚本](./22-data-arithmetic.md)：汇总 `bitrot` 与 `pitr` 公式适用边界与故障案例索引。
+- 📎 [FAC-13｜硬件故障率](https://zyaochen.github.io/sre-facility/13-hardware-failure-rates/)（SRE-Facility）：磁盘 AFR、DRAM 错误与故障率统计口径
 
 ## 参考文献
 

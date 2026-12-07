@@ -73,6 +73,8 @@
 | Linux 内核调度、虚拟内存与页缓存回写、NVMe 块层、cgroups v2 与 GPU 节点硬件自愈 | 从存储引擎文件布局（B+Tree 页、LSM SSTable、WAL 段、Direct I/O 与 mmap）往上讲 | [SRE-System](https://zyaochen.github.io/sre-system/) |
 | 零信任身份认证、mTLS 证书轮换、KMS 信封加密、数据库脱敏审计与供应链安全 | 只讲存储校验和、租约 Fencing 与逻辑误删恢复，认证授权与密钥防线直接外链 | [SRE-Security](https://zyaochen.github.io/sre-security/) |
 | 指标/日志/链路采集管线、OpenTelemetry 采样、告警降噪与根因定位平台 | DATA-17 专讲 ClickHouse 与 Elasticsearch 作为列式与倒排引擎本身的合并、分片与冷热分层 | [SRE-Observability](https://zyaochen.github.io/sre-observability/) |
+| 限流、弃载、重试、熔断、自动扩缩、配置推送、渐进发布、功率封顶与全局切流的运行时控制 | DATA-04、DATA-08 只讲连接池与元数据控制面的过载保护，通用限流、重试预算、熔断与扩缩控制环外链 | [SRE-Control](https://zyaochen.github.io/sre-control/) |
+| 供电链、UPS 与柴发、制冷与热余量、物理故障域、硬件故障率与维修闭环 | DATA-05、DATA-18 只讲介质损坏在存储层的校验、修复与纠删码重建，磁盘故障率、机房故障域与供电制冷外链 | [SRE-Facility](https://zyaochen.github.io/sre-facility/) |
 | GPU 算子核函数与 vLLM / SGLang 推理引擎内部注意力页表、调度器实现 | DATA-18 至 DATA-20 专讲对象存储纠删码、湖仓训练语料供给、HNSW/DiskANN 与跨机分布式 KV 存储池 | [从 0 开始 GPU 优化](https://zyaochen.github.io/zero-to-gpu/)、[从 0 开始 vLLM](https://zyaochen.github.io/zero-to-vllm/)、[从 0 开始 SGLang](https://zyaochen.github.io/zero-to-sglang/) |
 
 ## 限制
