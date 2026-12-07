@@ -2,7 +2,7 @@
   "type": "graph",
   "title": "RocksDB 三道背压阈值任一越界，前台写入即刻降速或停摆",
   "subtitle": "从左至右追踪前台写进入 MemTable 后，在内存刷盘、L0 文件数与待合并字节三处触发的限速与停写",
-  "source": "来源：RocksDB Write Stall 官方文档默认阈值（6 / 20 / 36 / 64 GiB / 256 GiB）",
+  "source": "来源：RocksDB Write Stalls 文档与 advanced_options.h 默认值（MemTable 2 / L0 20、36 / 64 GiB、256 GiB）",
   "stages": [
     {
       "name": "前台写入入口",
@@ -13,7 +13,7 @@
     {
       "name": "三道积压水线",
       "nodes": [
-        { "id": "mem", "title": "MemTable 队列", "sub": "满 5 个限速 / 满 6 个停写", "tone": "base" },
+        { "id": "mem", "title": "MemTable 队列", "sub": "默认满 2 个停写（设 6 时满 5 个先限速）", "tone": "base" },
         { "id": "l0", "title": "L0 SST 文件数", "sub": "达 20 限速 / 达 36 停写", "tone": "contrast" },
         { "id": "pend", "title": "待合并字节数", "sub": "64 GiB 限速 / 256 GiB 停写", "tone": "contrast" }
       ]

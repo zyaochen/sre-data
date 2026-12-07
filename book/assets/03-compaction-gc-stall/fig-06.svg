@@ -2,37 +2,37 @@
 <rect x="0" y="0" width="1200" height="458" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
 <text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">默认 Vacuum 限速在 NVMe 上严重饥饿，调高配额后提速 10 倍</text>
 <text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">按缺页标脏每 8 KiB 页计 22 点代价、3 个 Worker 并发均分核算有效清理速率（MiB/s）</text>
-<text x="324.3" y="146.9" font-size="14" fill="#1F2329" text-anchor="end">PG ≤11 旧默认 · 单 Worker (20ms/200)</text>
-<rect x="338.3" y="128" width="821.7" height="28" rx="4" fill="#F2F3F5" data-role="track"/>
-<rect x="338.3" y="128" width="4" height="28" rx="4" fill="#F54A45" data-role="bar"/>
-<text x="350.3" y="146.5" font-size="13" fill="#D83931" font-weight="bold">1.18 MiB/s</text>
-<text x="448.6" y="146.5" font-size="13" fill="#646A73">· 扫 2 TiB 需 20 天</text>
-<text x="324.3" y="188.9" font-size="14" fill="#1F2329" text-anchor="end">PG ≤11 旧默认 · 整机总上限 (20ms/200)</text>
-<rect x="338.3" y="170" width="821.7" height="28" rx="4" fill="#F2F3F5" data-role="track"/>
-<rect x="338.3" y="170" width="5.6" height="28" rx="4" fill="#F54A45" data-role="bar"/>
-<text x="351.9" y="188.5" font-size="13" fill="#D83931" font-weight="bold">3.55 MiB/s</text>
-<text x="324.3" y="230.9" font-size="14" fill="#1F2329" text-anchor="end">PG 12+ 默认 · 单 Worker (2ms/200)</text>
-<rect x="338.3" y="212" width="821.7" height="28" rx="4" fill="#F2F3F5" data-role="track"/>
-<rect x="338.3" y="212" width="18.8" height="28" rx="4" fill="#FF8800" data-role="bar"/>
-<text x="365.1" y="230.5" font-size="13" fill="#D46B08" font-weight="bold">11.84 MiB/s</text>
-<text x="473.3" y="230.5" font-size="13" fill="#646A73">· 3 Worker 均分</text>
-<text x="324.3" y="272.9" font-size="14" fill="#1F2329" text-anchor="end">PG 12+ 默认 · 整机总上限 (2ms/200)</text>
-<rect x="338.3" y="254" width="821.7" height="28" rx="4" fill="#F2F3F5" data-role="track"/>
-<rect x="338.3" y="254" width="56.4" height="28" rx="4" fill="#FF8800" data-role="bar"/>
-<text x="402.6" y="272.5" font-size="13" fill="#D46B08" font-weight="bold">35.51 MiB/s</text>
-<text x="324.3" y="314.9" font-size="14" fill="#1F2329" text-anchor="end">NVMe 调优 · 单 Worker (2ms/2000)</text>
-<rect x="338.3" y="296" width="821.7" height="28" rx="4" fill="#F2F3F5" data-role="track"/>
-<rect x="338.3" y="296" width="187.9" height="28" rx="4" fill="#34C724" data-role="bar"/>
-<text x="534.2" y="314.5" font-size="13" fill="#2EA121" font-weight="bold">118.37 MiB/s</text>
-<text x="652.3" y="314.5" font-size="13" fill="#646A73">· 6 小时扫完 2 TiB</text>
-<text x="324.3" y="356.9" font-size="14" fill="#1F2329" text-anchor="end">NVMe 调优 · 整机总上限 (2ms/2000)</text>
-<rect x="338.3" y="338" width="821.7" height="28" rx="4" fill="#F2F3F5" data-role="track"/>
-<rect x="338.3" y="338" width="563.7" height="28" rx="4" fill="#3370FF" data-role="bar"/>
+<text x="378" y="146.9" font-size="14" fill="#1F2329" text-anchor="end">旧 20ms 延迟 · 单 Worker (20ms/200, miss=2)</text>
+<rect x="392" y="128" width="768" height="28" rx="4" fill="#F2F3F5" data-role="track"/>
+<rect x="392" y="128" width="4" height="28" rx="4" fill="#F54A45" data-role="bar"/>
+<text x="404" y="146.5" font-size="13" fill="#D83931" font-weight="bold">1.18 MiB/s</text>
+<text x="502.3" y="146.5" font-size="13" fill="#646A73">· 扫 2 TiB 需 20 天</text>
+<text x="378" y="188.9" font-size="14" fill="#1F2329" text-anchor="end">旧 20ms 延迟 · 整机总上限 (20ms/200, miss=2)</text>
+<rect x="392" y="170" width="768" height="28" rx="4" fill="#F2F3F5" data-role="track"/>
+<rect x="392" y="170" width="5.1" height="28" rx="4" fill="#F54A45" data-role="bar"/>
+<text x="405.1" y="188.5" font-size="13" fill="#D83931" font-weight="bold">3.55 MiB/s</text>
+<text x="378" y="230.9" font-size="14" fill="#1F2329" text-anchor="end">PG 14+ 默认 · 单 Worker (2ms/200)</text>
+<rect x="392" y="212" width="768" height="28" rx="4" fill="#F2F3F5" data-role="track"/>
+<rect x="392" y="212" width="17" height="28" rx="4" fill="#FF8800" data-role="bar"/>
+<text x="417" y="230.5" font-size="13" fill="#D46B08" font-weight="bold">11.84 MiB/s</text>
+<text x="525.2" y="230.5" font-size="13" fill="#646A73">· 3 Worker 均分</text>
+<text x="378" y="272.9" font-size="14" fill="#1F2329" text-anchor="end">PG 14+ 默认 · 整机总上限 (2ms/200)</text>
+<rect x="392" y="254" width="768" height="28" rx="4" fill="#F2F3F5" data-role="track"/>
+<rect x="392" y="254" width="51" height="28" rx="4" fill="#FF8800" data-role="bar"/>
+<text x="451" y="272.5" font-size="13" fill="#D46B08" font-weight="bold">35.51 MiB/s</text>
+<text x="378" y="314.9" font-size="14" fill="#1F2329" text-anchor="end">NVMe 调优 · 单 Worker (2ms/2000)</text>
+<rect x="392" y="296" width="768" height="28" rx="4" fill="#F2F3F5" data-role="track"/>
+<rect x="392" y="296" width="170" height="28" rx="4" fill="#34C724" data-role="bar"/>
+<text x="570" y="314.5" font-size="13" fill="#2EA121" font-weight="bold">118.37 MiB/s</text>
+<text x="688.1" y="314.5" font-size="13" fill="#646A73">· 6 小时扫完 2 TiB</text>
+<text x="378" y="356.9" font-size="14" fill="#1F2329" text-anchor="end">NVMe 调优 · 整机总上限 (2ms/2000)</text>
+<rect x="392" y="338" width="768" height="28" rx="4" fill="#F2F3F5" data-role="track"/>
+<rect x="392" y="338" width="509.9" height="28" rx="4" fill="#3370FF" data-role="bar"/>
 <text x="910" y="356.5" font-size="13" fill="#245BDB" font-weight="bold">355.11 MiB/s</text>
-<line x1="492.4" y1="122" x2="492.4" y2="126" stroke="#8F959E" stroke-width="1.5" stroke-dasharray="6 4"/>
-<line x1="492.4" y1="158" x2="492.4" y2="210" stroke="#8F959E" stroke-width="1.5" stroke-dasharray="6 4"/>
-<line x1="492.4" y1="242" x2="492.4" y2="252" stroke="#8F959E" stroke-width="1.5" stroke-dasharray="6 4"/>
-<line x1="492.4" y1="284" x2="492.4" y2="372" stroke="#8F959E" stroke-width="1.5" stroke-dasharray="6 4"/>
-<text x="492.4" y="390" font-size="12" fill="#646A73" text-anchor="middle">6 小时扫完 2 TiB 所需单表底线 (97.09 MiB/s)</text>
+<line x1="531.4" y1="122" x2="531.4" y2="126" stroke="#8F959E" stroke-width="1.5" stroke-dasharray="6 4"/>
+<line x1="531.4" y1="158" x2="531.4" y2="210" stroke="#8F959E" stroke-width="1.5" stroke-dasharray="6 4"/>
+<line x1="531.4" y1="242" x2="531.4" y2="252" stroke="#8F959E" stroke-width="1.5" stroke-dasharray="6 4"/>
+<line x1="531.4" y1="284" x2="531.4" y2="372" stroke="#8F959E" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="531.4" y="390" font-size="12" fill="#646A73" text-anchor="middle">6 小时扫完 2 TiB 所需单表底线 (97.09 MiB/s)</text>
 <text x="40" y="434" font-size="12" fill="#646A73" data-role="source">来源：PostgreSQL 17 vacuum_cost_* 代价公式复算（miss=2, dirty=20）</text>
 </svg>
