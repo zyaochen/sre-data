@@ -1,50 +1,50 @@
 <svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 490" width="1200" height="490">
 <rect x="0" y="0" width="1200" height="490" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
 <text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">GitHub 2018 脑裂事故：43 秒闪断演变为 24 小时 11 分钟降级</text>
-<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">2018 年 10 月 21–22 日东西海岸跨区网络中断 43 秒触发跨区选主，两边集群产生分叉写入，迫使团队停写恢复保数据</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">2018 年 10 月 21–22 日美东网络枢纽与美东主机房断连 43 秒，Orchestrator 跨区把主库升到美西，两边集群产生分叉写入，团队暂停后台写任务、从备份恢复</text>
 <line x1="40" y1="277" x2="1160" y2="277" stroke="#C9CDD4" stroke-width="2"/>
 <line x1="133.3" y1="269" x2="133.3" y2="249" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
-<rect x="40" y="128" width="265.9" height="121" rx="12" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="milestone"/>
+<rect x="40" y="128" width="293.6" height="121" rx="12" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="milestone"/>
 <circle cx="133.3" cy="277" r="7" fill="#FF8800" stroke="#FFFFFF" stroke-width="2"/>
 <text x="56" y="156.6" font-size="13" fill="#D46B08" font-weight="bold">22:52 UTC</text>
 <text x="56" y="184.1" font-size="16" fill="#1F2329" font-weight="bold">跨区链路中断 43 s</text>
 <text x="56" y="205.6" font-size="13" fill="#646A73">100G 光设备维护中断</text>
 <text x="56" y="225.6" font-size="13" fill="#646A73">美东与美西控制面失联</text>
 <line x1="320" y1="285" x2="320" y2="305" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
-<rect x="187.1" y="305" width="265.9" height="121" rx="12" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="milestone"/>
+<rect x="173.2" y="305" width="293.6" height="121" rx="12" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="milestone"/>
 <circle cx="320" cy="277" r="7" fill="#F54A45" stroke="#FFFFFF" stroke-width="2"/>
-<text x="203.1" y="333.6" font-size="13" fill="#D83931" font-weight="bold">22:53 UTC</text>
-<text x="203.1" y="361.1" font-size="16" fill="#1F2329" font-weight="bold">Orchestrator 跨区晋升</text>
-<text x="203.1" y="382.6" font-size="13" fill="#646A73">Raft 多数派位于美西</text>
-<text x="203.1" y="402.6" font-size="13" fill="#646A73">美西从库被自动升为主库</text>
+<text x="189.2" y="333.6" font-size="13" fill="#D83931" font-weight="bold">分区期间</text>
+<text x="189.2" y="361.1" font-size="16" fill="#1F2329" font-weight="bold">Orchestrator 跨区晋升</text>
+<text x="189.2" y="382.6" font-size="13" fill="#646A73">美西与美东公有云节点成多数派</text>
+<text x="189.2" y="402.6" font-size="13" fill="#646A73">把写入切到美西机房</text>
 <line x1="506.7" y1="269" x2="506.7" y2="249" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
-<rect x="373.7" y="128" width="265.9" height="121" rx="12" fill="#FEF1F1" stroke="#F54A45" stroke-width="2" data-role="milestone"/>
+<rect x="359.9" y="128" width="293.6" height="121" rx="12" fill="#FEF1F1" stroke="#F54A45" stroke-width="2" data-role="milestone"/>
 <circle cx="506.7" cy="277" r="13" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1"/>
 <circle cx="506.7" cy="277" r="7" fill="#F54A45" stroke="#FFFFFF" stroke-width="2"/>
-<text x="389.7" y="156.6" font-size="13" fill="#D83931" font-weight="bold">22:54 UTC</text>
-<text x="389.7" y="184.1" font-size="16" fill="#1F2329" font-weight="bold">网络恢复现分叉脑裂</text>
-<text x="389.7" y="205.6" font-size="13" fill="#646A73">原美东主库含未传事务</text>
-<text x="389.7" y="225.6" font-size="13" fill="#646A73">美东美西已各自写入新数据</text>
+<text x="375.9" y="156.6" font-size="13" fill="#D83931" font-weight="bold">22:54 UTC</text>
+<text x="375.9" y="184.1" font-size="16" fill="#1F2329" font-weight="bold">监控告警，拓扑已分叉</text>
+<text x="375.9" y="205.6" font-size="13" fill="#646A73">原美东主库含未传事务</text>
+<text x="375.9" y="225.6" font-size="13" fill="#646A73">美东美西已各自写入新数据</text>
 <line x1="693.3" y1="285" x2="693.3" y2="305" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
-<rect x="560.4" y="305" width="265.9" height="121" rx="12" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="milestone"/>
+<rect x="546.5" y="305" width="293.6" height="121" rx="12" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="milestone"/>
 <circle cx="693.3" cy="277" r="7" fill="#3370FF" stroke="#FFFFFF" stroke-width="2"/>
-<text x="576.4" y="333.6" font-size="13" fill="#245BDB" font-weight="bold">23:19 UTC</text>
-<text x="576.4" y="361.1" font-size="16" fill="#1F2329" font-weight="bold">停写后台任务保完整性</text>
-<text x="576.4" y="382.6" font-size="13" fill="#646A73">23:07 锁发布，23:19 停写任务</text>
-<text x="576.4" y="402.6" font-size="13" fill="#646A73">拒绝回滚丢弃用户写入</text>
+<text x="562.5" y="333.6" font-size="13" fill="#245BDB" font-weight="bold">23:19 UTC</text>
+<text x="562.5" y="361.1" font-size="16" fill="#1F2329" font-weight="bold">停写后台任务保完整性</text>
+<text x="562.5" y="382.6" font-size="13" fill="#646A73">23:07 锁发布，23:19 停写任务</text>
+<text x="562.5" y="402.6" font-size="13" fill="#646A73">拒绝回滚丢弃用户写入</text>
 <line x1="880" y1="269" x2="880" y2="249" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
-<rect x="747.1" y="128" width="265.9" height="121" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="milestone"/>
+<rect x="733.2" y="128" width="293.6" height="121" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="milestone"/>
 <circle cx="880" cy="277" r="7" fill="#BBBFC4" stroke="#FFFFFF" stroke-width="2"/>
-<text x="763.1" y="156.6" font-size="13" fill="#646A73" font-weight="bold">次日 06:51</text>
-<text x="763.1" y="184.1" font-size="16" fill="#1F2329" font-weight="bold">备份重建数 TB 副本集</text>
-<text x="763.1" y="205.6" font-size="13" fill="#646A73">从云端备份恢复美东实例</text>
-<text x="763.1" y="225.6" font-size="13" fill="#646A73">全速追赶数小时积压 Binlog</text>
+<text x="749.2" y="156.6" font-size="13" fill="#646A73" font-weight="bold">次日 06:51</text>
+<text x="749.2" y="184.1" font-size="16" fill="#1F2329" font-weight="bold">备份重建数 TB 副本集</text>
+<text x="749.2" y="205.6" font-size="13" fill="#646A73">从云端备份恢复美东实例</text>
+<text x="749.2" y="225.6" font-size="13" fill="#646A73">全速追赶数小时积压 Binlog</text>
 <line x1="1066.7" y1="285" x2="1066.7" y2="305" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
-<rect x="894.1" y="305" width="265.9" height="121" rx="12" fill="#FFFFFF" stroke="#8EE085" stroke-width="1" data-role="milestone"/>
+<rect x="866.4" y="305" width="293.6" height="121" rx="12" fill="#FFFFFF" stroke="#8EE085" stroke-width="1" data-role="milestone"/>
 <circle cx="1066.7" cy="277" r="7" fill="#34C724" stroke="#FFFFFF" stroke-width="2"/>
-<text x="910.1" y="333.6" font-size="13" fill="#2EA121" font-weight="bold">次日 23:03</text>
-<text x="910.1" y="361.1" font-size="16" fill="#1F2329" font-weight="bold">对账调平恢复全站服务</text>
-<text x="910.1" y="382.6" font-size="13" fill="#646A73">切回美东主拓扑并核对分叉行</text>
-<text x="910.1" y="402.6" font-size="13" fill="#646A73">总历时 24 h 11 min 结束</text>
+<text x="882.4" y="333.6" font-size="13" fill="#2EA121" font-weight="bold">次日 23:03</text>
+<text x="882.4" y="361.1" font-size="16" fill="#1F2329" font-weight="bold">积压任务处理完毕，站点转绿</text>
+<text x="882.4" y="382.6" font-size="13" fill="#646A73">16:24 已切回原拓扑</text>
+<text x="882.4" y="402.6" font-size="13" fill="#646A73">总历时 24 h 11 min，对账仍在进行</text>
 <text x="40" y="466" font-size="12" fill="#646A73" data-role="source">来源：GitHub Engineering Blog — October 21 Post-Incident Analysis (2018)</text>
 </svg>
