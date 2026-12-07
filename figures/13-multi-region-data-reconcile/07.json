@@ -19,7 +19,7 @@
     },
     {
       "title": "延迟二次复核",
-      "lines": ["静默等 T_wait 后重查", "滤除 99.9% 在途差"],
+      "lines": ["静默等 T_wait 后重查", "设计目标滤除 99.9%"],
       "metric": "5 s",
       "tone": "main",
       "emph": true
