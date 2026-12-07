@@ -37,8 +37,8 @@
 <text x="914.4" y="280.9" font-size="14" fill="#1F2329">检查</text>
 <text x="58" y="320.9" font-size="14" fill="#1F2329">Spanner</text>
 <text x="58" y="342.9" font-size="14" fill="#1F2329">TrueTime</text>
-<text x="258.2" y="320.9" font-size="14" fill="#2EA121" font-weight="bold">ε = 1–7 ms（PTP 亚</text>
-<text x="258.2" y="342.9" font-size="14" fill="#2EA121" font-weight="bold">毫秒）</text>
+<text x="258.2" y="320.9" font-size="14" fill="#2EA121" font-weight="bold">ε = 1–7 ms（OSDI</text>
+<text x="258.2" y="342.9" font-size="14" fill="#2EA121" font-weight="bold">2012）</text>
 <text x="482.3" y="320.9" font-size="14" fill="#1F2329">机房 GPS 天线 + 铷</text>
 <text x="482.3" y="342.9" font-size="14" fill="#1F2329">原子钟</text>
 <text x="678.2" y="320.9" font-size="14" fill="#1F2329">写提交强制等待 2ε</text>

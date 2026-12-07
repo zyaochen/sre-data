@@ -8,11 +8,11 @@
 
 ## 导读 · 先给结论
 
-- **超时、心跳与租约计时应绑定单调时钟（`CLOCK_MONOTONIC`），切勿读取可回拨墙上时钟（`CLOCK_REALTIME`）**。普通服务器石英晶振存在典型 `±20–500 ppm` 温漂 [[2]](https://datatracker.ietf.org/doc/html/rfc5905)；`CLOCK_REALTIME` 在 NTP 步进（Step）或闰秒调整时可瞬间回跳数毫秒至 `1 s`，诱发负耗时崩溃（如 2017 年 Cloudflare DNS 丢弃 `0.2%` 查询事件 [[22]](https://blog.cloudflare.com/how-and-why-the-leap-second-affected-cloudflare-dns/)）；`CLOCK_MONOTONIC` 仅通过 `adjtimex` 微调斜率（Slew）保证采样恒满足 `t2 >= t1` [[3]](https://man7.org/linux/man-pages/man2/clock_gettime.2.html) [[5]](https://go.googlesource.com/proposal/+/master/design/12914-monotonic.md)。
+- **超时、心跳与租约计时应绑定单调时钟（`CLOCK_MONOTONIC`），切勿读取可回拨墙上时钟（`CLOCK_REALTIME`）**。普通服务器石英晶振存在随温度变化的频偏（RFC 5905 按 `15 ppm` 估算频率容差，以 `500 ppm` 为可纠正频偏上限）[[2]](https://datatracker.ietf.org/doc/html/rfc5905)；`CLOCK_REALTIME` 在 NTP 步进（Step）或闰秒调整时可瞬间回跳数毫秒至 `1 s`，诱发负耗时崩溃（如 2017 年元旦闰秒时 Cloudflare 峰值约 `0.2%` 的 DNS 查询受影响 [[22]](https://blog.cloudflare.com/how-and-why-the-leap-second-affected-cloudflare-dns/)）；`CLOCK_MONOTONIC` 仅通过 `adjtimex` 微调斜率（Slew）保证采样恒满足 `t2 >= t1` [[3]](https://man7.org/linux/man-pages/man2/clock_gettime.2.html) [[5]](https://go.googlesource.com/proposal/+/master/design/12914-monotonic.md)。
 - **客户端自以为持有锁无法抵御 STW GC 与调度冻结，正确性排他需靠存储层校验单调递增 Fencing Token**。持有 `10 s` TTL 锁的客户端若陷入 `12 s` Full GC 停顿，锁已在服务端过期易主，旧主苏醒发出的滞留写请求会静默覆盖新主结果 [[10]](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)；唯有锁服务签发单调序号（ZooKeeper `zxid` 或 etcd `ModRevision`）且存储引擎原子拒收低序号写入（如 `#33 < #34`），才能阻断僵尸写。
 - **Raft Leader Lease 免网络本地读依赖两侧单调时钟速率有界，重度 GC 停顿会迅速吃光安全余量** [[14]](https://doi.org/10.1145/74850.74870)。在 `500 ppm` 频偏、RTT `10 ms` 下，`1000 ms` 租约遇 `200 ms` GC 时有效窗口为 `789.0 ms`（漂移护栏 `1.00 ms`）；GC 升至 `750 ms` 时余量跌至 `239.0 ms` 逼近 `200 ms` 红线；`500 ms` 短租约遇 `50 ms` RTT 与 `400 ms` GC 仅剩 `49.5 ms`，随时跌破零界酿成脏读。
 - **跨地域外部一致性没有免费午餐：要么靠 GPS + 原子钟把误差压进 $`\epsilon = 1\text{–}7\text{ ms}`$ 并付出 `2ε` 提交等待，要么用 HLC 换取不确定窗读重启与越界退出**。Spanner 选定提交时间戳后阻塞 `2ε`（$`\epsilon = 7\text{ ms}`$ 时等 `14 ms`）保证因果先后单调一致 [[17]](https://www.usenix.org/conference/osdi12/technical-sessions/presentation/corbett)；CockroachDB 等采用混合逻辑时钟（HLC）[[18]](https://cse.buffalo.edu/tech-reports/2014-04.pdf)，靠不确定窗读重启消化偏移，并在本机偏移超 `max_offset`（典型 `500 ms`）时主动退出进程以守住线性一致。
-- **墙上时钟 LWW（最后写入胜出）是高风险反模式**。通用 NTP 在抖动下常现 `10–100 ms` 偏差 [[1]](https://doi.org/10.1145/359545.359563) [[2]](https://datatracker.ietf.org/doc/html/rfc5905)，时钟偏快节点的写入会在偏差窗口内静默覆盖其他节点的合法新写。
+- **墙上时钟 LWW（最后写入胜出）是高风险反模式**。通用 NTP 在长轮询间隔下误差可达数十毫秒 [[2]](https://datatracker.ietf.org/doc/html/rfc5905)，时钟偏快节点的写入会在偏差窗口内静默覆盖其他节点的合法新写。
 
 本篇把四个数据维度压实到物理时间与进程活性边界：复制与共识推导 Leader Lease 频偏上界、Fencing Token 护栏与 TrueTime/HLC 定序；持久与事务剖析提交等待（Commit-Wait）与读重启怎样守住外部一致与快照隔离；吞吐与放大量化免 RTT 本地读收益、`2ε` 写延迟税与 STW GC / KVM Steal Time 对超时窗的侵蚀；分片与恢复确立时钟失步熔断退出、闰秒抹平与脑裂后版本核查基线。
 
@@ -32,14 +32,14 @@
 
 ### 1.1 石英晶振温漂（ppm）、Linux `clocksource` 与虚拟化时间偷取
 
-工业界用百万分比（ppm，$`1\text{ ppm} = 10^{-6}`$）度量晶振频偏。普通服务器石英晶振在机房温度波动下典型频偏为 `±20–500 ppm`（NTP RFC 5905 定义内核最大容忍频偏 `MAXFREQ` 为 `500 ppm`）[[2]](https://datatracker.ietf.org/doc/html/rfc5905)：`20 ppm` 常态温漂自由运行一天累计偏移 `1.73 s`；`500 ppm` 极端频偏每秒偏差 `0.5 ms`，一天累计偏移达 `43.2 s`。
+工业界用百万分比（ppm，$`1\text{ ppm} = 10^{-6}`$）度量晶振频偏。普通服务器石英晶振的频偏随温度波动：RFC 5905 按 `15 ppm` 估算频率容差（PHI），并在参考实现中把可纠正的频偏上限 `MAXFREQ` 设为 `500 ppm` [[2]](https://datatracker.ietf.org/doc/html/rfc5905)；Sundial 论文给出的生产网络振荡器频偏量级为 `±100 ppm` [[7]](https://www.usenix.org/conference/osdi20/presentation/li-yuliang)：`20 ppm` 常态温漂自由运行一天累计偏移 `1.73 s`；`500 ppm` 极端频偏每秒偏差 `0.5 ms`，一天累计偏移达 `43.2 s`。
 
-Linux 内核通过硬件时钟源（`clocksource`）将晶振脉冲换算为纳秒 [[9]](https://docs.kernel.org/virt/kvm/x86/timekeeping.html)。x86_64 裸机首选恒定速率 `tsc`（Invariant TSC），经用户态 `vDSO` 零系统调用直读寄存器，单次 `clock_gettime()` 仅需 `15–25 ns`；一旦多路 CPU 插槽间 TSC 同步校验失败被标为 `unstable`，内核自动退化至 `hpet` 或 `acpi_pm`，每次读取陷入内核态读 I/O 端口耗时 `600–1500 ns`，高并发数据库的 CPU `sys%` 会随之上升 `20%` 以上 [[9]](https://docs.kernel.org/virt/kvm/x86/timekeeping.html)。
+Linux 内核通过硬件时钟源（`clocksource`）将晶振脉冲换算为纳秒 [[9]](https://docs.kernel.org/virt/kvm/x86/timekeeping.html)。x86_64 裸机首选恒定速率 `tsc`（Invariant TSC），经用户态 `vDSO` 零系统调用直读寄存器，单次 `clock_gettime()` 仅需 `15–25 ns`；一旦多路 CPU 插槽间 TSC 同步校验失败被标为 `unstable`，内核自动退化至 `hpet` 或 `acpi_pm`，每次读取陷入内核态读 I/O 端口耗时 `600–1500 ns`，高并发数据库的 CPU `sys%` 会随之上升 `20%` 以上（`15–25 ns`、`600–1500 ns` 与 `20%` 为经验量级，内核 KVM 计时文档没有这些数字，按自身环境实测为准）。
 
 在云与虚拟化环境下，物理时间还会叠加两类瞬态冻结：
 
 1. **VM 热迁移冻结**：KVM 跨宿主机热迁移最后一轮预拷贝须挂起全部 vCPU 传输剩余脏页，停机窗通常达 `50–500 ms`（写密集型大内存实例可达 `1–3 s`），客户机进程感知为时间跳跃。
-2. **KVM Steal Time（`%st`）**：宿主机超卖时 vCPU 被剥夺物理核时间片。若 `vmstat` 中 `%st > 5%`，半虚拟化时钟 `kvm-clock` 虽与宿主机对齐，进程内的心跳与租约续期协程却已被实质饿死 [[9]](https://docs.kernel.org/virt/kvm/x86/timekeeping.html)。
+2. **KVM Steal Time（`%st`）**：宿主机超卖时 vCPU 被剥夺物理核时间片。`vmstat` 中 `%st` 持续偏高时（本文按 `5%` 作告警线，属经验值），半虚拟化时钟 `kvm-clock` 虽与宿主机对齐，进程内的心跳与租约续期线程却会拿不到 CPU 而延迟；内核 KVM 计时文档讲的是另一面：热迁移期间中断无法投递，之后客户机时间需要追赶 [[9]](https://docs.kernel.org/virt/kvm/x86/timekeeping.html)。
 
 ```bash
 # 核查当前硬件时钟源（裸机应为 tsc，KVM 虚机应为 kvm-clock）、退化日志与 Steal Time
@@ -61,17 +61,17 @@ procs -----------memory---------- ---swap-- -----io---- -system-- ------cpu-----
 
 ![超时与耗时测量必须绑定单调时钟而非可回拨墙上时钟](assets/07-clock-lease-fencing/fig-02.svg)
 
-- **`CLOCK_REALTIME`（墙上时钟）**：对齐 UTC 日历时间。执行 `settimeofday`、NTP 步进（Step）或 UTC 在 `23:59:59` 插入正闰秒（STEP 模式下重播该秒或时钟回退 `1 s`）时，读数会瞬时前跳或回拨 [[3]](https://man7.org/linux/man-pages/man2/clock_gettime.2.html)。它仅用于日志时间戳与证书有效期，切勿用于超时判定、RTT 测量与租约计时（典型旧接口如 `gettimeofday()` 及 Go 1.8 前纯墙上时钟）。
+- **`CLOCK_REALTIME`（墙上时钟）**：对齐 UTC 日历时间。执行 `settimeofday`、NTP 步进（Step）或 UTC 在 `23:59:59` 插入正闰秒（STEP 模式下重播该秒或时钟回退 `1 s`）时，读数会瞬时前跳或回拨 [[3]](https://man7.org/linux/man-pages/man2/clock_gettime.2.html)。它仅用于日志时间戳与证书有效期，切勿用于超时判定、RTT 测量与租约计时（典型旧接口如 `gettimeofday()` 及 Go 1.9 前纯墙上时钟）。
 - **`CLOCK_MONOTONIC`（单调时钟）**：自系统启动单调递增，不回拨，保证任意先后两次采样 `t2 >= t1` [[3]](https://man7.org/linux/man-pages/man2/clock_gettime.2.html)。工程实现中还需辨析另外两个 Linux 近似时钟源：`CLOCK_MONOTONIC_RAW` 直读未受 NTP `adjtimex` 频偏补偿的裸硬件晶振计数（会以 `±20–500 ppm` 原始速率持续偏离真实秒长，不宜直接度量长周期分布式租约）；`CLOCK_MONOTONIC` 在宿主机或虚机挂起休眠（Suspend）期间会暂停走字，需跨休眠计时的守护进程应改读 `CLOCK_BOOTTIME` [[3]](https://man7.org/linux/man-pages/man2/clock_gettime.2.html)。此外跨机器单调时钟起点不同，不可直接跨机比较。自 Go 1.9+ 起，`time.Now()` 在 `time.Time` 内同时封装墙上时间与 `clock_gettime(MONOTONIC)` 读数，`time.Since()` 自动走单调钟相减，但序列化为 JSON 或落库后单调尾标即被剥离 [[5]](https://go.googlesource.com/proposal/+/master/design/12914-monotonic.md)。Java 需区分 `System.nanoTime()`（单调）与 `currentTimeMillis()`（墙上）。
 
 ### 1.3 `chrony Slew/Step` 校准与 PTP（IEEE 1588）亚微秒硬件同步
 
 现代 Linux 默认以 `chrony` 取代 `ntpd` 修正时钟偏移 [[4]](https://chrony-project.org/doc/4.5/chrony.conf.html)，包含两种模式：
 
-1. **Slew（渐进微调）**：通过 `adjtimex()` 微调内核时钟频率，零回拨。传统 `ntpd` 限速 `500 ppm`（追平 `1 s` 需 `2000 s`）[[2]](https://datatracker.ietf.org/doc/html/rfc5905)；`chrony` 支持更快斜率收敛，并可通过 `leapsecmode slew`（或上游 Google / AWS 24 小时余弦闰秒抹平 Leap Smearing）将 `1 s` 闰秒平摊至全天消化，避免混用 Step 与 Smear 源造成 `1 s` 撕裂 [[4]](https://chrony-project.org/doc/4.5/chrony.conf.html) [[8]](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/set-time.html)。
+1. **Slew（渐进微调）**：通过 `adjtimex()` 微调内核时钟频率，零回拨。传统 `ntpd` 限速 `500 ppm`（追平 `1 s` 需 `2000 s`）[[2]](https://datatracker.ietf.org/doc/html/rfc5905)；`chrony` 默认最大斜率为 `83333 ppm`（1/12），收敛快得多：`leapsecmode slew` 在 Linux 默认 `maxslewrate` 下约 `12 s` 消化 `1 s` 闰秒；要把闰秒平摊到全天，需要上游提供闰秒抹平（Leap Smearing：Google 为正午到正午的 24 小时线性抹平，AWS Time Sync 也自动抹平），并且不要混用抹平与不抹平的源，避免 `1 s` 撕裂 [[4]](https://chrony-project.org/doc/4.5/chrony.conf.html) [[8]](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/set-time.html)。
 2. **Step（瞬时步进）**：硬改 `CLOCK_REALTIME`。生产库应在 `/etc/chrony.conf` 限定 `makestep 1.0 3`——仅允许启动前 `3` 次轮询步进修正超 `1.0 s` 偏差，运行期全程采用 Slew [[4]](https://chrony-project.org/doc/4.5/chrony.conf.html)。
 
-通用 NTP 因内核软中断排队与往返路径不对称，误差上界受 $`\epsilon \ge \delta/2 + \rho \Delta t`$ 限制（局域网数毫秒，公网 `10–100 ms`）[[2]](https://datatracker.ietf.org/doc/html/rfc5905)：NTP 用四戳公式 $`\theta = [(T_2 - T_1) + (T_3 - T_4)] / 2`$ 估算偏移时隐含去程与回程延迟相等的假设，一旦单向微突发拥塞令去程 ToR 交换机多排队 `8 ms` 而回程空闲，客户端便会产生 `4 ms` 的系统性校时偏差。为将误差压入微秒级，现代数据中心部署 PTP（IEEE 1588v2）[[6]](https://doi.org/10.1109/IEEESTD.2020.9120376)：网卡内置 PHC（PTP 硬件时钟）在 MAC/PHY 层锁存收发时间戳绕开内核协议栈抖动，配合透明时钟（Transparent Clock）交换机在报文头硬件累减每一跳队列驻留耗时，从物理层消除不对称排队偏差。Google Sundial 借硬件快速故障切换把跨机不确定界压至 `~100 ns` [[7]](https://www.usenix.org/conference/osdi20/presentation/li-yuliang)；AWS Time Sync 则通过 Nitro 向 EC2 暴露 `/dev/ptp0` PHC 设备提供微秒级硬件时钟界 [[8]](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/set-time.html)。
+通用 NTP 因内核软中断排队与往返路径不对称，误差上界受 $`\epsilon \ge \delta/2 + \rho \Delta t`$ 限制（RFC 5905：快速局域网上数百微秒，轮询间隔拉长到 36 小时时为数十毫秒）[[2]](https://datatracker.ietf.org/doc/html/rfc5905)：NTP 用四戳公式 $`\theta = [(T_2 - T_1) + (T_3 - T_4)] / 2`$ 估算偏移时隐含去程与回程延迟相等的假设，一旦单向微突发拥塞令去程 ToR 交换机多排队 `8 ms` 而回程空闲，客户端便会产生 `4 ms` 的系统性校时偏差。为将误差压入微秒级，现代数据中心部署 PTP（IEEE 1588v2）[[6]](https://doi.org/10.1109/IEEESTD.2020.9120376)：网卡内置 PHC（PTP 硬件时钟）在 MAC/PHY 层锁存收发时间戳绕开内核协议栈抖动，配合透明时钟（Transparent Clock）交换机在报文头硬件累减每一跳队列驻留耗时，从物理层消除不对称排队偏差。Google Sundial 借硬件快速故障切换把跨机不确定界压至 `~100 ns` [[7]](https://www.usenix.org/conference/osdi20/presentation/li-yuliang)；AWS Time Sync 则通过 Nitro 向 EC2 暴露 `/dev/ptp0` PHC 设备提供微秒级硬件时钟界 [[8]](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/set-time.html)。
 
 ```bash
 $ chronyc tracking
@@ -145,7 +145,7 @@ HDFS QJM 的 `epoch`、Kafka 的 `controller_epoch`、Ceph 的 `osdmap epoch` �
 
 ## 第 3 章 · 共识租约读（Leader Lease）安全算术：时钟频偏、网络 RTT 与 GC 停顿余量复算
 
-上一篇 [`DATA-06`](./06-raft-paxos-quorum.md) 剖析了 Raft `ReadIndex` 线性一致读：虽省掉写日志，每次读仍需向多数派发起 `1` 次心跳 RTT 确认主身份 [[15]](https://web.stanford.edu/~ouster/cgi-bin/papers/OngaroPhD.pdf)。跨可用区部署（RTT `2–50 ms`）且读 QPS 达十万级时，为省去这一次网络往返，工程界引入主节点租约（Leader Lease / LeaseRead）[[14]](https://doi.org/10.1145/74850.74870) [[16]](https://tikv.org/deep-dive/consensus-algorithm/raft/)——代价则是将线性一致安全边界重新绑定到两侧单调时钟的速率误差上。
+上一篇 [`DATA-06`](./06-raft-paxos-quorum.md) 剖析了 Raft `ReadIndex` 线性一致读：虽省掉写日志，每次读仍需向多数派发起 `1` 次心跳 RTT 确认主身份 [[15]](https://web.stanford.edu/~ouster/cgi-bin/papers/OngaroPhD.pdf)。跨可用区部署（RTT `2–50 ms`）且读 QPS 达十万级时，为省去这一次网络往返，工程界引入主节点租约（Leader Lease / LeaseRead）[[14]](https://doi.org/10.1145/74850.74870) [[16]](https://tikv.org/blog/lease-read/)——代价则是将线性一致安全边界重新绑定到两侧单调时钟的速率误差上。
 
 ### 3.1 租约相对频偏上界推导：为何双方单调钟误差按 $`(1-\rho)/(1+\rho)`$ 折算
 
@@ -154,7 +154,7 @@ Leader Lease 契约规定：Follower 回复心跳确认 Leader 身份后，在�
 - **Follower 单调钟按最快上限 $`1 + \rho`$ 运转**：名义 $`L`$ 毫秒租约在真实物理时间中仅持续 $`\Delta t_{\text{real}} = \frac{L}{1 + \rho}`$ 即告期满并开始选新主。
 - **旧 Leader 单调钟按最慢下限 $`1 - \rho`$ 运转**：在 $`\Delta t_{\text{real}}`$ 内旧主本地单调钟仅推进 $`L_{\text{eff}} = L \cdot \frac{1 - \rho}{1 + \rho}`$。名义租约与折算有效租约之差即为时钟漂移护栏 $`\Delta_{\text{drift}} = L - L_{\text{eff}} = L \cdot \frac{2\rho}{1 + \rho} \approx 2\rho L`$。
 
-此外，Leader 通常以发出心跳广播时刻作为租约起点 [[16]](https://tikv.org/deep-dive/consensus-algorithm/raft/)，须扣除心跳确认往返延迟 $`\text{RTT}`$；且旧主在判定租约未过期后、真正读本地状态机返回前随时可能遭遇时长 $`T_{\text{GC}}`$ 的 STW GC 或调度挂起。扣除三项损耗后，免通信本地读的真实安全窗口 $`W_{\text{safe}}`$ 为：
+此外，Leader 通常以发出心跳广播时刻作为租约起点 [[15]](https://web.stanford.edu/~ouster/cgi-bin/papers/OngaroPhD.pdf) [[16]](https://tikv.org/blog/lease-read/)，须扣除心跳确认往返延迟 $`\text{RTT}`$；且旧主在判定租约未过期后、真正读本地状态机返回前随时可能遭遇时长 $`T_{\text{GC}}`$ 的 STW GC 或调度挂起。扣除三项损耗后，免通信本地读的真实安全窗口 $`W_{\text{safe}}`$ 为：
 
 $$
 W_{\text{safe}} = L \cdot \frac{1 - \rho}{1 + \rho} - \text{RTT} - T_{\text{GC}}
@@ -185,7 +185,7 @@ drift guard 0.50 ms, safe window -50.50 ms -> UNSAFE (split-brain risk)
 
 1. **纯晶振频偏仅耗毫厘，进程停顿占去九成余量**：即便按 `500 ppm` 极值折算，`1000 ms` 租约的漂移护栏仅 `1.00 ms`（`200 ppm` 下为 `0.40 ms`，`500 ms` 租约下为 `0.50 ms`）；把有效窗口从 `947.6 ms` 压到 `789.0 ms`、`449.0 ms` 直至 `239.0 ms` 的主要是网络 `RTT` 与 `750 ms` 级进程停顿。
 2. **生产最小安全窗口红线应守住 `200 ms`（`200.0 ms`）**：第 5 组将租约缩至 `500 ms` 叠加 `50 ms` RTT 与 `400 ms` GC 后仅余 `49.5 ms`，GC 稍涨至 `500 ms` 即跌为 `-50.50 ms` 越过安全边界。
-3. **重 GC 运行时应回退批量 `ReadIndex`**：TiKV（Rust 无 GC，且开启 `CheckQuorum`）可安全运行 LeaseRead [[16]](https://tikv.org/deep-dive/consensus-algorithm/raft/)——其底层每次收齐多数派 `AppendEntries` 或心跳确认后，严格对各副本对应的请求发出时刻排序并取第 $`\lfloor N/2 \rfloor + 1`$ 个单调时间戳推进本地租约上界，且在执行主动禅让（`TransferLeader`）下发 `MsgTimeoutNow` 前会先显式作废旧主本地租约，从状态机层面阻断新旧主租约窗口重叠。反之，运行在大堆 JVM 或超卖云虚机上的共识组件应关闭纯时钟 LeaseRead，改用合并批次的 `ReadIndex`（千次并发读共享 `1 次心跳 RTT`），将安全性与时钟解耦 [[13]](https://etcd.io/docs/v3.5/learning/api/) [[15]](https://web.stanford.edu/~ouster/cgi-bin/papers/OngaroPhD.pdf)。
+3. **重 GC 运行时应回退批量 `ReadIndex`**：TiKV（Rust 无 GC）采用 LeaseRead [[16]](https://tikv.org/blog/lease-read/)——它在提议写入时记下时刻 `start`，等该写入应用后把租约续到 `start` 加 `9 s`，低于默认 `10 s` 选举超时，保证脑裂时新主选出前旧主租约已过期；Raft 论文也要求主动禅让前旧主先让租约失效 [[15]](https://web.stanford.edu/~ouster/cgi-bin/papers/OngaroPhD.pdf)。反之，运行在大堆 JVM 或超卖云虚机上的共识组件应关闭纯时钟 LeaseRead，改用合并批次的 `ReadIndex`（千次并发读共享 `1 次心跳 RTT`），将安全性与时钟解耦 [[13]](https://etcd.io/docs/v3.5/learning/api/) [[15]](https://web.stanford.edu/~ouster/cgi-bin/papers/OngaroPhD.pdf)。
 
 ## 第 4 章 · 全局事务定序：Spanner TrueTime 2ε 提交等待、混合逻辑时钟（HLC）与读重启
 
@@ -193,7 +193,7 @@ drift guard 0.50 ms, safe window -50.50 ms -> UNSAFE (split-brain risk)
 
 ### 4.1 Spanner TrueTime API 与 `2ε` 提交等待（Commit-Wait）数学证明
 
-Google Spanner 用机房专有硬件把时钟误差的绝对上界 $`\epsilon`$ 显式暴露给事务引擎 [[17]](https://www.usenix.org/conference/osdi12/technical-sessions/presentation/corbett)：每个数据中心额配屋顶 GPS 天线与铷原子钟两类故障正交的 Time Master；存储节点每 `30 s` 校时一次，校时间隔内按最坏 `200 ppm` 漂移率张开不确定锯齿，使常规 `ε = 1–7 ms`（结合 PTP 与 Sundial 后已达亚毫秒级 [[7]](https://www.usenix.org/conference/osdi20/presentation/li-yuliang)）。
+Google Spanner 用机房专有硬件把时钟误差的绝对上界 $`\epsilon`$ 显式暴露给事务引擎 [[17]](https://www.usenix.org/conference/osdi12/technical-sessions/presentation/corbett)：每个数据中心配置一组 Time Master：多数接带专用天线的 GPS 接收机，其余（Armageddon master）配原子钟，两类时间参考故障模式不同；存储节点每 `30 s` 校时一次，校时间隔内按最坏 `200 ppm` 漂移率张开不确定锯齿，使常规 `ε = 1–7 ms`（多数时间约 `4 ms`）；Sundial 论文在 500 余台机器的测试床上把数据中心内的不确定界做到约 `100 ns`，并演示可把数据中心内 Spanner 的提交等待缩短 3–4 倍 [[7]](https://www.usenix.org/conference/osdi20/presentation/li-yuliang)。
 
 TrueTime API 直接返回包络真实绝对时间 $`t_{\text{abs}}`$ 的闭区间 `TT.now() = [earliest, latest]`（半宽 $`\epsilon`$），并提供 `TT.after(t)`（仅当 `TT.now().earliest > t` 时为真）。Spanner 借两条规则保证全球外部一致 [[17]](https://www.usenix.org/conference/osdi12/technical-sessions/presentation/corbett)：
 
@@ -210,16 +210,16 @@ $$
 
 ![Spanner 提交等待 2ε 使时间戳顺序严格对齐真实先后](assets/07-clock-lease-fencing/fig-06.svg)
 
-物理 `7 ms` 处 $`T_1`$ 发起提交，本机 `TT.now() = [0, 14]`，协调者取右端点 `s1 = 14 ms`；为等到 `TT.after(14)`（左端点越过 `14 ms`），在 $`\epsilon = 7\text{ ms}`$ 恒定时需从物理 `7 ms` 阻塞 `2ε = 14 ms` 至物理 `21 ms` 解锁（该等待与跨区 Paxos 复制并行重叠 [[17]](https://www.usenix.org/conference/osdi12/technical-sessions/presentation/corbett)）。此后 $`T_2`$ 在 `[21, 28]` 启动并于 `[21, 32]` 选号，即便 $`T_2`$ 所在节点慢足 $`\epsilon = 7\text{ ms}`$，其 `TT.now().latest` 仍满足 `>= 21 ms`，必有 `s2 > s1 = 14 ms`。若单机失步令 $`\epsilon`$ 上升，Spanner 立即摘除该节点以防拖慢全集群写延迟。
+物理 `7 ms` 处 $`T_1`$ 发起提交，本机 `TT.now() = [0, 14]`，协调者取右端点 `s1 = 14 ms`；为等到 `TT.after(14)`（左端点越过 `14 ms`），在 $`\epsilon = 7\text{ ms}`$ 恒定时需从物理 `7 ms` 阻塞 `2ε = 14 ms` 至物理 `21 ms` 解锁（该等待与跨区 Paxos 复制并行重叠 [[17]](https://www.usenix.org/conference/osdi12/technical-sessions/presentation/corbett)）。此后 $`T_2`$ 在 `[21, 28]` 启动并于 `[21, 32]` 选号，即便 $`T_2`$ 所在节点慢足 $`\epsilon = 7\text{ ms}`$，其 `TT.now().latest` 仍满足 `>= 21 ms`，必有 `s2 > s1 = 14 ms`。论文写的剔除条件是：机器时钟频率偏移超出按元器件规格与运行环境推出的最坏上界时被剔除；时间主节点不可用等故障则会让整个机房的 $`\epsilon`$ 上升 [[17]](https://www.usenix.org/conference/osdi12/technical-sessions/presentation/corbett)。
 
 ### 4.2 混合逻辑时钟（HLC）、不确定区间读重启与 `500 ms` 越界熔断
 
-缺乏原子钟的通用云环境只能在普通 NTP（配置 `max_offset = 250–500 ms`）上运行，若每次写事务等待 `2 × 500 ms = 1 s` 则延迟过高。Kulkarni 等人提出的混合逻辑时钟（HLC）[[18]](https://cse.buffalo.edu/tech-reports/2014-04.pdf) 成为 CockroachDB 与 MongoDB 的标准定序内核 [[19]](https://docs.cockroachlabs.com/docs/stable/architecture/transaction-layer)。
+缺乏原子钟的通用云环境只能在普通 NTP（配置 `max_offset = 250–500 ms`）上运行，若每次写事务等待 `2 × 500 ms = 1 s` 则延迟过高。Kulkarni 等人提出的混合逻辑时钟（HLC）[[18]](https://cse.buffalo.edu/tech-reports/2014-04.pdf) 被 CockroachDB 用作事务时间戳 [[19]](https://docs.cockroachlabs.com/docs/stable/architecture/transaction-layer)。
 
 HLC 用二元组 `(l, c)` 表示时间戳：`l` 记录迄今见过的最大物理时间（本机 `pt` 或收到的 RPC 消息 `l_msg`），逻辑分量 `c` 在物理时间未推进或遇回拨时递增追赶——具体而言，收到携带 `(l_msg, c_msg)` 的消息时先置 `l' = max(l, l_msg, pt)`，若 `l'` 同时等于 `l` 与 `l_msg` 则取 `c' = max(c, c_msg) + 1`，若仅等于 `l`（或 `l_msg`）则令对应计数器加 `1`，而一旦本机物理时间 `pt` 严格超越旧水位则重置 `c' = 0` [[18]](https://cse.buffalo.edu/tech-reports/2014-04.pdf)。HLC 零硬件开销即可保证单调递增与跨 RPC 因果传递，但无法感知经数据库外部传递的因果关系。CockroachDB 为此用「读侧重试」替代「写侧等待」[[19]](https://docs.cockroachlabs.com/docs/stable/architecture/transaction-layer) [[20]](https://jepsen.io/analyses/cockroachdb-beta-20160829)：
 
 1. **不确定窗读重启（Read Restart）**：设 `max_offset = 500 ms`。读事务 $`T_2`$ 以 $`t_{\text{read}}`$ 扫描时，若遇到版本时间戳落在不确定区间 `(t_read, t_read + max_offset]` 内，无法分辨真实先后，当场触发 `ReadWithinUncertaintyIntervalError` 推高读时间戳重试。时钟越飘，热点冲突读尾延迟越高。
-2. **越界主动退出熔断**：读重启成立的前提是任意两节点偏差不超 `max_offset`。CockroachDB 持续向对端采样物理时钟差，当本机相对半数以上节点偏移达 `80% × max_offset`（`400 ms`）时即打印告警，一旦突破 `500 ms` 上限便立即抛出 `clock synchronization error` 主动终止进程 [[19]](https://docs.cockroachlabs.com/docs/stable/architecture/transaction-layer) [[20]](https://jepsen.io/analyses/cockroachdb-beta-20160829)，宁停单机不漏脏读。
+2. **越界主动退出熔断**：读重启成立的前提是任意两节点偏差不超 `max_offset`。CockroachDB 持续向对端采样物理时钟差，当本机与至少半数节点的偏移达到 `80% × max_offset`（默认 `500 ms` 时即 `400 ms`）时，节点立即崩溃退出 [[19]](https://docs.cockroachlabs.com/docs/stable/architecture/transaction-layer)。Jepsen 指出这一保护并不完美：从偏移越界到节点自停之间仍有数秒窗口可能出现事务异常 [[20]](https://jepsen.io/analyses/cockroachdb-beta-20160829)。
 
 ### 4.3 四种分布式时间与定序方案全景取舍
 
@@ -229,15 +229,13 @@ HLC 用二元组 `(l, c)` 表示时间戳：`l` 记录迄今见过的最大物�
 
 ## 第 5 章 · 四起时钟跃变与停顿越界故障复盘
 
-> 说明：本章复盘的 2012 年 6 月 Linux 闰秒 hrtimer 活锁、2017 年 1 月 Cloudflare RRDNS 闰秒负耗时崩溃与 2016 年 Redlock 安全性分析均为公开技术报告，细节以引用原文为准；云虚机热迁移触发 HLC 偏移保护段按 CockroachDB 架构文档机制归纳。
-
 时钟与停顿故障平时很少在常规压测中暴露，一旦全球闰秒或云宿主机批量热迁移触发，往往同步波及整片集群：
 
-![四起公开时钟与停顿事故印证单调钟与误差熔断的必要性](assets/07-clock-lease-fencing/fig-08.svg)
+![闰秒事故与停顿越界场景印证单调钟与误差熔断的必要性](assets/07-clock-lease-fencing/fig-08.svg)
 
-- **2012-06 Reddit / Qantas 闰秒活锁**：UTC 插入正闰秒时，Linux 内核（2.6.22–3.3 部分版本）回拨 `CLOCK_REALTIME` `1 s` 却漏调 `clock_was_set()` 更新高精度定时器 `hrtimer` 基线 [[21]](https://lwn.net/Articles/504744/)。结果所有基于实时钟超时的 `futex` 等待在入核瞬间被误判「已超时」微秒级唤醒，引发 Java 与 Cassandra 集群死循环空转打满 `100% CPU` 脱网。此后生产普遍改用 `chrony` `leapsecmode slew` 或 `24 h` 闰秒抹平源 [[4]](https://chrony-project.org/doc/4.5/chrony.conf.html)。
-- **2017-01 Cloudflare RRDNS 闰秒崩溃**：2017 年元旦正闰秒期间，基于 Go 1.7 的边缘权威 DNS 服务 RRDNS 因 `time.Now()` 仅含墙上时钟，回拨瞬间 `now.Sub(start)` 算出负耗时并传给 `Rand`（`rand.Int63n` 入参 `<= 0` 直接 `panic`），峰值丢弃 `0.2%` DNS 查询 [[22]](https://blog.cloudflare.com/how-and-why-the-leap-second-affected-cloudflare-dns/)，直接催生 Go 1.9 标准库默认内嵌单调时钟 [[5]](https://go.googlesource.com/proposal/+/master/design/12914-monotonic.md)。
-- **2016-02 Redlock 盲区剖析与 2020–2023 云原生 HLC 熔断演进**：Kleppmann 在 2016-02 证明无 Fencing Token 的时钟锁无法抵御 Full GC 停顿 [[10]](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)，推动业界在 Go/Java 客户端与存储层补齐单调修订号拦截；2020–2023 年间，公有云 VM 热迁移脏页冻结屡次令 CockroachDB 检测到时钟跳变超 `500 ms` 触发主动退出保护 [[19]](https://docs.cockroachlabs.com/docs/stable/architecture/transaction-layer)，促使 AWS Time Sync 本地 PHC 与 Google Sundial 将云内时间同步推向微秒至百微秒级 [[7]](https://www.usenix.org/conference/osdi20/presentation/li-yuliang) [[8]](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/set-time.html)。
+- **【公开事故·媒体报道】2012-06 Reddit 等站点闰秒 CPU 空转**：UTC 插入正闰秒时，Linux 内核（2.6.22–3.3 部分版本）回拨 `CLOCK_REALTIME` `1 s` 却漏调 `clock_was_set()` 更新高精度定时器 `hrtimer` 基线 [[21]](https://lwn.net/Articles/504744/)。结果 hrtimer 整体超前 `1 s`，不足 `1 s` 的定时器一设即到期，周期定时器反复到期重设，表现为负载骤升 [[21]](https://lwn.net/Articles/504744/)；据 Wired 采访，Reddit 运行在 Java 上的 Cassandra 进程陷入空转耗尽 CPU，站点约 `30–40` 分钟基本不可用、完全离线约 `1.5` 小时，重启服务器后恢复 [[23]](https://www.wired.com/2012/07/leap-second-glitch-explained/)。此后生产普遍改用 `chrony` `leapsecmode slew` 或 `24 h` 闰秒抹平源 [[4]](https://chrony-project.org/doc/4.5/chrony.conf.html)。
+- **【公开事故】2017-01 Cloudflare RRDNS 闰秒崩溃**：2017 年元旦正闰秒期间，用 Go 编写的 DNS 服务 RRDNS 因当时 `time.Now()` 不保证单调，闰秒回拨让测得的上游解析器 RTT 为负，多次平滑后的值变负并传给 `rand.Int63n`（入参为负即 `panic`），部分 CNAME 解析失败，峰值约 `0.2%` 的 DNS 查询受影响 [[22]](https://blog.cloudflare.com/how-and-why-the-leap-second-affected-cloudflare-dns/)。复盘发出时 Go 的单调时钟提案已在 issue 12914 中讨论，复盘也引用了它；该设计随后在 Go 1.9 落地，`time.Time` 开始内嵌单调钟读数 [[5]](https://go.googlesource.com/proposal/+/master/design/12914-monotonic.md)。
+- **【公开事件·审计报告】2016-02 Kleppmann 的 Redlock 安全性分析 +【示意】云虚机热迁移触发 HLC 偏移自停**：Kleppmann 在 2016-02 论证无 Fencing Token 的时钟锁无法抵御 Full GC 停顿 [[10]](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)，原文举的真实例子是 HBase 曾因 GC 停顿超过租约出过这类问题。示意场景：某云虚机热迁移冻结较久，恢复后与其他节点的时钟偏移超过 HLC 数据库允许的上限，节点按 4.2 节的偏移保护崩溃退出 [[19]](https://docs.cockroachlabs.com/docs/stable/architecture/transaction-layer)；收窄这类窗口的手段包括 AWS Time Sync 的本地 PTP 硬件时钟，以及 Sundial 在数据中心测试床上做到的约 `100 ns` 不确定界 [[7]](https://www.usenix.org/conference/osdi20/presentation/li-yuliang) [[8]](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/set-time.html)。
 
 ## 第 6 章 · Runbook：时钟漂移、租约越界与脑裂防护 12 步量化排障清单
 
@@ -255,7 +253,7 @@ HLC 用二元组 `(l, c)` 表示时间戳：`l` 记录迄今见过的最大物�
 - [ ] **8. 校验 Raft 选举超时与 `CheckQuorum` 联动护栏**：核对 etcd / TiKV 配置。判据：满足 `ElectionTimeout >= 10x RTT`（且 `>= 5x HeartbeatInterval`），开启 `CheckQuorum = true` 与 `PreVote = true`（见 [`DATA-06`](./06-raft-paxos-quorum.md)），确保孤岛旧主按期退位。
 - [ ] **9. 补齐正确性分布式锁的存储端 Fencing Token 校验**：审计资金、库存与分片主控加锁链路。判据：清退无序号随机字符串锁（含 Redlock），统一接入 etcd `ModRevision` / `CreateRevision` 或 ZooKeeper `zxid`，并在存储写事务内执行 `WHERE fencing_token < :token` 原子拦截。
 - [ ] **10. 消除持锁与持租约进程的 Swap 与秒级 GC 毛刺**：检查 `vm.swappiness` 与 JVM Safepoint 日志。判据：执行 `swapoff -a`，JVM 升级低停顿 ZGC/G1 并将 p9999 STW 压在租约 TTL 的 `1/5` 以内。
-- [ ] **11. 规范处置 HLC 越界退出（`> 500 ms`）告警**：当 CockroachDB 节点因偏移 `> 500 ms` 退出时，核查 `clock_offset_meannanos`。判据：不要调大 `--max-offset` 强拉进程；应先修复本机 NTP/PTP 使偏移稳定 `< 10 ms` 后再拉起入群。
+- [ ] **11. 规范处置 HLC 越界退出（`> 500 ms`）告警**：当 CockroachDB 节点因偏移越界（默认达到 `max_offset` `500 ms` 的 80%，即 `400 ms`）退出时，核查 `clock_offset_meannanos`。判据：不要调大 `--max-offset` 强拉进程；应先修复本机 NTP/PTP 使偏移稳定 `< 10 ms` 后再拉起入群。
 - [ ] **12. 清查多活链路中的物理墙上时钟 LWW 静默丢写**：审计 Cassandra 与双向同步写入规则。判据：核心表避免裸用 `CLOCK_REALTIME` 做 LWW 覆盖，统一改为单主定序、版本号 CAS 或原生 CRDT。
 
 ## 延伸阅读
@@ -300,19 +298,21 @@ HLC 用二元组 `(l, c)` 表示时间戳：`l` 记录迄今见过的最大物�
 
 [15] Diego Ongaro. Consensus: Bridging Theory and Practice (Stanford University Ph.D. Dissertation, 2014) [https://web.stanford.edu/~ouster/cgi-bin/papers/OngaroPhD.pdf](https://web.stanford.edu/~ouster/cgi-bin/papers/OngaroPhD.pdf)
 
-[16] TiKV Project. TiKV Deep Dive: Raft Consensus Algorithm (2023) [https://tikv.org/deep-dive/consensus-algorithm/raft/](https://tikv.org/deep-dive/consensus-algorithm/raft/)
+[16] Siddon Tang. How TiKV Uses "Lease Read" to Guarantee High Performances, Strong Consistency and Linearizability (TiKV Blog, 2020) [https://tikv.org/blog/lease-read/](https://tikv.org/blog/lease-read/)
 
 [17] James C. Corbett et al. Spanner: Google's Globally-Distributed Database (USENIX OSDI, 2012) [https://www.usenix.org/conference/osdi12/technical-sessions/presentation/corbett](https://www.usenix.org/conference/osdi12/technical-sessions/presentation/corbett)
 
-[18] Sandeep S. Kulkarni, Murat Demirbas, Deepak Madeppa, Bharath Avva & Marcelo Leone. Logical Physical Clocks and Consistent Snapshots in Globally Distributed Databases (Technical Report, 2014) [https://cse.buffalo.edu/tech-reports/2014-04.pdf](https://cse.buffalo.edu/tech-reports/2014-04.pdf)
+[18] Sandeep S. Kulkarni, Murat Demirbas, Deepak Madeppa, Bharadwaj Avva & Marcelo Leone. Logical Physical Clocks and Consistent Snapshots in Globally Distributed Databases (Technical Report, 2014) [https://cse.buffalo.edu/tech-reports/2014-04.pdf](https://cse.buffalo.edu/tech-reports/2014-04.pdf)
 
 [19] Cockroach Labs. CockroachDB Architecture: Transaction Layer (2024) [https://docs.cockroachlabs.com/docs/stable/architecture/transaction-layer](https://docs.cockroachlabs.com/docs/stable/architecture/transaction-layer)
 
 [20] Kyle Kingsbury. Jepsen: CockroachDB beta-20160829 (Jepsen.io, 2017) [https://jepsen.io/analyses/cockroachdb-beta-20160829](https://jepsen.io/analyses/cockroachdb-beta-20160829)
 
-[21] Jonathan Corbet. Leap seconds and futexes (LWN.net, 2012) [https://lwn.net/Articles/504744/](https://lwn.net/Articles/504744/)
+[21] Jonathan Corbet. Leaping seconds and looping servers (LWN.net, 2012) [https://lwn.net/Articles/504744/](https://lwn.net/Articles/504744/)
 
 [22] John Graham-Cumming. How and why the leap second affected Cloudflare DNS (Cloudflare Blog, 2017) [https://blog.cloudflare.com/how-and-why-the-leap-second-affected-cloudflare-dns/](https://blog.cloudflare.com/how-and-why-the-leap-second-affected-cloudflare-dns/)
+
+[23] Robert McMillan & Cade Metz. The Inside Story of the Extra Second That Crashed the Web (WIRED, 2012) [https://www.wired.com/2012/07/leap-second-glitch-explained/](https://www.wired.com/2012/07/leap-second-glitch-explained/)
 
 ---
 

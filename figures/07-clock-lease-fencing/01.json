@@ -39,7 +39,7 @@
       "note": "物理漂移源",
       "tone": "base",
       "items": [
-        { "label": "石英晶振频偏", "sub": "温漂典型 ±20–500 ppm" },
+        { "label": "石英晶振频偏", "sub": "容差约 15 ppm，上限 500 ppm" },
         { "label": "VM 热迁移冻结", "sub": "脏页拷贝停顿数百 ms" },
         { "label": "KVM Steal Time", "sub": "宿主机超卖夺走时钟片" }
       ]

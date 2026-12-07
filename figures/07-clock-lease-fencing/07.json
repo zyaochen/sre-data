@@ -20,7 +20,7 @@
     ],
     [
       "Spanner TrueTime",
-      { "text": "ε = 1–7 ms（PTP 亚毫秒）", "tone": "good" },
+      { "text": "ε = 1–7 ms（OSDI 2012）", "tone": "good" },
       "机房 GPS 天线 + 铷原子钟",
       "写提交强制等待 2ε（2–14 ms）",
       "本机失步 ε 飙升自动摘除节点"

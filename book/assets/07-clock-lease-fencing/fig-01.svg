@@ -43,7 +43,7 @@
 <text x="60" y="490.2" font-size="12" fill="#646A73">物理漂移源</text>
 <rect x="217.6" y="444" width="236.3" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
 <text x="335.7" y="467" font-size="14" fill="#1F2329" text-anchor="middle">石英晶振频偏</text>
-<text x="335.7" y="487" font-size="12" fill="#646A73" text-anchor="middle">温漂典型 ±20–500 ppm</text>
+<text x="335.7" y="487" font-size="12" fill="#646A73" text-anchor="middle">容差约 15 ppm，上限 500 ppm</text>
 <rect x="465.9" y="444" width="236.3" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
 <text x="584" y="467" font-size="14" fill="#1F2329" text-anchor="middle">VM 热迁移冻结</text>
 <text x="584" y="487" font-size="12" fill="#646A73" text-anchor="middle">脏页拷贝停顿数百 ms</text>
