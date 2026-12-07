@@ -1,47 +1,56 @@
 <svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 568" width="1200" height="568">
 <rect x="0" y="0" width="1200" height="568" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
 <text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">源库 8000 TPS 突增压垮 2000 TPS 回放端后追平需 60 分钟</text>
-<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">回放上限 2,000 TPS、突增后稳态 1,000 TPS 下，峰值复制延迟与排空追平耗时（单位：分钟）</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">回放上限 2,000 TPS、突增后稳态 1,000 TPS 下，洪峰结束时延迟、峰值复制延迟与排空追平耗时（单位：分钟）</text>
 <text x="40" y="140" font-size="12" fill="#646A73">分钟（min）</text>
-<line x1="72.4" y1="452" x2="884.2" y2="452" stroke="#C9CDD4" stroke-width="1"/>
+<line x1="72.4" y1="452" x2="820.3" y2="452" stroke="#C9CDD4" stroke-width="1"/>
 <text x="62.4" y="456" font-size="12" fill="#646A73" text-anchor="end">0</text>
-<line x1="72.4" y1="377" x2="884.2" y2="377" stroke="#EFF0F1" stroke-width="1"/>
+<line x1="72.4" y1="377" x2="820.3" y2="377" stroke="#EFF0F1" stroke-width="1"/>
 <text x="62.4" y="381" font-size="12" fill="#646A73" text-anchor="end">20</text>
-<line x1="72.4" y1="302" x2="884.2" y2="302" stroke="#EFF0F1" stroke-width="1"/>
+<line x1="72.4" y1="302" x2="820.3" y2="302" stroke="#EFF0F1" stroke-width="1"/>
 <text x="62.4" y="306" font-size="12" fill="#646A73" text-anchor="end">40</text>
-<line x1="72.4" y1="227" x2="884.2" y2="227" stroke="#EFF0F1" stroke-width="1"/>
+<line x1="72.4" y1="227" x2="820.3" y2="227" stroke="#EFF0F1" stroke-width="1"/>
 <text x="62.4" y="231" font-size="12" fill="#646A73" text-anchor="end">60</text>
-<line x1="72.4" y1="152" x2="884.2" y2="152" stroke="#EFF0F1" stroke-width="1"/>
+<line x1="72.4" y1="152" x2="820.3" y2="152" stroke="#EFF0F1" stroke-width="1"/>
 <text x="62.4" y="156" font-size="12" fill="#646A73" text-anchor="end">80</text>
 <text x="72.4" y="474" font-size="12" fill="#646A73" text-anchor="middle">2 min</text>
-<text x="275.4" y="474" font-size="12" fill="#646A73" text-anchor="middle">4 min</text>
-<text x="478.3" y="474" font-size="12" fill="#646A73" text-anchor="middle">6 min</text>
-<text x="681.3" y="474" font-size="12" fill="#646A73" text-anchor="middle">8 min</text>
-<text x="884.2" y="474" font-size="12" fill="#646A73" text-anchor="middle">10 min</text>
-<text x="478.3" y="498" font-size="12" fill="#646A73" text-anchor="middle">源端 8,000 TPS 写入突增持续时长</text>
-<polyline points="72.4,407 275.4,362 478.3,317 681.3,272 884.2,227" fill="none" stroke="#F54A45" stroke-width="2.5"/>
+<text x="259.4" y="474" font-size="12" fill="#646A73" text-anchor="middle">4 min</text>
+<text x="446.4" y="474" font-size="12" fill="#646A73" text-anchor="middle">6 min</text>
+<text x="633.4" y="474" font-size="12" fill="#646A73" text-anchor="middle">8 min</text>
+<text x="820.3" y="474" font-size="12" fill="#646A73" text-anchor="middle">10 min</text>
+<text x="446.4" y="498" font-size="12" fill="#646A73" text-anchor="middle">源端 8,000 TPS 写入突增持续时长</text>
+<polyline points="72.4,407 259.4,362 446.4,317 633.4,272 820.3,227" fill="none" stroke="#F54A45" stroke-width="2.5"/>
 <circle cx="72.4" cy="407" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
-<text x="80.4" y="427" font-size="12" fill="#D83931" font-weight="bold">12min</text>
-<circle cx="275.4" cy="362" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
-<text x="275.4" y="350" font-size="12" fill="#D83931" font-weight="bold" text-anchor="middle">24min</text>
-<circle cx="478.3" cy="317" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
-<text x="478.3" y="305" font-size="12" fill="#D83931" font-weight="bold" text-anchor="middle">36min</text>
-<circle cx="681.3" cy="272" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
-<text x="681.3" y="260" font-size="12" fill="#D83931" font-weight="bold" text-anchor="middle">48min</text>
-<circle cx="884.2" cy="227" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
-<polyline points="72.4,446.4 275.4,440.8 478.3,435.1 681.3,429.5 884.2,423.9" fill="none" stroke="#FF8800" stroke-width="2.5"/>
+<circle cx="259.4" cy="362" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="259.4" y="384" font-size="12" fill="#D83931" font-weight="bold" text-anchor="middle">24min</text>
+<circle cx="446.4" cy="317" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="446.4" y="339" font-size="12" fill="#D83931" font-weight="bold" text-anchor="middle">36min</text>
+<circle cx="633.4" cy="272" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="633.4" y="294" font-size="12" fill="#D83931" font-weight="bold" text-anchor="middle">48min</text>
+<circle cx="820.3" cy="227" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<polyline points="72.4,429.5 259.4,407 446.4,384.5 633.4,362 820.3,339.5" fill="none" stroke="#BBBFC4" stroke-width="2.5"/>
+<circle cx="72.4" cy="429.5" r="4" fill="#FFFFFF" stroke="#BBBFC4" stroke-width="2" data-role="series-point"/>
+<circle cx="259.4" cy="407" r="4" fill="#FFFFFF" stroke="#BBBFC4" stroke-width="2" data-role="series-point"/>
+<text x="259.4" y="429" font-size="12" fill="#646A73" font-weight="bold" text-anchor="middle">12min</text>
+<circle cx="446.4" cy="384.5" r="4" fill="#FFFFFF" stroke="#BBBFC4" stroke-width="2" data-role="series-point"/>
+<text x="446.4" y="372.5" font-size="12" fill="#646A73" font-weight="bold" text-anchor="middle">18min</text>
+<circle cx="633.4" cy="362" r="4" fill="#FFFFFF" stroke="#BBBFC4" stroke-width="2" data-role="series-point"/>
+<text x="633.4" y="350" font-size="12" fill="#646A73" font-weight="bold" text-anchor="middle">24min</text>
+<circle cx="820.3" cy="339.5" r="4" fill="#FFFFFF" stroke="#BBBFC4" stroke-width="2" data-role="series-point"/>
+<polyline points="72.4,446.4 259.4,440.8 446.4,435.1 633.4,429.5 820.3,423.9" fill="none" stroke="#FF8800" stroke-width="2.5"/>
 <circle cx="72.4" cy="446.4" r="4" fill="#FFFFFF" stroke="#FF8800" stroke-width="2" data-role="series-point"/>
-<circle cx="275.4" cy="440.8" r="4" fill="#FFFFFF" stroke="#FF8800" stroke-width="2" data-role="series-point"/>
-<text x="275.4" y="428.8" font-size="12" fill="#D46B08" font-weight="bold" text-anchor="middle">3min</text>
-<circle cx="478.3" cy="435.1" r="4" fill="#FFFFFF" stroke="#FF8800" stroke-width="2" data-role="series-point"/>
-<text x="478.3" y="423.1" font-size="12" fill="#D46B08" font-weight="bold" text-anchor="middle">4.5min</text>
-<circle cx="681.3" cy="429.5" r="4" fill="#FFFFFF" stroke="#FF8800" stroke-width="2" data-role="series-point"/>
-<text x="681.3" y="417.5" font-size="12" fill="#D46B08" font-weight="bold" text-anchor="middle">6min</text>
-<circle cx="884.2" cy="423.9" r="4" fill="#FFFFFF" stroke="#FF8800" stroke-width="2" data-role="series-point"/>
-<text x="896.2" y="228" font-size="13" fill="#D83931" font-weight="bold">积压排空追平耗时</text>
-<text x="896.2" y="244" font-size="12" fill="#D83931">60min</text>
-<text x="896.2" y="424.9" font-size="13" fill="#D46B08" font-weight="bold">峰值复制延迟（450 s = 7.5 min）</text>
-<text x="896.2" y="440.9" font-size="12" fill="#D46B08">7.5min</text>
-<text x="876.2" y="217" font-size="13" fill="#D83931" font-weight="bold" text-anchor="end">360 万条积压需 60.0 min 排空</text>
+<circle cx="259.4" cy="440.8" r="4" fill="#FFFFFF" stroke="#FF8800" stroke-width="2" data-role="series-point"/>
+<circle cx="446.4" cy="435.1" r="4" fill="#FFFFFF" stroke="#FF8800" stroke-width="2" data-role="series-point"/>
+<text x="446.4" y="423.1" font-size="12" fill="#D46B08" font-weight="bold" text-anchor="middle">4.5min</text>
+<circle cx="633.4" cy="429.5" r="4" fill="#FFFFFF" stroke="#FF8800" stroke-width="2" data-role="series-point"/>
+<text x="633.4" y="417.5" font-size="12" fill="#D46B08" font-weight="bold" text-anchor="middle">6min</text>
+<circle cx="820.3" cy="423.9" r="4" fill="#FFFFFF" stroke="#FF8800" stroke-width="2" data-role="series-point"/>
+<text x="832.3" y="228" font-size="13" fill="#D83931" font-weight="bold">积压排空追平耗时</text>
+<text x="832.3" y="244" font-size="12" fill="#D83931">60min</text>
+<text x="832.3" y="340.5" font-size="13" fill="#646A73" font-weight="bold">峰值复制延迟（10 min 档 30 min）</text>
+<text x="832.3" y="356.5" font-size="12" fill="#646A73">30min</text>
+<text x="832.3" y="424.9" font-size="13" fill="#D46B08" font-weight="bold">洪峰结束时复制延迟（10 min 档 7.5 min）</text>
+<text x="832.3" y="440.9" font-size="12" fill="#D46B08">7.5min</text>
+<text x="812.3" y="217" font-size="13" fill="#D83931" font-weight="bold" text-anchor="end">360 万条积压需 60.0 min 排空</text>
 <text x="40" y="544" font-size="12" fill="#646A73" data-role="source">来源：tools/arith.py repl_lag 8000 2000 ＜2..10＞ 1000 精确复算</text>
 </svg>

@@ -9,7 +9,7 @@
 ## 导读 · 先给结论
 
 - **跨 `1,000–3,000 km` 广域网的 `30–150 ms` RTT 决定了高并发交易库宜采用异地单元化（Cell-Based）分片锚定**。异地主备在灾难切换时 `RPO > 0` 且爆炸半径为 `100%` 全局；跨三地域多数派（`3 Region` Raft / Paxos）虽具灾难 `RPO = 0` [[2]](https://research.google/pubs/spanner-googles-globally-distributed-database/)，但每次写提交都须付 `30–150 ms` 跨区落盘代价。异地单元化按 `uid` 哈希把用户读写锚定在归属单元本地 `< 2 ms` 闭环，爆炸半径压至 `1/N` 单单元 [[1]](https://docs.aws.amazon.com/wellarchitected/latest/reducing-scope-of-impact-with-cell-based-architecture/reducing-scope-of-impact-with-cell-based-architecture.html)。
-- **计划内单元切流靠「先禁写、等 CDC 水位归零、再递增纪元开放新主」实现秒级冻结下的 `RPO = 0`**。源单元短暂返回 `503` 禁写并注入 `Watermark` 位点，待目标单元确认 `Watermark` 落盘（`lag = 0 ms`）后递增 `epoch` 晋升新主；一旦源端 `8,000 TPS` 突增持续 `10 min` 压过 `2,000 TPS` 回放上限，峰值复制延迟达 `450 s`（`7.5 min`），即便突增后回落至 `1,000 TPS`，排空 `3,600,000` 条积压仍需 `60.0 min`。
+- **计划内单元切流靠「先禁写、等 CDC 水位归零、再递增纪元开放新主」实现秒级冻结下的 `RPO = 0`**。源单元短暂返回 `503` 禁写并注入 `Watermark` 位点，待目标单元确认 `Watermark` 落盘（`lag = 0 ms`）后递增 `epoch` 晋升新主；一旦源端 `8,000 TPS` 突增持续 `10 min` 压过 `2,000 TPS` 回放上限，洪峰结束时复制延迟已达 `450 s`（`7.5 min`），此后回放端仍在追洪峰期写入，延迟继续上涨到第 `40 min` 的 `1,800 s`（`30 min`）；即便突增后回落至 `1,000 TPS`，排空 `3,600,000` 条积压仍需 `60.0 min`。
 - **双向同步靠 `ClusterID` 过滤破除死循环，且切勿对金融余额与库存套用物理时钟 LWW**。若 Region A 时钟偏快 `80 ms`，先发生的旧写会静默覆盖 Region B 后发生的新写；多活冲突须按代数属性选型——订单与余额走单元独占单写，可交换加减计数走 `PN-Counter`，并发增删集合走 `OR-Set` [[3]](https://hal.science/inria-00555588/document)，跨单元转账走 Saga / TCC 补偿。
 - **跨地域异步复制须配齐「流式准实时对账 + 低峰 Merkle 树巡检」，真差异容忍阈值为 `0 行`**。双流 CDC 计算 `XXH64` 指纹后静默等待 `T_wait = 5 s` 二次复核按设计目标滤除 `99.9%` 在途复制假阳性（示意值，非实测），辅以按 `16` 线程估算 `< 15 min` 跑完的 `1 亿行` 分块校验（思路同 pt-table-checksum [[15]](https://docs.percona.com/percona-toolkit/pt-table-checksum.html)）兜底漏传事件；真差异立即报 `P1` 审批订正，禁无上限自动覆盖。
 - **源机房失联灾难逃逸（Dirty Switch）以秒级 `RPO` 缺口换取 `270 s` 内业务恢复**。断电断网无法等 CDC 追平时，须在 `60 s` 拍板递增 `epoch` 封住旧区，`150 s` 开放目标单元写入、`270 s` 完成网关与 DNS 排空；灾后旧主切勿自动追平，须提取未传日志离线对账核销 [[18]](https://github.blog/news-insights/company-news/oct21-post-incident-analysis/)。
@@ -112,9 +112,9 @@ $$T_{\text{e2e\_lag}} = T_{\text{capture}} + T_{\text{broker\_wan}} + T_{\text{c
 
 ### 2.3 复制积压雪崩算术：为什么 `10 分钟` 写入突增需要 `60 分钟` 才能排空追平
 
-线上值班最常见的误判是：「洪峰只持续了 `10 min` 就恢复平稳，CDC 延迟几分钟便能归零。」用确定性流模型与 `tools/arith.py repl_lag` 可算清真实排空窗口。设源库在 $`T_{\text{burst}}`$（秒）内以 $`R_{\text{primary}}`$ 写入，目标端回放上限为 $`R_{\text{apply}}`$（$`R_{\text{primary}} > R_{\text{apply}}`$），洪峰结束时的积压事务数 $`B_{\text{tx}}`$ 与峰值复制延迟 $`L_{\text{peak}}`$ 为：
+线上值班最常见的误判是：「洪峰只持续了 `10 min` 就恢复平稳，CDC 延迟几分钟便能归零。」用确定性流模型与 `tools/arith.py repl_lag` 可算清真实排空窗口。设源库在 $`T_{\text{burst}}`$（秒）内以 $`R_{\text{primary}}`$ 写入，目标端回放上限为 $`R_{\text{apply}}`$（$`R_{\text{primary}} > R_{\text{apply}}`$），洪峰结束时的积压事务数 $`B_{\text{tx}}`$、洪峰结束时的复制延迟 $`L_{\text{end}}`$，以及洪峰期最后一条写入回放完时出现的峰值延迟 $`L_{\text{peak}}`$ 为：
 
-$$B_{\text{tx}} = (R_{\text{primary}} - R_{\text{apply}}) \times T_{\text{burst}}, \qquad L_{\text{peak}} = T_{\text{burst}} \times \left(1 - \frac{R_{\text{apply}}}{R_{\text{primary}}}\right)$$
+$$B_{\text{tx}} = (R_{\text{primary}} - R_{\text{apply}}) \times T_{\text{burst}}, \qquad L_{\text{end}} = T_{\text{burst}} \times \left(1 - \frac{R_{\text{apply}}}{R_{\text{primary}}}\right), \qquad L_{\text{peak}} = T_{\text{burst}} \times \left(\frac{R_{\text{primary}}}{R_{\text{apply}}} - 1\right)$$
 
 洪峰后源库仍以稳态 $`R_{\text{post}}`$ 写入，回放端每秒净追赶带宽仅剩 $`(R_{\text{apply}} - R_{\text{post}})`$，排空积压所需追平耗时 $`T_{\text{catchup}}`$ 为：
 
@@ -124,21 +124,21 @@ $$T_{\text{catchup}} = \frac{B_{\text{tx}}}{R_{\text{apply}} - R_{\text{post}}} 
 
 ```bash
 $ python3 tools/arith.py repl_lag 8000 2000 2 1000
-backlog 720,000 tx, peak lag 90 s, catch-up 12.0 min
+backlog 720,000 tx, lag at burst end 90 s, peak lag 360 s at 8.0 min, catch-up 12.0 min after burst
 $ python3 tools/arith.py repl_lag 8000 2000 4 1000
-backlog 1,440,000 tx, peak lag 180 s, catch-up 24.0 min
+backlog 1,440,000 tx, lag at burst end 180 s, peak lag 720 s at 16.0 min, catch-up 24.0 min after burst
 $ python3 tools/arith.py repl_lag 8000 2000 6 1000
-backlog 2,160,000 tx, peak lag 270 s, catch-up 36.0 min
+backlog 2,160,000 tx, lag at burst end 270 s, peak lag 1080 s at 24.0 min, catch-up 36.0 min after burst
 $ python3 tools/arith.py repl_lag 8000 2000 8 1000
-backlog 2,880,000 tx, peak lag 360 s, catch-up 48.0 min
+backlog 2,880,000 tx, lag at burst end 360 s, peak lag 1440 s at 32.0 min, catch-up 48.0 min after burst
 $ python3 tools/arith.py repl_lag 8000 2000 10 1000
-backlog 3,600,000 tx, peak lag 450 s, catch-up 60.0 min
+backlog 3,600,000 tx, lag at burst end 450 s, peak lag 1800 s at 40.0 min, catch-up 60.0 min after burst
 ```
 
 ![源库 8000 TPS 突增压垮 2000 TPS 回放端后追平需 60 分钟](assets/13-multi-region-data-reconcile/fig-04.svg)
 
 如图 4 所示，算术揭示了两条硬规律：
-1. **排空耗时呈 `6` 倍放大**：洪峰每秒净积压 `6,000` 条，平峰每秒仅净消化 `1,000` 条。`2 min` 突增（`720,000` 条，峰值延迟 `90 s` = `1.5 min`）需 `12.0 min` 追平；`4 min`（`1,440,000` 条，`180 s` = `3.0 min`）需 `24.0 min`；`6 min`（`2,160,000` 条，`270 s` = `4.5 min`）需 `36.0 min`；`8 min`（`2,880,000` 条，`360 s` = `6.0 min`）需 `48.0 min`；`10 min` 突增峰值延迟达 `450 s`（`7.5 min`），`360 万`（`3,600,000`）条积压需整整 `60.0 min`（`60 分钟`）排空。期间强行切流必卡死在阶段二。
+1. **排空耗时呈 `6` 倍放大**：洪峰每秒净积压 `6,000` 条，平峰每秒仅净消化 `1,000` 条。`2 min` 突增（`720,000` 条，洪峰结束时延迟 `90 s`，峰值 `360 s` = `6 min`）需 `12.0 min` 追平；`4 min`（`1,440,000` 条，`180 s`，峰值 `720 s`）需 `24.0 min`；`6 min`（`2,160,000` 条，`270 s`，峰值 `1,080 s`）需 `36.0 min`；`8 min`（`2,880,000` 条，`360 s`，峰值 `1,440 s`）需 `48.0 min`；`10 min` 突增结束时延迟 `450 s`（`7.5 min`），第 `40 min` 见顶 `1,800 s`（`30 min`），`360 万`（`3,600,000`）条积压需整整 `60.0 min`（`60 分钟`）排空。期间强行切流必卡死在阶段二。
 2. **提速与熔断护栏**：源端设置 `binlog_transaction_dependency_tracking = WRITESET`（该变量决定源库写进 Binlog 的依赖信息，8.0 手册已标为弃用），目标端配合 `16~32` 个并行回放线程 [[9]](https://dev.mysql.com/doc/refman/8.0/en/replication-options-binary-log.html) 或按主键分桶合并回放；源端将大批量变更拆为 `<= 500` 行微事务；控制器在延迟 `> 5 s` 时自动熔断计划切流。
 
 ## 第 3 章 · 双向同步防回环与并发写冲突裁决：从 ClusterID 破环、LWW 时钟丢写到 CRDT 代数收敛
