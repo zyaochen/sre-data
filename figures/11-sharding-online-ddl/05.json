@@ -2,7 +2,7 @@
   "type": "sequence",
   "title": "一条未提交长查询借 MDL 排他锁在 3 秒内堵死全表",
   "subtitle": "MDL 排他锁优先级高于共享读写锁，一旦排在长事务后面，后续全部正常读写瞬间陪葬",
-  "source": "来源：MySQL 8.0 Metadata Locking 官方文档与线上锁阻塞复盘",
+  "source": "来源：MySQL 8.0 Metadata Locking 官方文档；时间线与数字为示意",
   "actors": [
     { "name": "慢查询会话 A", "sub": "未提交事务 60 s", "tone": "contrast" },
     { "name": "MDL 锁调度器", "sub": "排他锁高优插队", "tone": "risk" },

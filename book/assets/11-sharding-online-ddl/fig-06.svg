@@ -56,7 +56,7 @@
 <text x="1140" y="317" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">新建干净影子表</text>
 <line x1="822.7" y1="331" x2="1140" y2="331" stroke="#EFF0F1" stroke-width="1"/>
 <text x="822.7" y="355" font-size="14" fill="#646A73">主从延迟</text>
-<text x="1140" y="355" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">＞ 1000 ms 即暂停</text>
+<text x="1140" y="355" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">超 max-lag 即暂停</text>
 <line x1="822.7" y1="369" x2="1140" y2="369" stroke="#EFF0F1" stroke-width="1"/>
 <text x="822.7" y="393" font-size="14" fill="#646A73">锁超时护栏</text>
 <text x="1140" y="393" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">3 s 双连接切换</text>

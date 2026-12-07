@@ -23,7 +23,7 @@
     },
     {
       "title": "串行仲裁增量冲突",
-      "lines": ["同连接串行应用增量", "REPLACE INTO 覆盖旧值"],
+      "lines": ["同连接串行应用增量", "按 UPDATE / DELETE 回放"],
       "tone": "contrast"
     },
     {
