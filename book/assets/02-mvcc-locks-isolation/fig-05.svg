@@ -7,7 +7,7 @@
 <text x="60" y="190.2" font-size="12" fill="#646A73">O(1) 判冲突</text>
 <rect x="225.7" y="144" width="918.3" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
 <text x="684.9" y="167" font-size="14" fill="#1F2329" text-anchor="middle">意向共享 IS / 排他 IX</text>
-<text x="684.9" y="187" font-size="12" fill="#646A73" text-anchor="middle">加行锁前先打表级标记，防全表 MDL 误入</text>
+<text x="684.9" y="187" font-size="12" fill="#646A73" text-anchor="middle">加行锁前先打表级标记，供 LOCK TABLES 等全表锁判冲突</text>
 <rect x="40" y="228" width="1120" height="88" rx="12" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="layer"/>
 <text x="60" y="268.8" font-size="18" fill="#245BDB" font-weight="bold">Next-Key 锁</text>
 <text x="60" y="290.2" font-size="12" fill="#646A73">RR 默认左开右闭</text>

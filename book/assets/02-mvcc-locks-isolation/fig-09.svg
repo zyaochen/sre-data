@@ -58,7 +58,7 @@
 <polyline points="760,583.5 840,583.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
 <rect x="840" y="554" width="240" height="59" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="node"/>
 <text x="960" y="578.9" font-size="14" fill="#1F2329" text-anchor="middle">杀超 60s 空闲事务</text>
-<text x="960" y="598.7" font-size="12" fill="#646A73" text-anchor="middle">idle_in_transaction_timeout</text>
+<text x="960" y="598.7" font-size="12" fill="#646A73" text-anchor="middle">idle_in_transaction_session_timeout</text>
 <polyline points="760,654.5 840,654.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
 <rect x="840" y="625" width="240" height="59" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="node"/>
 <text x="960" y="649.9" font-size="14" fill="#1F2329" text-anchor="middle">设 fillfactor=80 保 HOT</text>
