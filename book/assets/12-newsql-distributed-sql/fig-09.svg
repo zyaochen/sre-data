@@ -44,7 +44,7 @@
 <polyline points="785.1,441.5 865.1,441.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
 <rect x="865.1" y="412" width="207.1" height="59" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="node"/>
 <text x="968.7" y="436.9" font-size="14" fill="#1F2329" text-anchor="middle">查并发搬迁 Snapshot</text>
-<text x="968.7" y="456.7" font-size="12" fill="#646A73" text-anchor="middle">收紧 store-balance-rate</text>
+<text x="968.7" y="456.7" font-size="12" fill="#646A73" text-anchor="middle">收紧 PD store limit</text>
 <polyline points="785.1,512.5 865.1,512.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
 <rect x="865.1" y="483" width="207.1" height="59" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="node"/>
 <text x="968.7" y="507.9" font-size="14" fill="#1F2329" text-anchor="middle">查时钟偏移与 TSO</text>

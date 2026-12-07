@@ -2,7 +2,7 @@
   "type": "graph",
   "title": "TiFlash 借无投票权 Raft Learner 隔离分析扫描与在线事务",
   "subtitle": "分析大查询走独立列存节点并靠 Learner ReadIndex 守住实时一致性，绝不挤占行存共识票数与缓存",
-  "source": "来源：TiDB HTAP (VLDB 2020 / SIGMOD 2023) 架构论文",
+  "source": "来源：TiDB HTAP (VLDB 2020) 论文与 TiFlash 官方文档",
   "stages": [
     {
       "name": "统一接入层",

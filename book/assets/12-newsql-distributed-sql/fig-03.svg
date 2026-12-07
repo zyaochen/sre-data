@@ -22,10 +22,9 @@
 <text x="665.6" y="173.7" font-size="13" fill="#D46B08" font-weight="bold" text-anchor="middle">3</text>
 <text x="530.4" y="183.5" font-size="18" fill="#1F2329" font-weight="bold">触发被动</text>
 <text x="530.4" y="211.5" font-size="18" fill="#1F2329" font-weight="bold">分裂</text>
-<text x="530.4" y="241.1" font-size="14" fill="#646A73">涨满 96 MiB 一分</text>
-<text x="530.4" y="263.1" font-size="14" fill="#646A73">为二</text>
-<text x="530.4" y="285.1" font-size="14" fill="#646A73">左半历史区间瞬间</text>
-<text x="530.4" y="307.1" font-size="14" fill="#646A73">变冷</text>
+<text x="530.4" y="241.1" font-size="14" fill="#646A73">涨满分裂线一分为二</text>
+<text x="530.4" y="263.1" font-size="14" fill="#646A73">左半历史区间瞬间</text>
+<text x="530.4" y="285.1" font-size="14" fill="#646A73">变冷</text>
 <rect x="745.6" y="143.2" width="179.2" height="190" rx="12" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1.5" data-role="step"/>
 <circle cx="900.8" cy="169.2" r="13" fill="#FEF1F1" stroke="#F54A45" stroke-width="2"/>
 <text x="900.8" y="173.7" font-size="13" fill="#D83931" font-weight="bold" text-anchor="middle">4</text>

@@ -41,5 +41,5 @@
 <text x="600" y="181" font-size="12" fill="#646A73" text-anchor="middle">CBO 路由列存扫表</text>
 <text x="810" y="419" font-size="12" fill="#646A73" text-anchor="middle">ReadIndex 校位点</text>
 <text x="1028" y="308" font-size="12" fill="#646A73">列块并行聚合</text>
-<text x="40" y="496" font-size="12" fill="#646A73" data-role="source">来源：TiDB HTAP (VLDB 2020 / SIGMOD 2023) 架构论文</text>
+<text x="40" y="496" font-size="12" fill="#646A73" data-role="source">来源：TiDB HTAP (VLDB 2020) 论文与 TiFlash 官方文档</text>
 </svg>
