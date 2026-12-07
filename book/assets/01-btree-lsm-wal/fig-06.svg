@@ -24,15 +24,15 @@
 <text x="190" y="254.6" font-size="13" fill="#1F2329">1. Prepare 写 Redo 缓冲</text>
 <polyline points="180,263 448,263" fill="none" stroke="#8F959E" stroke-width="2"/>
 <polygon points="448,257 458,263 448,269" fill="#8F959E"/>
-<text x="470" y="295.6" font-size="13" fill="#1F2329">批量刷 Redo 至持久化 LSN</text>
-<polyline points="460,304 1008,304" fill="none" stroke="#8F959E" stroke-width="2"/>
-<polygon points="1008,298 1018,304 1008,310" fill="#8F959E"/>
-<rect x="40" y="320" width="242.1" height="24" rx="12" fill="#F5F6F7" stroke="#DEE0E3" stroke-width="1" data-role="pill"/>
-<text x="161" y="336.2" font-size="12" fill="#646A73" text-anchor="middle" data-role="pill">阶段二：Binlog Flush &amp; Sync 合并刷盘</text>
-<line x1="290.1" y1="332" x2="1160" y2="332" stroke="#EFF0F1" stroke-width="1"/>
-<text x="190" y="370.6" font-size="13" fill="#1F2329">2. 入 Flush 队列选出 Leader</text>
-<polyline points="180,379 728,379" fill="none" stroke="#8F959E" stroke-width="2"/>
-<polygon points="728,373 738,379 728,385" fill="#8F959E"/>
+<rect x="40" y="279" width="242.1" height="24" rx="12" fill="#F5F6F7" stroke="#DEE0E3" stroke-width="1" data-role="pill"/>
+<text x="161" y="295.2" font-size="12" fill="#646A73" text-anchor="middle" data-role="pill">阶段二：Binlog Flush &amp; Sync 合并刷盘</text>
+<line x1="290.1" y1="291" x2="1160" y2="291" stroke="#EFF0F1" stroke-width="1"/>
+<text x="190" y="329.6" font-size="13" fill="#1F2329">2. 入 Flush 队列选出 Leader</text>
+<polyline points="180,338 728,338" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="728,332 738,338 728,344" fill="#8F959E"/>
+<text x="470" y="370.6" font-size="13" fill="#1F2329">Leader 代全组批量刷 Redo</text>
+<polyline points="460,379 1008,379" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="1008,373 1018,379 1008,385" fill="#8F959E"/>
 <text x="750" y="411.6" font-size="13" fill="#1F2329">合并 32 笔事件一次 write()</text>
 <polyline points="740,420 766,420 766,438 754,438" fill="none" stroke="#8F959E" stroke-width="2"/>
 <polygon points="754,432 744,438 754,444" fill="#8F959E"/>

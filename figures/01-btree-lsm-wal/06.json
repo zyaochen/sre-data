@@ -11,8 +11,8 @@
   ],
   "messages": [
     { "from": "32 并发会话", "to": "InnoDB Redo", "text": "1. Prepare 写 Redo 缓冲" },
-    { "from": "InnoDB Redo", "to": "NVMe 存储", "text": "批量刷 Redo 至持久化 LSN" },
     { "from": "32 并发会话", "to": "Binlog 队列", "text": "2. 入 Flush 队列选出 Leader" },
+    { "from": "InnoDB Redo", "to": "NVMe 存储", "text": "Leader 代全组批量刷 Redo" },
     { "from": "Binlog 队列", "to": "Binlog 队列", "text": "合并 32 笔事件一次 write()" },
     { "from": "Binlog 队列", "to": "NVMe 存储", "text": "3. Sync 阶段单次 fdatasync()" },
     { "from": "NVMe 存储", "to": "Binlog 队列", "text": "落盘完成（耗时 2.0 ms）", "reply": true },
@@ -21,7 +21,7 @@
   ],
   "sections": [
     { "at": 0, "label": "阶段一：Redo Prepare" },
-    { "at": 2, "label": "阶段二：Binlog Flush & Sync 合并刷盘" },
+    { "at": 1, "label": "阶段二：Binlog Flush & Sync 合并刷盘" },
     { "at": 6, "label": "阶段三：引擎内部有序 Commit" }
   ]
 }
