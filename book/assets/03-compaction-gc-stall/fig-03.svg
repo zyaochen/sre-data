@@ -47,5 +47,5 @@
 <line x1="1101.3" y1="372" x2="1101.3" y2="376" stroke="#8F959E" stroke-width="1.5"/>
 <text x="1101.3" y="396" font-size="12" fill="#646A73" text-anchor="middle">60</text>
 <text x="1137.3" y="380.5" font-size="12" fill="#646A73">s</text>
-<text x="40" y="442" font-size="12" fill="#646A73" data-role="source">来源：Balmau et al. SILK: Preventing Latency Spikes in Log-Structured Merge Key-Value Stores (USENIX ATC 2019)</text>
+<text x="40" y="442" font-size="12" fill="#646A73" data-role="source">来源：示意：机制据 Balmau et al. SILK (USENIX ATC 2019)，带宽与时间数值为示意，非论文实测</text>
 </svg>

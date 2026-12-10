@@ -1,68 +1,69 @@
-<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 748" width="1200" height="748">
-<rect x="0" y="0" width="1200" height="748" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 770" width="1200" height="770">
+<rect x="0" y="0" width="1200" height="770" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
 <text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">列式与检索故障按写入拒收、分片内存、查询熔断、冷热迁移四路收敛</text>
 <text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">线上遇到写报错、Master 超时断连或节点 OOM 时，顺着四条分支定位根因指标</text>
-<rect x="100" y="365.5" width="240" height="81" rx="8" fill="#F5F6F7" stroke="#BBBFC4" stroke-width="2" data-role="node"/>
-<text x="220" y="390.4" font-size="14" fill="#646A73" font-weight="bold" text-anchor="middle">ClickHouse / ES 线上</text>
-<text x="220" y="412.4" font-size="14" fill="#646A73" font-weight="bold" text-anchor="middle">异常</text>
-<text x="220" y="432.2" font-size="12" fill="#646A73" text-anchor="middle">先定界写入侧、控制面还是查询侧</text>
-<polyline points="340,406 420,406" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
-<polyline points="420,193 420,619" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
-<polyline points="420,193 500,193" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
-<rect x="500" y="163.5" width="200" height="59" rx="8" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1" data-role="node"/>
-<text x="600" y="188.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">1. 写入拒收滞后</text>
-<text x="600" y="208.2" font-size="12" fill="#646A73" text-anchor="middle">system.parts / Keeper</text>
-<polyline points="700,193 780,193" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
-<polyline points="780,157.5 780,228.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
-<polyline points="780,157.5 860,157.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
-<rect x="860" y="128" width="240" height="59" rx="8" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="node"/>
-<text x="980" y="152.9" font-size="14" fill="#1F2329" text-anchor="middle">Active Parts ＞= 300</text>
-<text x="980" y="172.7" font-size="12" fill="#646A73" text-anchor="middle">改 10,000+ 行攒批或 async_insert</text>
-<polyline points="780,228.5 860,228.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
-<rect x="860" y="199" width="240" height="59" rx="8" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="node"/>
-<text x="980" y="223.9" font-size="14" fill="#1F2329" text-anchor="middle">Mutation 队列堆积</text>
-<text x="980" y="243.7" font-size="12" fill="#646A73" text-anchor="middle">KILL MUTATION 禁高频 UPDATE</text>
-<polyline points="420,335 500,335" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
-<rect x="500" y="305.5" width="200" height="59" rx="8" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1" data-role="node"/>
-<text x="600" y="330.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">2. 分片膨胀断连</text>
-<text x="600" y="350.2" font-size="12" fill="#646A73" text-anchor="middle">_cat/shards / JVM GC</text>
-<polyline points="700,335 780,335" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
-<polyline points="780,299.5 780,370.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
-<polyline points="780,299.5 860,299.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
-<rect x="860" y="270" width="240" height="59" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="node"/>
-<text x="980" y="294.9" font-size="14" fill="#1F2329" text-anchor="middle">每 GiB 堆 ＞ 20 分片</text>
-<text x="980" y="314.7" font-size="12" fill="#646A73" text-anchor="middle">ILM 30 GiB 滚动 + Shrink 缩片</text>
-<polyline points="780,370.5 860,370.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
-<rect x="860" y="341" width="240" height="59" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="node"/>
-<text x="980" y="365.9" font-size="14" fill="#1F2329" text-anchor="middle">GC STW ＞ 10 s 掉线</text>
-<text x="980" y="385.7" font-size="12" fill="#646A73" text-anchor="middle">锁死 Heap ＜= 31 GiB 查大聚合</text>
-<polyline points="420,477 500,477" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
-<rect x="500" y="447.5" width="200" height="59" rx="8" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1" data-role="node"/>
-<text x="600" y="472.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">3. 慢查询打爆内存</text>
-<text x="600" y="492.2" font-size="12" fill="#646A73" text-anchor="middle">processes / breaker</text>
-<polyline points="700,477 780,477" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
-<polyline points="780,441.5 780,512.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
-<polyline points="780,441.5 860,441.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
-<rect x="860" y="412" width="240" height="59" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="node"/>
-<text x="980" y="436.9" font-size="14" fill="#1F2329" text-anchor="middle">高基数 GROUP BY</text>
-<text x="980" y="456.7" font-size="12" fill="#646A73" text-anchor="middle">设 max_memory_usage=10 GiB 溢盘</text>
-<polyline points="780,512.5 860,512.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
-<rect x="860" y="483" width="240" height="59" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="node"/>
-<text x="980" y="507.9" font-size="14" fill="#1F2329" text-anchor="middle">ES 父熔断器触发</text>
-<text x="980" y="527.7" font-size="12" fill="#646A73" text-anchor="middle">禁 text fielddata 改 keyword</text>
-<polyline points="420,619 500,619" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
-<rect x="500" y="589.5" width="200" height="59" rx="8" fill="#F0FBEF" stroke="#8EE085" stroke-width="1" data-role="node"/>
-<text x="600" y="614.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">4. 冷热迁移卡死</text>
-<text x="600" y="634.2" font-size="12" fill="#646A73" text-anchor="middle">ILM explain / disks</text>
-<polyline points="700,619 780,619" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
-<polyline points="780,583.5 780,654.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
-<polyline points="780,583.5 860,583.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
-<rect x="860" y="554" width="240" height="59" rx="8" fill="#FFFFFF" stroke="#8EE085" stroke-width="1" data-role="node"/>
-<text x="980" y="578.9" font-size="14" fill="#1F2329" text-anchor="middle">Warm forcemerge 阻塞</text>
-<text x="980" y="598.7" font-size="12" fill="#646A73" text-anchor="middle">错峰限速迁出 Hot 节点</text>
-<polyline points="780,654.5 860,654.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
-<rect x="860" y="625" width="240" height="59" rx="8" fill="#FFFFFF" stroke="#8EE085" stroke-width="1" data-role="node"/>
-<text x="980" y="649.9" font-size="14" fill="#1F2329" text-anchor="middle">磁盘达 85%/90% 水位</text>
-<text x="980" y="669.7" font-size="12" fill="#646A73" text-anchor="middle">清理孤儿快照或扩容 Warm/Cold</text>
-<text x="40" y="724" font-size="12" fill="#646A73" data-role="source">来源：本文第 6 章列式分析与检索存储排障 Runbook</text>
+<rect x="100" y="384.8" width="240" height="81" rx="8" fill="#F5F6F7" stroke="#BBBFC4" stroke-width="2" data-role="node"/>
+<text x="220" y="409.6" font-size="14" fill="#646A73" font-weight="bold" text-anchor="middle">ClickHouse / ES 线上</text>
+<text x="220" y="431.6" font-size="14" fill="#646A73" font-weight="bold" text-anchor="middle">异常</text>
+<text x="220" y="451.4" font-size="12" fill="#646A73" text-anchor="middle">先定界写入侧、控制面还是查询侧</text>
+<polyline points="340,425.2 420,425.2" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="420,209.5 420,641" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="420,209.5 500,209.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="500" y="180" width="200" height="59" rx="8" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1" data-role="node"/>
+<text x="600" y="204.9" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">1. 写入拒收滞后</text>
+<text x="600" y="224.7" font-size="12" fill="#646A73" text-anchor="middle">system.parts / Keeper</text>
+<polyline points="700,209.5 780,209.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="780,168.5 780,250.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="780,168.5 860,168.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="860" y="128" width="240" height="81" rx="8" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="node"/>
+<text x="980" y="152.9" font-size="14" fill="#1F2329" text-anchor="middle">Active Parts ＞= 3000</text>
+<text x="980" y="174.9" font-size="14" fill="#1F2329" text-anchor="middle">（默认）</text>
+<text x="980" y="194.7" font-size="12" fill="#646A73" text-anchor="middle">改 10,000+ 行攒批或 async_insert</text>
+<polyline points="780,250.5 860,250.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="860" y="221" width="240" height="59" rx="8" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="node"/>
+<text x="980" y="245.9" font-size="14" fill="#1F2329" text-anchor="middle">Mutation 队列堆积</text>
+<text x="980" y="265.7" font-size="12" fill="#646A73" text-anchor="middle">KILL MUTATION 禁高频 UPDATE</text>
+<polyline points="420,357 500,357" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="500" y="327.5" width="200" height="59" rx="8" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1" data-role="node"/>
+<text x="600" y="352.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">2. 分片膨胀断连</text>
+<text x="600" y="372.2" font-size="12" fill="#646A73" text-anchor="middle">_cat/shards / JVM GC</text>
+<polyline points="700,357 780,357" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="780,321.5 780,392.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="780,321.5 860,321.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="860" y="292" width="240" height="59" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="node"/>
+<text x="980" y="316.9" font-size="14" fill="#1F2329" text-anchor="middle">每 GiB 堆 ＞ 20 分片</text>
+<text x="980" y="336.7" font-size="12" fill="#646A73" text-anchor="middle">ILM 30 GiB 滚动 + Shrink 缩片</text>
+<polyline points="780,392.5 860,392.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="860" y="363" width="240" height="59" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="node"/>
+<text x="980" y="387.9" font-size="14" fill="#1F2329" text-anchor="middle">GC STW ＞ 10 s 掉线</text>
+<text x="980" y="407.7" font-size="12" fill="#646A73" text-anchor="middle">堆 ≤ 26–30 GB 并查大聚合</text>
+<polyline points="420,499 500,499" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="500" y="469.5" width="200" height="59" rx="8" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1" data-role="node"/>
+<text x="600" y="494.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">3. 慢查询打爆内存</text>
+<text x="600" y="514.2" font-size="12" fill="#646A73" text-anchor="middle">processes / breaker</text>
+<polyline points="700,499 780,499" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="780,463.5 780,534.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="780,463.5 860,463.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="860" y="434" width="240" height="59" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="node"/>
+<text x="980" y="458.9" font-size="14" fill="#1F2329" text-anchor="middle">高基数 GROUP BY</text>
+<text x="980" y="478.7" font-size="12" fill="#646A73" text-anchor="middle">限 max_memory_usage 并开外部聚合溢盘</text>
+<polyline points="780,534.5 860,534.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="860" y="505" width="240" height="59" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="node"/>
+<text x="980" y="529.9" font-size="14" fill="#1F2329" text-anchor="middle">ES 父熔断器触发</text>
+<text x="980" y="549.7" font-size="12" fill="#646A73" text-anchor="middle">禁 text fielddata 改 keyword</text>
+<polyline points="420,641 500,641" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="500" y="611.5" width="200" height="59" rx="8" fill="#F0FBEF" stroke="#8EE085" stroke-width="1" data-role="node"/>
+<text x="600" y="636.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">4. 冷热迁移卡死</text>
+<text x="600" y="656.2" font-size="12" fill="#646A73" text-anchor="middle">ILM explain / disks</text>
+<polyline points="700,641 780,641" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="780,605.5 780,676.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="780,605.5 860,605.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="860" y="576" width="240" height="59" rx="8" fill="#FFFFFF" stroke="#8EE085" stroke-width="1" data-role="node"/>
+<text x="980" y="600.9" font-size="14" fill="#1F2329" text-anchor="middle">Warm forcemerge 阻塞</text>
+<text x="980" y="620.7" font-size="12" fill="#646A73" text-anchor="middle">错峰限速迁出 Hot 节点</text>
+<polyline points="780,676.5 860,676.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="860" y="647" width="240" height="59" rx="8" fill="#FFFFFF" stroke="#8EE085" stroke-width="1" data-role="node"/>
+<text x="980" y="671.9" font-size="14" fill="#1F2329" text-anchor="middle">磁盘达 85%/90% 水位</text>
+<text x="980" y="691.7" font-size="12" fill="#646A73" text-anchor="middle">清理孤儿快照或扩容 Warm/Cold</text>
+<text x="40" y="746" font-size="12" fill="#646A73" data-role="source">来源：本文第 6 章列式分析与检索存储排障 Runbook</text>
 </svg>

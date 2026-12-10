@@ -58,5 +58,5 @@
 <text x="780.2" y="455.9" font-size="14" fill="#1F2329">按最新执行结果</text>
 <text x="969.8" y="444.9" font-size="14" fill="#1F2329">下游瞬断后安全断点</text>
 <text x="969.8" y="466.9" font-size="14" fill="#1F2329">续跑</text>
-<text x="40" y="522" font-size="12" fill="#646A73" data-role="source">来源：Stripe Designing Robust and Predictable APIs with Idempotency</text>
+<text x="40" y="522" font-size="12" fill="#646A73" data-role="source">来源：IETF Idempotency-Key 草案、Brandur《Implementing Stripe-like Idempotency Keys in Postgres》；五分支划分为本文归纳</text>
 </svg>

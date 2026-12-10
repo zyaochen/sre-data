@@ -8,10 +8,10 @@
 
 ## 导读 · 先给结论
 
-- **读写分离治不了主库写墙，单实例跨过 `2 TiB` 或写上限后宜拆向 `64–256` 逻辑分片**。所有只读从库都需全量重放主库 `100%` 的 `ROW Binlog / WAL` 写入流（见 [DATA-10](./10-mysql-pg-replication-ha.md)）；切分为 `64–256` 个逻辑分片后，既分摊写入与 B+Tree 缓冲池压力，也将单分片物理快照恢复 `RTO 压回 30 min 内` [[3]](https://vitess.io/docs/24.0/concepts/) [[21]](https://github.blog/engineering/infrastructure/partitioning-githubs-relational-databases-scale/)。
+- **读写分离治不了主库写墙，单实例跨过 `2 TiB` 或写上限后宜拆向 `64–256` 逻辑分片**。所有只读从库都需全量重放主库 `100%` 的 `ROW Binlog / WAL` 写入流（见 [DATA-10](./10-mysql-pg-replication-ha.md)）；切分为 `64–256` 个逻辑分片后，既分摊写入与 B+Tree 缓冲池压力，也将单分片物理快照恢复 `RTO 压回 30 min 内`（Vitess 建议单分片约 `250 GB`、全量恢复预计 `15 min` 内，并非硬上限）[[3]](https://vitess.io/docs/faq/operating-vitess/overview/am-i-really-limited-to-250-gb-as-my-tablet-size/)。
 - **Zipf 指数 $`s > 1.0`$ 后单纯加分片救不了单热键倾斜，需靠热键加盐拆桶或大租户独立片解耦**。`64` 分片、总吞吐 `128000 QPS`、`100000` 键规模下，`s=0.0` 最热分片仅 `2129.0 QPS`（均值 `2000.0 QPS` 的 `1.06x`）；而 `s=1.2` 时最热分片升至 `26746.7 QPS`（倾斜达 `13.37x`）[[6]](https://archive.org/details/in.ernet.dli.2015.90211)。
 - **非分片键查询应避免 `64` 路扇出广播，改用异步映射表收束为两跳点查**。单分片 `p99 = 15 ms` 时，`64` 路并发广播遇到慢分片的概率达 $`1 - 0.99^{64} = 47.4\%`$ [[5]](https://dl.acm.org/doi/10.1145/2408776.2408794)；建按 `order_no` 哈希存 `user_id` 的 Lookup 映射表并由 Binlog / Outbox 异步补写，可收敛为 `2` 跳精确点查 [[4]](https://vitess.io/docs/24.0/reference/features/vindexes/)。
-- **拆片不要采用业务裸双写，统一走“快照拷贝 + 日志追平 + `CRC32` 对账 + 秒级切流 + `72 h` 反向复制”五步状态机**。利用 Vitess `Reshard` 或 PG 逻辑复制槽把延迟追至 `< 1 s`，可在 `1–10 s` 禁写窗口内原子翻转路由并保留 `72 h` 回退通道 [[7]](https://vitess.io/docs/24.0/reference/vreplication/) [[8]](https://www.postgresql.org/docs/17/logical-replication.html) [[19]](https://www.figma.com/blog/how-figmas-databases-team-lived-to-tell-the-scale/)。
+- **拆片不要采用业务裸双写，统一走“快照拷贝 + 日志追平 + `CRC32` 对账 + 秒级切流 + `72 h` 反向复制”五步状态机**。利用 Vitess `Reshard` 或 PG 逻辑复制槽把延迟追至 `< 1 s`，可在 `1–10 s` 禁写窗口内原子翻转路由并保留反向复制回退通道（本文建议观察 `72 h`） [[7]](https://vitess.io/docs/24.0/reference/vreplication/) [[8]](https://www.postgresql.org/docs/17/logical-replication.html) [[19]](https://www.figma.com/blog/how-figmas-databases-team-lived-to-tell-the-scale/)。
 - **原生 DDL 应设 `lock_timeout = 2 s`；重排大表走 `gh-ost` 并避开高写入时段**。未提交长查询阻塞排他锁后，MDL 高优插队会在 `3 s` 内拦截 `3000` 读写连接 [[9]](https://dev.mysql.com/doc/refman/8.0/en/metadata-locking.html)。加列优先选 `0 行拷贝` 的 `INSTANT` [[10]](https://dev.mysql.com/doc/refman/8.0/en/innodb-online-ddl-operations.html)；重排 `200,000,000` 行表走 `gh-ost` [[13]](https://github.blog/news-insights/company-news/gh-ost-github-s-online-migration-tool-for-mysql/) 时，写入从 `3,000 行/s` 升至 `13,500 行/s` 会令总耗时从 `208.3 min` 发散至 `1666.7 min`（`27.8 h`）。
 
 本文对应全书四个数据维度中的分片与恢复（一致性哈希拆片、在线迁移 `CRC32` 对账、分片级 `30 min` 快照恢复与无锁 Schema 演进），同时紧密咬合吞吐与放大（消除扇出广播读放大与触发器双写放大，见 [DATA-01](./01-btree-lsm-wal.md)、[DATA-04](./04-pool-slowquery-overload.md)）、持久与事务（MDL 表级元数据锁与 MVCC 长事务阻塞链，见 [DATA-02](./02-mvcc-locks-isolation.md)）以及复制与共识（基于 `GTID / LSN` 水位的增量流追平与从库 `< 1000 ms` 延迟闭环限流，见 [DATA-10](./10-mysql-pg-replication-ha.md)）。
@@ -36,13 +36,13 @@
 
 1. **全量重放写墙**：主库承受 `100%` 脏页刷盘与日志写入，且每台从库都需全量重放同一份 WAL / `ROW Binlog` 流（见 [DATA-10](./10-mysql-pg-replication-ha.md)）；业务写入一旦超过单机并行回放上限（常见 NVMe 实例 `20,000–50,000` 行/s），全集群延迟便单调发散。
 2. **B+Tree 缓冲池悬崖**：单表涨至 `2 TiB`、热索引页溢出 `128 GiB` Buffer Pool 后，唯一索引校验与页分裂（见 [DATA-01](./01-btree-lsm-wal.md)）退化为随机磁盘读。
-3. **恢复与变更时间墙**：单库 `4 TiB` 物理快照拉取加日志回放耗时数小时（见 [DATA-05](./05-corruption-backup-pitr.md)），大表索引重建常达十余小时 [[21]](https://github.blog/engineering/infrastructure/partitioning-githubs-relational-databases-scale/)。
+3. **恢复与变更时间墙**：单库 `4 TiB` 物理快照拉取加日志回放耗时数小时（见 [DATA-05](./05-corruption-backup-pitr.md)），大表索引重建同样可能以小时计（本文估算）。
 
-水平分片按分片键（`user_id / tenant_id`）将状态切分为独立故障域。即便初期仅有 `4` 台物理主机，也宜一次性规划 `64–256` 分片（每机初期承载 `16–64` 个逻辑片），将单分片压在 `100–500 GiB` 内 [[3]](https://vitess.io/docs/24.0/concepts/) [[19]](https://www.figma.com/blog/how-figmas-databases-team-lived-to-tell-the-scale/)：热索引可常驻内存、单分片物理快照恢复 `RTO 压回 30 min 内`，后续扩容只需整片搬迁（`MoveTables`）而免改哈希函数。
+水平分片按分片键（`user_id / tenant_id`）将状态切分为独立故障域。即便初期仅有 `4` 台物理主机，也宜一次性规划 `64–256` 分片（每机初期承载 `16–64` 个逻辑片），将单分片压在 `100–500 GiB` 内（Vitess 建议约 `250 GB`，主要由故障后恢复时间决定）[[3]](https://vitess.io/docs/faq/operating-vitess/overview/am-i-really-limited-to-250-gb-as-my-tablet-size/)：热索引可常驻内存、单分片物理快照恢复 `RTO 压回 30 min 内`，后续扩容只需整片搬迁（`MoveTables`）而免改哈希函数。
 
 ### 1.2 一致性哈希范围映射与 Zipf 幂律热键倾斜算术
 
-静态取模 $`\text{hash}(k) \bmod M`$ 在非翻倍扩容（如 `64` 扩 `80`）时会令 $`1 - M/M' = 20\%`$ 以上的键重新映射。现代分片中间件（Vitess、Citus）普遍采用 Karger 一致性哈希 [[1]](https://dl.acm.org/doi/10.1145/258533.258660) 与定长 Keyspace ID 范围映射 [[2]](https://dl.acm.org/doi/10.1145/1294261.1294281) [[3]](https://vitess.io/docs/24.0/concepts/)：先对 `user_id` 做无偏哈希（如 `xxHash64`）映射至 $`[0x0000\dots, 0x\text{FFFF}\dots]`$ 环空间以打散自增写热点；再让每个分片负责一段左闭右开区间（如 `-40`、`40-80`、`80-c0`、`c0-`）。当 `80-c0` 过热一拆二为 `80-a0` 与 `a0-c0` 时，其余分片零扰动，搬迁量等于理论下界 $`1/M`$。
+静态取模 $`\text{hash}(k) \bmod M`$ 在非翻倍扩容（如 `64` 扩 `80`）时会令约 `80%` 的键重新映射（$`1 - M/M' = 20\%`$ 只是一致性哈希能做到的理论下界）。Vitess 把分片键哈希成定长 Keyspace ID，再让每个分片负责一段 Keyspace ID 区间，拆分时只替换被拆的那个分片 [[4]](https://vitess.io/docs/24.0/reference/features/vindexes/)；它与 Karger 一致性哈希 [[1]](https://dl.acm.org/doi/10.1145/258533.258660)、Dynamo 的哈希环分区 [[2]](https://dl.acm.org/doi/10.1145/1294261.1294281) 追求的是同一目标——扩容只搬动少量数据：先对 `user_id` 做无偏哈希（如 `xxHash64`）映射至 $`[0x0000\dots, 0x\text{FFFF}\dots]`$ 环空间以打散自增写热点；再让每个分片负责一段左闭右开区间（如 `-40`、`40-80`、`80-c0`、`c0-`）。当 `80-c0` 过热一拆二为 `80-a0` 与 `a0-c0` 时，其余分片零扰动，搬迁量等于理论下界 $`1/M`$。
 
 但哈希只能均匀分散“键”，拆不开打向同一个热键的流量。多租户 SaaS 与社交头部账户流量服从 Zipf 幂律分布 [[6]](https://archive.org/details/in.ernet.dli.2015.90211)：在 $`K`$ 个活跃键、偏斜指数 $`s`$ 下，第 $`k`$ 名热键流量占比为：
 
@@ -68,7 +68,7 @@ s=1.4 -> mean 2000.0 QPS/shard, hottest 42901.8 QPS/shard (21.45x skew)
 
 ![Zipf 指数超 1.0 后单纯加分片救不了单热键倾斜](assets/11-sharding-online-ddl/fig-02.svg)
 
-`s=0.0`（`2129.0 QPS`，`1.06x`）与 `s=0.8`（`4765.4 QPS`，`2.38x`）下普通哈希仍可控；跨过 `s=1.0`（`12421.7 QPS`，`6.21x`）进入 `s=1.2`（`26746.7 QPS`，`s=1.2 倾斜达 13.37x`）与 `s=1.4`（`42901.8 QPS`，`21.45x`）后单分片过载。解法主要有两条：写热点加盐拆桶（拼接随机后缀 `salt ∈ [0, 15]` 把单键打散至 `16` 片，读时小扇出归并）与大租户独立分片（在哈希环上叠加目录路由表，将 Top `0.1%` 大租户绑定专属物理分片隔离 [[19]](https://www.figma.com/blog/how-figmas-databases-team-lived-to-tell-the-scale/)）。
+`s=0.0`（`2129.0 QPS`，`1.06x`）与 `s=0.8`（`4765.4 QPS`，`2.38x`）下普通哈希仍可控；跨过 `s=1.0`（`12421.7 QPS`，`6.21x`）进入 `s=1.2`（`26746.7 QPS`，`s=1.2 倾斜达 13.37x`）与 `s=1.4`（`42901.8 QPS`，`21.45x`）后单分片过载。解法主要有两条：写热点加盐拆桶（拼接随机后缀 `salt ∈ [0, 15]` 把单键打散至 `16` 片，读时小扇出归并）与大租户独立分片（在哈希环上叠加目录路由表，将 Top `0.1%` 大租户绑定专属物理分片隔离）。
 
 ### 1.3 跨分片扇出反模式与全局二级索引（Lookup Vindex）两跳点查
 
@@ -95,7 +95,7 @@ $$P(\text{慢一即卡}) = 1 - (1 - 0.01)^{64} = 1 - 0.99^{64} \approx 47.4\%$$
 
 - **阶段 1 · `T-24h` 一致性快照拷贝**：在源从库冻结瞬时读视图并记录精确 `GTID / LSN` 水位（MySQL `START TRANSACTION WITH CONSISTENT SNAPSHOT`；PG `pg_create_logical_replication_slot` [[8]](https://www.postgresql.org/docs/17/logical-replication.html)），按新分片键过滤并行流式拉取源片存量行，记录分块主键水位 `lastpk`。
 - **阶段 2 · `T-4h` 增量日志追平**：从阶段 1 精确位点订阅 `ROW` Binlog/WAL，按目标键区间过滤行事件并幂等回放（`<= lastpk` 实时覆写，`> lastpk` 交后续块拷贝自然带过）[[7]](https://vitess.io/docs/24.0/reference/vreplication/)，直至复制延迟压入 `< 1 s`。
-- **阶段 3 · `T-1h` 全量对账与影子读**：启动分块在线对账（如 `VDiff`）逐块校验全列 `CRC32` 达成零差异；随后在代理层将 `1%→100%` 读流量旁路镜像至新分片比对结果并预热 Buffer Pool。
+- **阶段 3 · `T-1h` 全量对账与影子读**：启动在线对账（如 `VDiff` 逐行比对源与目标全部行，要求不一致行数为 `0`）；随后在代理层将 `1%→100%` 读流量旁路镜像至新分片比对结果并预热 Buffer Pool。
 - **阶段 4 · `T=0` 秒级禁写原子切流**：源片设 `super_read_only = ON` 等待在途短事务落盘（超 `3 s` 立即放弃回退），读取末位 `GTID_final / LSN_final`，等目标片百毫秒追平后建立反向位点，在 `1–10 s` 内原子翻转路由表 [[7]](https://vitess.io/docs/24.0/reference/vreplication/) [[19]](https://www.figma.com/blog/how-figmas-databases-team-lived-to-tell-the-scale/)。
 - **阶段 5 · `T+72h` 反向复制兜底观察**：切流瞬间自动启动新片向旧片实时回流增量的反向复制流 [[7]](https://vitess.io/docs/24.0/reference/vreplication/)，防止新片上线数小时后因异常回退丢失新写入数据；稳定观察 `72 h` 无异常后再下线旧片。
 
@@ -110,7 +110,7 @@ vtctldclient Reshard --target-keyspace commerce create \
   --target-shards "80-a0,a0-c0" --tablet-types "RDONLY,REPLICA"
 vtctldclient Reshard --target-keyspace commerce show --workflow split_80_c0
 
-# 阶段 3：执行分块 CRC32 在线对账（需 0 mismatch）并灰度切换只读副本流量
+# 阶段 3：执行 VDiff 逐行在线对账（需 0 mismatch）并灰度切换只读副本流量
 vtctldclient VDiff --target-keyspace commerce --workflow split_80_c0 create
 vtctldclient VDiff --target-keyspace commerce --workflow split_80_c0 show last
 vtctldclient Reshard --target-keyspace commerce switchtraffic \
@@ -122,7 +122,7 @@ vtctldclient Reshard --target-keyspace commerce switchtraffic \
 vtctldclient Reshard --target-keyspace commerce complete --workflow split_80_c0
 ```
 
-原生 PostgreSQL（`15+` 支持 `WHERE` 行过滤发布）拆片遵循同样的位点握手法则 [[8]](https://www.postgresql.org/docs/17/logical-replication.html) [[19]](https://www.figma.com/blog/how-figmas-databases-team-lived-to-tell-the-scale/)：
+原生 PostgreSQL（`15+` 支持 `WHERE` 行过滤发布）拆片遵循同样的位点握手法则 [[8]](https://www.postgresql.org/docs/17/logical-replication.html)（Figma 没有用行过滤，而是把整份数据复制过去、再只放行属于本分片的读写 [[19]](https://www.figma.com/blog/how-figmas-databases-team-lived-to-tell-the-scale/)）：
 
 ```sql
 CREATE PUBLICATION pub_shard_even FOR TABLE orders
@@ -133,10 +133,10 @@ CREATE SUBSCRIPTION sub_shard_even
   PUBLICATION pub_shard_even
   WITH (copy_data = true, create_slot = true, synchronous_commit = off);
 
--- 阶段 4 割接前对账：源库置只读查 pg_current_wal_lsn()，确认目标端 unapplied_bytes == 0
-SELECT subname, received_lsn, latest_end_lsn,
-       pg_wal_lsn_diff(received_lsn, latest_end_lsn) AS unapplied_bytes
-FROM pg_stat_subscription WHERE subname = 'sub_shard_even';
+-- 阶段 4 割接前对账：源库置只读查 pg_current_wal_lsn()，确认槽位 lag_bytes == 0（在源库执行）
+SELECT slot_name, confirmed_flush_lsn,
+       pg_wal_lsn_diff(pg_current_wal_lsn(), confirmed_flush_lsn) AS lag_bytes
+FROM pg_replication_slots WHERE slot_name = 'sub_shard_even';
 ```
 
 注意 PG 逻辑拆片的运维边界：逻辑复制槽停滞未消费会导致源库 WAL 持续堆积直至满盘停机（见 [DATA-03](./03-compaction-gc-stall.md)、[DATA-10](./10-mysql-pg-replication-ha.md)）。开启拆片前，源库应设 `max_slot_wal_keep_size` 上限，宁让异常槽失效重跑，也不拖停源库。
@@ -145,7 +145,7 @@ FROM pg_stat_subscription WHERE subname = 'sub_shard_even';
 
 分片将单库体积压回可控区间后，日常迭代中高风险操作往往来自表结构变更（Schema Migration）：不少线上连接池占满故障，起因只是研发在下午平峰期执行了一条预期耗时 `0.1 s` 的 `ALTER TABLE ... ADD COLUMN`。
 
-### 3.1 元数据锁（MDL）排他插队：一条 `60 s` 长查询如何在 `3 秒` 内阻塞 `3000` 连接
+### 3.1 【示意】元数据锁（MDL）排他插队：一条 `60 s` 长查询如何在 `3 秒` 内阻塞 `3000` 连接
 
 MySQL Server 层用表级元数据锁（MDL）防止事务期间表定义被修改 [[9]](https://dev.mysql.com/doc/refman/8.0/en/metadata-locking.html)：常规 `SELECT` 自动获 `SHARED_READ`、DML 获 `SHARED_WRITE`，均直至事务提交才释放；而任何 `ALTER TABLE`（包括 `INSTANT` 加列在准备与提交瞬间）都需申请 `EXCLUSIVE` 排他锁 [[10]](https://dev.mysql.com/doc/refman/8.0/en/innodb-online-ddl-operations.html)。关键机制在于 MDL 锁调度器赋予等待中的 `EXCLUSIVE` 锁高于后续共享锁的插队优先级 [[9]](https://dev.mysql.com/doc/refman/8.0/en/metadata-locking.html)：
 
@@ -161,13 +161,13 @@ MySQL Server 层用表级元数据锁（MDL）防止事务期间表定义被修�
 
 1. **`INSTANT` 元数据（加列首选，`64` 版本上限）**：MySQL `8.0.12/8.0.29+` 仅改数据字典、`0 行拷贝`、主从延迟 `< 10 ms`，配合 `2 s` 自动放弃护栏开销很小 [[10]](https://dev.mysql.com/doc/refman/8.0/en/innodb-online-ddl-operations.html)。但每次加删列都会递增 `TOTAL_ROW_VERSIONS`，行版本上限封顶 `64 版格式`——满 `64` 版后继续执行会报错（漏写 `ALGORITHM=INSTANT` 甚至静默退化全表拷贝），需用 `gh-ost` 重建清零。
 2. **原生 `INPLACE`（大表从库积压源）**：引擎内重建索引不可按复制延迟刹停，且主库跑完数十分钟落盘后才将单条 DDL 写入 Binlog，从库收到后从零重跑，导致主从延迟升至数十分钟至数小时（见 [DATA-10](./10-mysql-pg-replication-ha.md)）[[13]](https://github.blog/news-insights/company-news/gh-ost-github-s-online-migration-tool-for-mysql/)。
-3. **`gh-ost` 影子表（重排大表常用方案）**：新建干净影子表，伪从库拉 `ROW Binlog`，从库延迟 `> 1000 ms` 即暂停，最终以 `3 s` 双连接切换收尾 [[13]](https://github.blog/news-insights/company-news/gh-ost-github-s-online-migration-tool-for-mysql/) [[14]](https://github.com/github/gh-ost/tree/master/doc)。
+3. **`gh-ost` 影子表（重排大表常用方案）**：新建干净影子表，伪从库拉 `ROW Binlog`，从库延迟超过 `--max-lag-millis`（下文示例设 `1000 ms`，默认 `1500 ms`）即暂停，最终以 `3 s` 双连接切换收尾 [[13]](https://github.blog/news-insights/company-news/gh-ost-github-s-online-migration-tool-for-mysql/) [[14]](https://github.com/github/gh-ost/tree/master/doc)。
 
 PostgreSQL 无锁变更对应规程为 [[11]](https://www.postgresql.org/docs/17/explicit-locking.html) [[12]](https://www.postgresql.org/docs/17/sql-createindex.html) [[22]](https://docs.gitlab.com/development/migration_style_guide/)：`11+` 加静态默认值列免重写（避开 `random()` 等易失默认值）；建删索引带 `CONCURRENTLY`（失败残留 `indisvalid = false` 的 `INVALID` 废索引需先 `DROP INDEX CONCURRENTLY` 清理）；加外键/检查约束拆为 `NOT VALID` + `VALIDATE CONSTRAINT` 两步。
 
 ### 3.3 防 MDL 阻塞的锁超时护栏与阻塞链定位 SQL
 
-无论变更看起来多么轻量，生产环境执行原生 DDL 前均应绑定会话级 `2 s` 锁超时 + 退避重试循环 [[22]](https://docs.gitlab.com/development/migration_style_guide/)，避免排他锁在等待队列里停留超过 `2 s`：
+无论变更看起来多么轻量，生产环境执行原生 DDL 前均应绑定会话级锁超时 + 退避重试循环（本文取 `2 s`；GitLab `with_lock_retries` 从 `100 ms` 起按阶梯放宽）[[22]](https://docs.gitlab.com/development/migration_style_guide/)，避免排他锁在等待队列里停留超过 `2 s`：
 
 ```sql
 -- MySQL 8.0 安全加列标准范式：显式指定 ALGORITHM=INSTANT（防静默退化拷贝）+ 2s 锁超时自动让路
@@ -204,7 +204,7 @@ FROM sys.schema_table_lock_waits;
 
 ### 4.1 为什么触发器方案（`pt-osc`）在高并发写主库上风险较高
 
-`pt-online-schema-change` 在原表挂载 `AFTER INSERT/UPDATE/DELETE` 同步触发器 [[15]](https://docs.percona.com/percona-toolkit/pt-online-schema-change.html)，在同一业务事务内同步双写影子表，存在三处局限 [[13]](https://github.blog/news-insights/company-news/gh-ost-github-s-online-migration-tool-for-mysql/)：① 每笔 DML 同步修改两棵 B+Tree 并争抢间隙锁，推高主库 `30%–50%` CPU；② 高峰期暂停分块拷贝也停不掉触发器双写，删触发器本身又需抢 MDL 排他锁；③ 影子表锁竞争易引发跨表死锁并回滚前台业务事务。
+`pt-online-schema-change` 在原表挂载 `AFTER INSERT/UPDATE/DELETE` 同步触发器 [[15]](https://docs.percona.com/percona-toolkit/pt-online-schema-change.html)，在同一业务事务内同步双写影子表，存在三处局限 [[13]](https://github.blog/news-insights/company-news/gh-ost-github-s-online-migration-tool-for-mysql/)：① 每笔 DML 都要在同一事务里解释执行触发器并争抢影子表上的锁，写并发越高争用越重；② 高峰期暂停分块拷贝也停不掉触发器双写，删触发器本身又需抢 MDL 排他锁；③ 影子表锁竞争易引发跨表死锁并回滚前台业务事务。
 
 ### 4.2 `gh-ost` 五步无触发器状态机、单线程冲突仲裁与双连接割接
 
@@ -215,10 +215,10 @@ FROM sys.schema_table_lock_waits;
 1. **建影子表与心跳表**：建新结构空表 `_gho` 与记录位点心跳的 `_ghc` 表，原表零触发器侵入。
 2. **伪装从库拉取日志**：挂载只读从库（或主库）拉取 `binlog_format=ROW` + `binlog_row_image=FULL` 完整列镜像 [[14]](https://github.com/github/gh-ost/tree/master/doc)。
 3. **分块低优扫描旧表**：按主键每次切 `1000 行` 执行 `INSERT IGNORE INTO _gho SELECT ...`。
-4. **串行仲裁增量冲突**：块拷贝与 Binlog 回放在同一单线程连接内串行交替执行 [[14]](https://github.com/github/gh-ost/tree/master/doc)——Binlog 插入/更新改写为 `REPLACE INTO`（覆盖旧快照），块拷贝用 `INSERT IGNORE`（若 Binlog 已提前写入新值则跳过旧值），无需行锁即可收敛一致。
+4. **串行仲裁增量冲突**：块拷贝与 Binlog 回放在同一单线程连接内串行交替执行 [[14]](https://github.com/github/gh-ost/tree/master/doc)——Binlog 的更新事件按 `UPDATE`、删除按 `DELETE` 回放，插入事件早期改写为 `REPLACE INTO`（2026 年 3 月 PR #1633 为避免加唯一索引时静默删行改为 `INSERT IGNORE`），块拷贝用 `INSERT IGNORE`（若 Binlog 已提前写入则跳过），无需行锁即可收敛一致。
 5. **双连接原子切换**：利用 MySQL 中 `RENAME TABLE` 在 `LOCK TABLES` 队列里优先级高于被阻塞 DML 的内核特性 [[14]](https://github.com/github/gh-ost/tree/master/doc)——连接 C1 `LOCK TABLES` 排空最后几毫秒 Binlog，连接 C2 发起原子 `RENAME` 插队就位后 C1 解锁瞬时换表；全流程受 `--cut-over-lock-timeout-seconds=3`（`3 s`） 保护，超时无损退回追平循环。
 
-### 4.3 在线 DDL 追平窗口收敛算术：`13,500 行/s` 写入下的双曲发散陷阱
+### 4.3 【示意】在线 DDL 追平窗口收敛算术：`13,500 行/s` 写入下的双曲发散陷阱
 
 设原表 $`N`$ 行、块拷贝速率 $`r_{\text{copy}}`$、期间前台写入速率 $`r_{\text{dml}}`$、影子表增量回放上限 $`r_{\text{apply}}`$（对应 `tools/arith.py ddl_copy`）。拷贝期 $`T_{\text{copy}} = N / r_{\text{copy}}`$ 积压增量 $`r_{\text{dml}} T_{\text{copy}}`$，追平期净削减速率仅为 $`(r_{\text{apply}} - r_{\text{dml}})`$：
 
@@ -241,7 +241,7 @@ dml=13500 rows/s -> copy 10000 s + binlog catch-up 90000 s = 1666.7 min total
 
 ![线上写入逼近回放上限时，在线 DDL 追平窗口呈非线性发散](assets/11-sharding-online-ddl/fig-08.svg)
 
-静默期 `0 行/s`（纯拷贝 `10000 s`，`166.7 min`）、低谷期 `3,000 行/s`（追平 `2500 s`，`208.3 min`）与平峰期 `6,000 行/s`（追平 `6667 s`，`277.8 min`）均可落在 `6 小时`（`360 min`） 低谷变更窗口内；一旦拖入中负载 `9,000 行/s`（追平 `15000 s`，`416.7 min`）即越过红线；而在晚高峰 `12,000 行/s`（追平 `40000 s`，`833.3 min`）或临界态 `13,500 行/s`（追平 `90000 s`，总计 `1666.7 min` / `27.8 h`）启动则会引发全天追平发散。生产启动 `gh-ost` 应配齐从库拉流、延迟刹停、空间余量（预留 `> 2.2x` 表空间）与急停标志 [[14]](https://github.com/github/gh-ost/tree/master/doc) [[16]](https://vitess.io/docs/24.0/user-guides/schema-changes/managed-online-schema-changes/)：
+静默期 `0 行/s`（纯拷贝 `10000 s`，`166.7 min`）、低谷期 `3,000 行/s`（追平 `2500 s`，`208.3 min`）与平峰期 `6,000 行/s`（追平 `6667 s`，`277.8 min`）均可落在 `6 小时`（`360 min`） 低谷变更窗口内；一旦拖入中负载 `9,000 行/s`（追平 `15000 s`，`416.7 min`）即越过红线；而在晚高峰 `12,000 行/s`（追平 `40000 s`，`833.3 min`）或临界态 `13,500 行/s`（追平 `90000 s`，总计 `1666.7 min` / `27.8 h`）启动则会引发全天追平发散。生产启动 `gh-ost` 应配齐从库拉流、延迟刹停、空间余量（预留 `> 2.2x` 表空间，本文经验值）与急停标志 [[14]](https://github.com/github/gh-ost/tree/master/doc) [[16]](https://vitess.io/docs/24.0/user-guides/schema-changes/managed-online-schema-changes/)：
 
 ```bash
 gh-ost --max-load="Threads_running=25" --critical-load="Threads_running=80" \
@@ -261,19 +261,17 @@ echo "throttle" | nc -U /tmp/ghost.orders.sock
 
 ## 第 5 章 · 三起水平拆片与无锁变更演进复盘
 
-> 说明：5.1（Figma PostgreSQL 水平拆片工程报告）、5.2（GitHub gh-ost 在线变更与关系库分片报告）与 5.3（GitLab PostgreSQL 迁移锁超时规范）均为公开工程文档与报告，细节以引用原文为准。
+### 5.1 【公开事故】Figma 2022–2024 PostgreSQL 水平拆片演进：逻辑复制位点对齐与秒级切流
 
-### 5.1 Figma 2022–2024 PostgreSQL 水平拆片演进：逻辑复制位点对齐与秒级切流
+Figma 在 2020 年给单个 RDS PostgreSQL 加上 PgBouncer 连接池（当时连接数「数千」）、到 2022 年 10 月按表垂直拆成多个库后 [[20]](https://www.figma.com/blog/how-figma-scaled-to-multiple-databases/)，部分数 TB、数十亿行的大表在 Vacuum 时开始影响可靠性，写入最高的表也将超过 RDS 支持的最大 IOPS [[19]](https://www.figma.com/blog/how-figmas-databases-team-lived-to-tell-the-scale/)。团队放弃业务层双写，按分片键的哈希值路由 [[19]](https://www.figma.com/blog/how-figmas-databases-team-lived-to-tell-the-scale/)：先在原库上用按哈希区间划分的 Postgres 视图做逻辑分片，用影子读框架比对经视图与不经视图查询的性能和正确性，出问题可在秒级切回原表；物理拆分不做行过滤，而是把整份数据复制到新库、只放行属于本分片的读写，切换沿用垂直拆库时「暂停流量、等新库回放过源库末位 `LSN` 再改路由」的做法 [[20]](https://www.figma.com/blog/how-figma-scaled-to-multiple-databases/)。2023 年 9 月首张表完成水平拆分，主库约 `10 s` 部分不可用，副本不受影响 [[19]](https://www.figma.com/blog/how-figmas-databases-team-lived-to-tell-the-scale/)。
 
-Figma 核心 PostgreSQL 在完成 PgBouncer 事务级连接池化 [[20]](https://www.figma.com/blog/how-figma-scaled-to-multiple-databases/) 与垂直拆库后，文件与权限大表仍逼近单主 WAL 写入与 Vacuum 上限 [[19]](https://www.figma.com/blog/how-figmas-databases-team-lived-to-tell-the-scale/)。团队放弃业务层双写，构建了基于一致性哈希逻辑分片与 PostgreSQL 逻辑复制槽的在线拆片流水线 [[19]](https://www.figma.com/blog/how-figmas-databases-team-lived-to-tell-the-scale/)：先在原集群划分逻辑分片视图隔离跨片事务，再经逻辑复制流同步至新物理集群，通过旁路影子读与分块哈希对账确认零差异后，仅用 `1–10 s` 禁写窗口核验末位 `LSN` 并原子翻转路由，平滑承接后续规模增长。
+### 5.2 【公开事故】GitHub 核心 MySQL 在线变更演进与 `gh-ost` 诞生：剥离触发器与闭环限流
 
-### 5.2 GitHub 核心 MySQL 在线变更演进与 `gh-ost` 诞生：剥离触发器与闭环限流
+GitHub 多年使用触发器方案 `pt-online-schema-change`，随流量增长，触发器与业务查询争锁曾让表乃至整个库接近或完全锁死，高负载时节流也停不掉触发器，迁移收尾删除触发器时还因元数据锁卡顿数秒到一分钟；MySQL 原生 Online DDL 则因复制流串行执行 ALTER 造成复制延迟，且不能节流或暂停 [[13]](https://github.blog/news-insights/company-news/gh-ost-github-s-online-migration-tool-for-mysql/)。2016 年 8 月 GitHub 开源无触发器架构 `gh-ost` [[13]](https://github.blog/news-insights/company-news/gh-ost-github-s-online-migration-tool-for-mysql/)，改从副本读取 `ROW Binlog` 获取增量，并按自注入心跳测得的复制延迟自动节流（阈值 `--max-lag-millis`，默认 `1500 ms`）[[14]](https://github.com/github/gh-ost/tree/master/doc)。2019 年起 GitHub 用 schema domain 做虚拟分区，再用 Vitess 的垂直拆分与自研 write-cutover 把表迁到新集群，到 2021 年原 `mysql1` 各主机平均负载减半 [[21]](https://github.blog/engineering/infrastructure/partitioning-githubs-relational-databases-scale/)。
 
-GitHub 早期使用触发器方案变更核心仓库表时，屡遭主库行锁放大且洪峰期无法无锁摘除触发器的困境；同时原生 `INPLACE` 落盘引发的数小时从库延迟会冲击读高可用水位 [[13]](https://github.blog/news-insights/company-news/gh-ost-github-s-online-migration-tool-for-mysql/)。2016 年 GitHub 开源无触发器架构 `gh-ost` [[13]](https://github.blog/news-insights/company-news/gh-ost-github-s-online-migration-tool-for-mysql/)，将增量捕获迁至从库 `ROW Binlog` 流并以 `< 1000 ms` 复制延迟闭环自动节流，随后结合 Vitess 将单体大库演进为水平分片与受管在线 DDL 体系 [[16]](https://vitess.io/docs/24.0/user-guides/schema-changes/managed-online-schema-changes/) [[21]](https://github.blog/engineering/infrastructure/partitioning-githubs-relational-databases-scale/)。
+### 5.3 【厂商公告】GitLab 生产 PostgreSQL 迁移锁阻塞治理：`lock_timeout` 与 `with_lock_retries` 护栏
 
-### 5.3 GitLab 生产 PostgreSQL 迁移锁阻塞治理：`lock_timeout` 与 `with_lock_retries` 护栏
-
-GitLab 持续交付实践中总结了未设 `lock_timeout` 的表锁级联风险 [[22]](https://docs.gitlab.com/development/migration_style_guide/)：轻量 `ALTER TABLE` 若恰逢后台慢查询持有 `AccessShareLock`，挂起等待 `AccessExclusiveLock` 后数秒内即可将 API 连接阻塞在锁队列。为此 GitLab 在迁移规范中推行 `with_lock_retries` 辅助宏 [[22]](https://docs.gitlab.com/development/migration_style_guide/)，以毫秒至秒级阶梯 `lock_timeout` 拿不到锁即主动退避重试，并要求外键走 `NOT VALID`、索引走 `CONCURRENTLY`。
+GitLab 持续交付实践中总结了未设 `lock_timeout` 的表锁级联风险 [[22]](https://docs.gitlab.com/development/migration_style_guide/)：轻量 `ALTER TABLE` 若恰逢后台慢查询持有 `AccessShareLock`，挂起等待 `AccessExclusiveLock` 后，会把本不冲突的后续读写阻塞在锁队列里，最坏持续到 `statement_timeout` 才失败。为此 GitLab 在迁移规范中推行 `with_lock_retries` 辅助宏 [[22]](https://docs.gitlab.com/development/migration_style_guide/)，以毫秒至秒级阶梯 `lock_timeout` 拿不到锁即主动退避重试，并要求外键走 `NOT VALID`、索引走 `CONCURRENTLY`。
 
 ## 第 6 章 · Runbook：水平分片倾斜、在线拆片与无锁 DDL 变更 12 步应急清单
 
@@ -310,7 +308,7 @@ GitLab 持续交付实践中总结了未设 `lock_timeout` 的表锁级联风险
 
 [2] Giuseppe DeCandia, Deniz Hastorun, Madan Jampani, Gunavardhan Kakulapati, Avinash Lakshman, Alex Pilchin, Swaminathan Sivasubramanian, Peter Vosshall & Werner Vogels. Dynamo: Amazon's Highly Available Key-value Store (ACM SOSP, 2007) [https://dl.acm.org/doi/10.1145/1294261.1294281](https://dl.acm.org/doi/10.1145/1294261.1294281)
 
-[3] Vitess Project. Vitess Documentation: Keyspaces, Shards and Vindexes (CNCF, 2024) [https://vitess.io/docs/24.0/concepts/](https://vitess.io/docs/24.0/concepts/)
+[3] Vitess Project. Vitess FAQ: Am I really limited to 250 GB as my tablet size? Why? (CNCF, 2025) [https://vitess.io/docs/faq/operating-vitess/overview/am-i-really-limited-to-250-gb-as-my-tablet-size/](https://vitess.io/docs/faq/operating-vitess/overview/am-i-really-limited-to-250-gb-as-my-tablet-size/)
 
 [4] Vitess Project. Vitess Documentation: Vindexes (CNCF, 2024) [https://vitess.io/docs/24.0/reference/features/vindexes/](https://vitess.io/docs/24.0/reference/features/vindexes/)
 
@@ -340,13 +338,13 @@ GitLab 持续交付实践中总结了未设 `lock_timeout` 的表锁级联风险
 
 [17] Oracle Corporation. MySQL 8.0 Reference Manual: The metadata_locks Table (2024) [https://dev.mysql.com/doc/refman/8.0/en/performance-schema-metadata-locks-table.html](https://dev.mysql.com/doc/refman/8.0/en/performance-schema-metadata-locks-table.html)
 
-[18] Shopify Engineering. Shard Balancing: Moving Shops Confidently with Zero-Downtime at Terabyte-scale (Shopify Engineering Blog, 2019) [https://shopify.engineering/mysql-database-shard-balancing-terabyte-scale](https://shopify.engineering/mysql-database-shard-balancing-terabyte-scale)
+[18] Paarth Madan & Xiaoli Liang. Shard Balancing: Moving Shops Confidently with Zero-Downtime at Terabyte-scale (Shopify Engineering Blog, 2021) [https://shopify.engineering/mysql-database-shard-balancing-terabyte-scale](https://shopify.engineering/mysql-database-shard-balancing-terabyte-scale)
 
 [19] Sammy Steele. How Figma's databases team lived to tell the scale (Figma Blog, 2024) [https://www.figma.com/blog/how-figmas-databases-team-lived-to-tell-the-scale/](https://www.figma.com/blog/how-figmas-databases-team-lived-to-tell-the-scale/)
 
-[20] Sammy Steele. How Figma Scaled to Multiple Databases (Figma Blog, 2022) [https://www.figma.com/blog/how-figma-scaled-to-multiple-databases/](https://www.figma.com/blog/how-figma-scaled-to-multiple-databases/)
+[20] Tim Liang. The growing pains of database architecture (Figma Blog, 2023-04-04) [https://www.figma.com/blog/how-figma-scaled-to-multiple-databases/](https://www.figma.com/blog/how-figma-scaled-to-multiple-databases/)
 
-[21] GitHub Engineering. Partitioning GitHub's relational databases to handle scale (GitHub Blog, 2021) [https://github.blog/engineering/infrastructure/partitioning-githubs-relational-databases-scale/](https://github.blog/engineering/infrastructure/partitioning-githubs-relational-databases-scale/)
+[21] Thomas Maurer. Partitioning GitHub's relational databases to handle scale (GitHub Blog, 2021) [https://github.blog/engineering/infrastructure/partitioning-githubs-relational-databases-scale/](https://github.blog/engineering/infrastructure/partitioning-githubs-relational-databases-scale/)
 
 [22] GitLab Documentation. Migration Style Guide (2024) [https://docs.gitlab.com/development/migration_style_guide/](https://docs.gitlab.com/development/migration_style_guide/)
 

@@ -10,7 +10,7 @@
 
 - **`RF=3` 集群须配齐 `acks=all`、`min.insync.replicas=2` 与 `unclean.leader.election.enable=false` 才兑现 `RPO = 0`**。保留默认 `min.insync.replicas=1` 时，两从掉出 ISR 后退化为单副本孤岛直返 [[4]](https://kafka.apache.org/documentation/#brokerconfigs)；放开脏选主则允许落后非 ISR 副本升主抹除已提交位点 [[18]](https://aphyr.com/posts/293-jepsen-kafka)。
 - **纯高水位（HW）截断存在一轮 Fetch 滞后窗口，须靠 KIP-101 `Leader Epoch` 与幂等序列（`PID + Seq`）防丢防重**。`OffsetsForLeaderEpoch` 让重启或切主副本按任期权威末端对齐 [[6]](https://cwiki.apache.org/confluence/spaces/KAFKA/pages/67634337/KIP-101+-+Alter+Replication+Protocol+to+use+Leader+Epoch+rather+than+High+Watermark+for+Truncation)，幂等生产者拦截 `max.in.flight <= 5` 管道化重试乱序与双写 [[7]](https://cwiki.apache.org/confluence/spaces/KAFKA/pages/66854913/KIP-98+-+Exactly+Once+Delivery+and+Transactional+Messaging)。
-- **高吞吐关键在于“热尾全命中页缓存 + `sendfile` 零拷贝 `0` 磁盘读”，积压越过水线即拖慢写尾延迟**。写入 `200 MiB/s`、`64 GiB` 页缓存仅驻留最近 `328 s`；从 `120 GiB` 位点以 `500 MiB/s` 追赶（`410 s`）会换出热页，令 Produce p99 从 `3 ms` 升至 `400 ms` [[3]](https://kafka.apache.org/documentation/#design) [[24]](https://www.confluent.io/blog/kafka-fastest-messaging-system/)。
+- **高吞吐关键在于“热尾全命中页缓存 + `sendfile` 零拷贝 `0` 磁盘读”，积压越过水线即拖慢写尾延迟**。写入 `200 MiB/s`、`64 GiB` 页缓存仅驻留最近 `328 s`；从 `120 GiB` 位点以 `500 MiB/s` 追赶（`410 s`）会换出热页，按图 5 的示意工况令 Produce p99 从 `3 ms` 升至 `400 ms` [[3]](https://kafka.apache.org/documentation/#design)。
 - **消除冷读污染与 `TB` 级搬迁靠两条路线：Kafka KIP-405 S3 分层 + 流量配额，或 Pulsar + BookKeeper 双盘分离**。KRaft 支撑百万级分区 [[10]](https://cwiki.apache.org/confluence/spaces/KAFKA/pages/123898922/KIP-500+Replace+ZooKeeper+with+a+Self-Managed+Metadata+Quorum)，KIP-405 将冷段卸载至 S3 [[9]](https://cwiki.apache.org/confluence/spaces/KAFKA/pages/97554472/KIP-405+Kafka+Tiered+Storage)；BookKeeper 物理分离 Journal WAL 盘与 `Ledger` 盘实现扩容 `0` 搬迁 [[15]](https://dl.acm.org/doi/10.1145/2433140.2433144)。
 - **消费端拥塞主因是 Eager 全量吊销与 `poll()` 越界活锁**。切换 `CooperativeStickyAssignor` 或 KIP-848 可将 `12` 分区扩容时的 `45 s` 全局冻结压至未迁分区 `0 ms` 停顿 [[12]](https://cwiki.apache.org/confluence/spaces/KAFKA/pages/103090108/KIP-429+Kafka+Consumer+Incremental+Rebalance+Protocol)；把 `max.poll.records` 压至 `50` 加 `3` 次转 `DLQ` 可消除超 `300 s` 踢出死循环 [[11]](https://cwiki.apache.org/confluence/spaces/KAFKA/pages/63406974/KIP-62+Allow+consumer+to+send+heartbeats+from+a+background+thread)。
 
@@ -38,7 +38,7 @@
 3. **页缓存零拷贝（内存快路径）**：`Page Cache` 热尾（`64 GiB` 驻留最近 `328 s`）、`sendfile` 零拷贝（DMA 直推网卡 `0` 磁盘读）、冷读隔离限流（防历史回溯驱逐热写页）。
 4. **物理段与分层（持久化底座）**：`1 GiB` 顺序日志段（稀疏索引 $`O(\log N)`$ 定位）、`KRaft` 元数据日志（突破百万分区控制器瓶颈）、`S3 / BookKeeper`（冷段卸载或读写盘分离）。
 
-固定多数派 Raft 容忍 `2` 故障需 `5` 副本（见 [DATA-06](./06-raft-paxos-quorum.md)）。Kafka 借鉴微软 PacificA 模型 [[2]](https://www.vldb.org/pvldb/vol8/p1654-wang.pdf) [[23]](https://docs.confluent.io/kafka/design/index.html)，采用控制器维护的动态同步副本集（ISR）：Follower 只要在 `replica.lag.time.max.ms`（默认 `30000 ms`，旧版条数阈值 `replica.lag.max.messages` 已因突发流量误踢从库而废弃 [[4]](https://kafka.apache.org/documentation/#brokerconfigs)）内跟上拉取即留在 ISR。慢节点超时 `30 s` 会被移出 ISR 以免拖慢尾延迟；但若不设底线，全员超时后 ISR 会合法退化为仅含 `{Leader}` 的单副本孤岛。
+固定多数派 Raft 容忍 `2` 故障需 `5` 副本（见 [DATA-06](./06-raft-paxos-quorum.md)）。Kafka 官方设计文档称与其实际实现最相近的学术方案是微软 PacificA [[3]](https://kafka.apache.org/documentation/#design)，采用由 Leader 维护的动态同步副本集（ISR）[[23]](https://docs.confluent.io/kafka/design/index.html)：Follower 只要在 `replica.lag.time.max.ms`（默认 `30000 ms`，旧版条数阈值 `replica.lag.max.messages` 已因突发流量误踢从库而废弃 [[4]](https://kafka.apache.org/documentation/#brokerconfigs)）内跟上拉取即留在 ISR。慢节点超时 `30 s` 会被移出 ISR 以免拖慢尾延迟；但若不设底线，全员超时后 ISR 会合法退化为仅含 `{Leader}` 的单副本孤岛。
 
 ### 1.2 `RF=3` 持久性契约真值表：配齐三项护栏才兑现 `RPO = 0`
 
@@ -73,11 +73,11 @@ $ kafka-configs.sh --bootstrap-server kafka-1:9092 --entity-type topics --entity
 
 如图 3 所示：（1）原主 `Broker A`（`Epoch=1`）与从库 `Broker B` 均写完 `m1`（`offset=10`），双端 `LEO=11`，A 推进 `HW=11`；（2）`m1` 已跨过 `HW=11` 对消费者 C 可见，但 B 本地仍记旧 `HW=10`；（3）B 此刻重启，旧协议按本地 `HW=10` 截断会误删 `m1`，若紧接着 A 宕机、B 升主，`m1` 即丢失。（4–6）KIP-101 引入单调递增任期纪元并在 `leader-epoch-checkpoint` 记录 `(Epoch, StartOffset)`：B 重启后向 A 发 `OffsetsForLeaderEpoch(Epoch=1)`，拿到权威末端 `LEO=11` 从而完整保留 `m1`；若 A 宕机 B 升主（`Epoch=2`），A 恢复后也按 `Epoch=1` 权威末端截断未同步孤儿尾部，配合 KIP-279 [[8]](https://cwiki.apache.org/confluence/spaces/KAFKA/pages/75978352/KIP-279+Fix+log+divergence+between+leader+and+follower+after+fast+leader+fail+over) 阻断丢数与日志分叉。
 
-在生产者到 Leader 一跳，KIP-98 [[7]](https://cwiki.apache.org/confluence/spaces/KAFKA/pages/66854913/KIP-98+-+Exactly+Once+Delivery+and+Transactional+Messaging) 默认开启 `enable.idempotence=true` [[5]](https://kafka.apache.org/documentation/#producerconfigs)，为每个批次打上 `64 bit` `PID` 与单调 `32 bit` `Seq`。Broker 缓存每 `PID` 最近 `5` 个批次状态：命中旧 `Seq` 静默去重返回原位点，`Seq` 跳号则拒写报 `OutOfOrderSequenceException`，从而在 `max.in.flight.requests.per.connection <= 5` 并发流水线下保障单分区严格保序不重。跨分区原子流处理则借 `__transaction_state` 与 `COMMIT`/`ABORT` 控制标记，令 `read_committed` 消费者按 LSO（Last Stable Offset）过滤未决事务（首跳库表投递配合 [DATA-09](./09-2pc-saga-outbox.md) Outbox）。
+在生产者到 Leader 一跳，KIP-98 [[7]](https://cwiki.apache.org/confluence/spaces/KAFKA/pages/66854913/KIP-98+-+Exactly+Once+Delivery+and+Transactional+Messaging) 引入幂等生产者，Kafka 3.0 起默认开启 `enable.idempotence=true` [[5]](https://kafka.apache.org/documentation/#producerconfigs)，为每个批次打上 `64 bit` `PID` 与单调 `32 bit` `Seq`。Broker 缓存每 `PID` 最近 `5` 个批次状态：命中旧 `Seq` 静默去重返回原位点，`Seq` 跳号则拒写报 `OutOfOrderSequenceException`，从而在 `max.in.flight.requests.per.connection <= 5` 并发流水线下保障单分区严格保序不重。跨分区原子流处理则借 `__transaction_state` 与 `COMMIT`/`ABORT` 控制标记，令 `read_committed` 消费者按 LSO（Last Stable Offset）过滤未决事务（首跳库表投递配合 [DATA-09](./09-2pc-saga-outbox.md) Outbox）。
 
 ## 第 2 章 · 顺序段文件、OS 页缓存零拷贝与冷积压读污染算术
 
-单台 Kafka Broker 能以 `0.00 MB/s` 物理磁盘读同时支撑 `200 MiB/s` 写入与 `600 MiB/s` 多组实时扇出；可一旦离线任务回溯半天前数据，磁盘 `%util` 占满 `100%`，连带把实时写入 p99 从 `3 ms` 拖到 `400 ms` [[24]](https://www.confluent.io/blog/kafka-fastest-messaging-system/)——分水岭全在页缓存热窗口。
+按 2.2 节的示意工况，单台 Kafka Broker 能以 `0.00 MB/s` 物理磁盘读同时支撑 `200 MiB/s` 写入与 `600 MiB/s` 多组实时扇出，因为 Kafka 深度依赖页缓存与零拷贝 [[24]](https://www.confluent.io/blog/kafka-fastest-messaging-system/)；可一旦离线任务回溯半天前数据，磁盘 `%util` 占满 `100%`，连带把实时写入 p99 从 `3 ms` 拖到 `400 ms`——分水岭全在页缓存热窗口。
 
 ### 2.1 `1 GiB` 顺序日志段、稀疏索引二分定位与 `sendfile` 内核零拷贝
 
@@ -92,10 +92,10 @@ $ kafka-configs.sh --bootstrap-server kafka-1:9092 --entity-type topics --entity
 └── leader-epoch-checkpoint           # KIP-101 (Epoch, StartOffset) 映射表
 ```
 
-1. **`8 B` 稀疏索引 $`O(\log N)`$ 定位**：每累积写入 `4096 B`（`4 KiB`）才向 `.index` 写一条 `(4 B relOffset, 4 B position)`。查询位点时先跳表选段，再对 `mmap` 的 `.index` 二分查找 $`O(\log N)`$ 定位最近物理偏移，最后顺序扫最多 `4 KiB` 命中目标批次 [[1]](https://notes.stephenholiday.com/Kafka.pdf)；过期回收直接 `unlink()` 最老封存段，零墓碑零写放大（对比 [DATA-03](./03-compaction-gc-stall.md)）。
-2. **`sendfile` 零拷贝与堆外驻留**：Broker 将 JVM Heap 压在 `6–8 GiB` 防 GC 停顿，把剩余内存全让给 OS `Page Cache` [[3]](https://kafka.apache.org/documentation/#design)。明文消费调 `FileChannel.transferTo()`（Linux `sendfile()`），将传统 `4` 次上下文切换 + `4` 次拷贝压缩为由网卡 SG-DMA 直接从页缓存把密文压缩块（`zstd`/`lz4`）推向网卡——全程 `0` 磁盘读、`0` CPU 拷贝（TLS 需启用内核 `kTLS` 方保零拷贝，块层原理见 [`SRE-System`](https://zyaochen.github.io/sre-system/)）。
+1. **`8 B` 稀疏索引 $`O(\log N)`$ 定位**：每累积写入 `4096 B`（`4 KiB`）才向 `.index` 写一条 `(4 B relOffset, 4 B position)`。查询位点时先跳表选段，再对 `mmap` 的 `.index` 二分查找 $`O(\log N)`$ 定位最近物理偏移，最后顺序扫最多 `4 KiB` 命中目标批次（`log.index.interval.bytes` 默认 `4096` [[4]](https://kafka.apache.org/documentation/#brokerconfigs)）；过期回收直接 `unlink()` 最老封存段，零墓碑零写放大（对比 [DATA-03](./03-compaction-gc-stall.md)）。
+2. **`sendfile` 零拷贝与堆外驻留**：Broker 将 JVM Heap 压在 `6–8 GiB` 防 GC 停顿，把剩余内存全让给 OS `Page Cache` [[3]](https://kafka.apache.org/documentation/#design)。明文消费调 `FileChannel.transferTo()`（Linux `sendfile()`），将传统 `4` 次上下文切换 + `4` 次拷贝压缩为由网卡 SG-DMA 直接从页缓存把压缩块（`zstd`/`lz4`）推向网卡——全程 `0` 磁盘读、`0` CPU 拷贝（启用 TLS 后 Kafka 不再走 `sendfile`，官方文档写明它不支持内核态 `SSL_sendfile`，块层原理见 [`SRE-System`](https://zyaochen.github.io/sre-system/)）。
 
-### 2.2 页缓存热尾窗口与冷积压读污染算术：`arith.py kafka_lag` 定量推导
+### 2.2 【示意】页缓存热尾窗口与冷积压读污染算术：`arith.py kafka_lag` 定量推导
 
 设 Broker 可用页缓存为 $`M_{\text{pc}}`$（`GiB`），总写入吞吐为 $`R_{\text{prod}}`$（`MiB/s`），滞后积压量为 $`B_{\text{lag}}`$（`GiB`），追赶拉取速率为 $`R_{\text{cons}} > R_{\text{prod}}`$（`MiB/s`），则页缓存热尾驻留窗口 $`T_{\text{cache}}`$ 与积压追平耗时 $`T_{\text{catchup}}`$ 满足：
 
@@ -114,7 +114,7 @@ pagecache window 328 s, catch-up 1536 s (COLD DISK READ)
 
 ![热尾消费全命中页缓存零拷贝，冷积压读盘驱逐热页拖垮写延迟](assets/16-kafka-pulsar-log-stream/fig-04.svg)
 
-对照图 4 拆解工况 1 的级联链条：`64 GiB` 页缓存在 `200 MiB/s` 写入下仅驻留最近 `328 s` 热数据，实时热尾消费组（`Lag < 5 GiB`）全走 `sendfile` 零拷贝 `0` 磁盘读，在线写 p99 仅 `3 ms`；而滞后组从 `120 GiB` 冷段以 `500 MiB/s` 拉取时，在 `410 s` 追赶期内持续触发物理盘冷读与内核预读，换入的一次性冷页驱逐刚写入的热页与 `.index` 页，迫使实时消费与 ISR 复制连环退入冷读，写线程触及内核脏页回写上限同步等盘，令 Produce p99 升至 `400 ms` [[24]](https://www.confluent.io/blog/kafka-fastest-messaging-system/)。
+对照图 4 拆解工况 1 的级联链条：`64 GiB` 页缓存在 `200 MiB/s` 写入下仅驻留最近 `328 s` 热数据，实时热尾消费组（`Lag < 5 GiB`）全走 `sendfile` 零拷贝 `0` 磁盘读，在线写 p99 仅 `3 ms`；而滞后组从 `120 GiB` 冷段以 `500 MiB/s` 拉取时，在 `410 s` 追赶期内持续触发物理盘冷读与内核预读，换入的一次性冷页驱逐刚写入的热页与 `.index` 页，迫使实时消费与 ISR 复制连环退入冷读，写线程触及内核脏页回写上限同步等盘，令 Produce p99 升至 `400 ms`（示意值）。
 
 ### 2.3 线上冷读污染与脏页回写墙的 `5` 分钟取证命令
 
@@ -135,13 +135,13 @@ $ sysctl vm.dirty_background_bytes vm.dirty_bytes
 
 百 `GiB` 历史回溯突破页缓存受物理内存容量制约，需靠客户端配额限速与存储冷热解耦（S3 分层或双盘分离）消除冷读污染与 `TB` 级扩缩容搬迁。
 
-### 3.1 跨过 `64 GiB` 水线的尾延迟跃迁与字节级动态配额限速
+### 3.1 【示意】跨过 `64 GiB` 水线的尾延迟跃迁与字节级动态配额限速
 
 固定单机写入 `200 MiB/s`、页缓存 `64 GiB`（`328 s` 窗口），逐步拉大追赶消费组起始积压量，对比本地盘混跑与开启 S3 分层 + 流量限速的 Produce p99：
 
 ![消费积压跨过 64 GiB 页缓存水线后，Broker 写 p99 跃升百倍](assets/16-kafka-pulsar-log-stream/fig-05.svg)
 
-如图 5 所示：起始积压在 `8 GiB`、`16 GiB`、`32 GiB` 时全命中页缓存，两条曲线 Produce p99 均为 `3 ms`、`3 ms`、`4 ms`；触及 `64 GiB`（`328 s`）水线时，本地混跑跳至 `18 ms`，跨入 `96 GiB`、`120 GiB`、`180 GiB` 后升至 `185 ms`、`400 ms`、`420 ms`（纵轴上限 `450 ms`）；而开启 S3 分层存储卸载 + 追赶流量限速后，同区间写 p99 稳在 `6 ms`、`9 ms`、`12 ms`、`14 ms` [[9]](https://cwiki.apache.org/confluence/spaces/KAFKA/pages/97554472/KIP-405+Kafka+Tiered+Storage)。存量本地盘集群宜配置客户端字节速率配额与补副本复制限流 [[4]](https://kafka.apache.org/documentation/#brokerconfigs)：
+如图 5 所示：起始积压在 `8 GiB`、`16 GiB`、`32 GiB` 时全命中页缓存，两条曲线 Produce p99 均为 `3 ms`、`3 ms`、`4 ms`；触及 `64 GiB`（`328 s`）水线时，本地混跑跳至 `18 ms`，跨入 `96 GiB`、`120 GiB`、`180 GiB` 后升至 `185 ms`、`400 ms`、`420 ms`（纵轴上限 `450 ms`）；而开启 S3 分层存储卸载 + 追赶流量限速后，同区间写 p99 稳在 `6 ms`、`9 ms`、`12 ms`、`14 ms`。图 5 是按水线模型绘制的示意曲线，不是实测；KIP-405 附带的实测是另一种工况：每台 Broker 另有 `180 MB/s` 旧数据追赶读时，`acks=all` 生产 P99 不开分层为 `60 ms`、开分层为 `42 ms`（约 `1.5` 倍差距），`acks=1` 两者都是 `10 ms` [[9]](https://cwiki.apache.org/confluence/spaces/KAFKA/pages/97554472/KIP-405+Kafka+Tiered+Storage)。存量本地盘集群宜配置客户端字节速率配额与补副本复制限流 [[4]](https://kafka.apache.org/documentation/#brokerconfigs)：
 
 ```bash
 # 1. 对回溯客户端 client.id=etl-backfill 动态限速 80 MiB/s（超速返回 ThrottleTimeMs 延迟回包）
@@ -162,13 +162,13 @@ $ kafka-configs.sh --bootstrap-server kafka-1:9092 --alter \
 
 1. **① 经典本地盘 Kafka**：`KRaft` 百万级分区，少 `1` 跳使热延迟 `p99 < 5 ms`；但冷热读共享缓存易被污染，扩缩容需跨网搬迁 `TB` 级历史段。
 2. **② Kafka + S3 分层（KIP-405，存量升级首选）** [[9]](https://cwiki.apache.org/confluence/spaces/KAFKA/pages/97554472/KIP-405+Kafka+Tiered+Storage)：活跃热段留本地保热读 `< 5 ms`，封存 `1 GiB` 段异步卸载至 S3（见 [DATA-18](./18-object-storage-ec-cache.md)），冷读直走 S3 独立堆外缓冲不碰本地盘，扩缩容仅迁数小时热数据。
-3. **③ Pulsar + BookKeeper（无状态存算分离）** [[15]](https://dl.acm.org/doi/10.1145/2433140.2433144) [[16]](https://pulsar.apache.org/docs/next/concepts-architecture-overview/) [[17]](https://bookkeeper.apache.org/docs/overview/)：无状态 Broker 之下按有界不可变 `Ledger` 分段切分。每个 `Ledger` 按法定人数三元组 `(Ensemble E, Write Quorum Q_w, Ack Quorum Q_a)`（典型如 `(3, 3, 2)`）并发条带化写入 Bookie 池，附带推进 `LAC`（Last Add Confirmed）已确认边界；当原 Broker 故障切换时，新 Broker 先向该 `Ledger` 全体 Bookie 发送 Fencing 请求封存旧段拒绝僵尸写入、确定性对齐 `LAC` 末端后，立即在存活与新扩容的 Bookie 上开启全新 `Ledger` 接写，实现节点扩容与切主全程 `0` 历史数据搬迁 [[15]](https://dl.acm.org/doi/10.1145/2433140.2433144) [[19]](https://jack-vanlightly.com/blog/2018/10/2/understanding-how-apache-pulsar-works)。Bookie 内部还将同步组提交 `fsync` 的 WAL（Journal）专用 NVMe 盘与异步排序落盘的 Entry Log（`Ledger` 数据盘）物理分盘隔离 [[17]](https://bookkeeper.apache.org/docs/overview/)，使百 `GiB` 历史冷读完全绕开写事务刷盘队列，代价是比单跳本地写多 `1` 次网络 RPC（热路径延迟约 `5–10 ms`）。
+3. **③ Pulsar + BookKeeper（无状态存算分离）** [[15]](https://dl.acm.org/doi/10.1145/2433140.2433144) [[16]](https://pulsar.apache.org/docs/next/concepts-architecture-overview/) [[17]](https://bookkeeper.apache.org/docs/overview/)：无状态 Broker 之下按有界不可变 `Ledger` 分段切分。每个 `Ledger` 按法定人数三元组 `(Ensemble E, Write Quorum Q_w, Ack Quorum Q_a)`（典型如 `(3, 3, 2)`）并发条带化写入 Bookie 池，附带推进 `LAC`（Last Add Confirmed）已确认边界；当原 Broker 故障切换时，新 Broker 先向该 `Ledger` 全体 Bookie 发送 Fencing 请求封存旧段拒绝僵尸写入、确定性对齐 `LAC` 末端后，立即在存活与新扩容的 Bookie 上开启全新 `Ledger` 接写，实现节点扩容与切主全程 `0` 历史数据搬迁 [[15]](https://dl.acm.org/doi/10.1145/2433140.2433144) [[19]](https://jack-vanlightly.com/blog/2018/10/2/understanding-how-apache-pulsar-works)。Bookie 内部还将同步组提交 `fsync` 的 WAL（Journal）专用 NVMe 盘与异步排序落盘的 Entry Log（`Ledger` 数据盘）物理分盘隔离 [[16]](https://pulsar.apache.org/docs/next/concepts-architecture-overview/)，使百 `GiB` 历史冷读完全绕开写事务刷盘队列，代价是比单跳本地写多 `1` 次网络 RPC（热路径延迟约 `5–10 ms`）。
 
 ## 第 4 章 · 消费组重平衡风暴、慢调用活锁、毒丸死信与热键倾斜治理
 
 Broker 平稳时，消费端高发的故障是滚动发版引发全组数十秒停消费，或单条慢调用诱发反复重复拉取。
 
-### 4.1 从 Eager 全量吊销 `45 s` 冻结到增量协同（KIP-429）与 KIP-848
+### 4.1 【示意】从 Eager 全量吊销 `45 s` 冻结到增量协同（KIP-429）与 KIP-848
 
 传统 Eager 协议在任一实例进出组时要求全体成员在 `JoinGroup` 前吊销全部分区：
 
@@ -176,7 +176,7 @@ Broker 平稳时，消费端高发的故障是滚动发版引发全组数十秒�
 
 如图 7 所示，`12` 分区消费组（`0..11`）在 `t=10 s`（观测轴 `0–60 s`）扩容 `1` 台新实例：Eager 全量吊销导致全组在 `10 s–55 s` 全局冻结 `45 s`，至 `55 s` 才恢复；切换 KIP-429 `CooperativeStickyAssignor` [[12]](https://cwiki.apache.org/confluence/spaces/KAFKA/pages/103090108/KIP-429+Kafka+Consumer+Incremental+Rebalance+Protocol) 后，未迁移的 `10` 个分区（`0..9`）持续消费 `0 ms` 停顿，仅迁出的 `2` 个分区（`10..11`）在 `10 s–13 s`（`13 s` 恢复）短暂停 `3 s`。配合 KIP-345 静态成员 `group.instance.id` [[13]](https://cwiki.apache.org/confluence/spaces/KAFKA/pages/87300241/KIP-345+Introduce+static+membership+protocol+to+reduce+consumer+rebalances) 可规避容器秒级重启触发重分片，Kafka 4.0 KIP-848（`group.protocol=consumer`）[[14]](https://cwiki.apache.org/confluence/spaces/KAFKA/pages/217387038/KIP-848+The+Next+Generation+of+the+Consumer+Rebalance+Protocol) 进一步将分区分配异步下沉至协调器，消除了全局同步屏障。
 
-### 4.2 KIP-62 后台心跳假象、超 `300 s` 活锁循环、毒丸 DLQ 与热键加盐打散
+### 4.2 【示意】KIP-62 后台心跳假象、超 `300 s` 活锁循环、毒丸 DLQ 与热键加盐打散
 
 KIP-62 [[11]](https://cwiki.apache.org/confluence/spaces/KAFKA/pages/63406974/KIP-62+Allow+consumer+to+send+heartbeats+from+a+background+thread) 将心跳拆至后台线程，主线程改由 `max.poll.interval.ms`（默认 `300 s`）兜底活锁。下游变慢时即触发图 8 死循环：
 
@@ -197,19 +197,17 @@ mean 5000.0 QPS/shard, hottest 5157.6 QPS/shard (1.03x skew)
 
 ## 第 5 章 · 验证报告与故障复盘：ISR 收缩丢数、单站点强依赖与重平衡级联
 
-> 说明：本章所涉 Jepsen 报告、TLA+ 形式化分析、Cloudflare 故障复盘与 Uber 架构报告均为公开技术文献，细节以引用原文为准。
+### 5.1 【公开事件·审计报告】Jepsen 测试与 Vanlightly 分析：动态 ISR 收缩与多机同时掉电边界
 
-### 5.1 Jepsen 与 TLA+ 复制形式化验证：动态 ISR 收缩与多机同时掉电边界
+Kyle Kingsbury 在早期 Jepsen Kafka 测试报告 [[18]](https://aphyr.com/posts/293-jepsen-kafka) 中针对 0.8 预发布版，先用 iptables 把 Leader 与其他 Kafka 节点隔离，ISR 几秒内收缩到只剩 Leader 并继续确认写入，再把 Leader 完全分区，ZooKeeper 随即让落后的节点升主：`987` 条已确认写入里丢了 `520` 条。当时还没有限制 ISR 下限、ISR 为空即停写的开关，Kingsbury 据此建议 ISR 不低于 `N/2`、ISR 为空时阻塞并告警，而不是静默丢数。Jack Vanlightly 在 Pulsar 架构解读中指出，BookKeeper 确认写入前先写 WAL 并 fsync，整个集群突然断电也不会丢数，这是 Pulsar 相对 Kafka 的额外安全边际 [[19]](https://jack-vanlightly.com/blog/2018/10/2/understanding-how-apache-pulsar-works)；他在 2023 年的文章里说明 Kafka 不靠 fsync、靠复制协议里的恢复机制保证安全，代价是所有 Broker 同时断电时有丢数风险，多可用区部署可以基本规避 [[26]](https://jack-vanlightly.com/blog/2023/4/24/why-apache-kafka-doesnt-need-fsync-to-be-safe)。换到本篇的配置上：即便配齐 `RF=3, acks=all, min.isr=2, unclean=false`，若两个 ISR 副本未执行 `fsync()` 即遭遇机房级同时断电，重启后内存页缓存未落盘尾部回退，可能使 `LEO` 回落至历史 `HW` 之下而丢失已确认记录。因此金融与核心账务流必须将 `broker.rack` 跨独立供电可用区打散，或采用独立 Journal 盘组提交 `fsync()` 的存储底座 [[15]](https://dl.acm.org/doi/10.1145/2433140.2433144) [[19]](https://jack-vanlightly.com/blog/2018/10/2/understanding-how-apache-pulsar-works)。
 
-Kyle Kingsbury 在早期 Jepsen Kafka 测试报告 [[18]](https://aphyr.com/posts/293-jepsen-kafka) 中通过注入非对称网络分区证明：当集群未收紧 `min.insync.replicas` 或保留脏选主（`unclean.leader.election.enable=true`）时，原 Leader 在孤岛期确认的写入会在分区切换或恢复截断后静默丢失。Jack Vanlightly 随后使用 TLA+ 对 Kafka ISR 与 BookKeeper Quorum 复制协议做形式化建模对比 [[19]](https://jack-vanlightly.com/blog/2018/10/2/understanding-how-apache-pulsar-works)，进一步指出了纯页缓存复制的物理边界：即便配齐 `RF=3, acks=all, min.isr=2, unclean=false`，若两个 ISR 副本未执行 `fsync()` 即遭遇机房级同时断电，重启后内存页缓存未落盘尾部回退，可能使 `LEO` 回落至历史 `HW` 之下而丢失已确认记录。因此金融与核心账务流必须将 `broker.rack` 跨独立供电可用区打散，或采用独立 Journal 盘组提交 `fsync()` 的存储底座 [[15]](https://dl.acm.org/doi/10.1145/2433140.2433144) [[19]](https://jack-vanlightly.com/blog/2018/10/2/understanding-how-apache-pulsar-works)。
+### 5.2 【公开事故】Cloudflare 2023 年控制面与日志流断电级联及消费者假死治理
 
-### 5.2 Cloudflare 2023 年控制面与日志流断电级联及消费者假死治理
+2023 年 11 月 2 日至 4 日，Cloudflare 北美核心数据中心（PDX-04）遭遇主配电与发电机组连环故障，导致承载全网分析与消息总线的单站点 Kafka 与 ClickHouse 集群整体掉电离线 [[20]](https://blog.cloudflare.com/post-mortem-on-cloudflare-control-plane-and-analytics-outage/)。控制面主体部署在俄勒冈三座机房组成的高可用集群上，但其中一部分本应高可用的服务依赖只在 PDX-04 运行的 Kafka 与 ClickHouse，依赖过紧、未能优雅降级；控制面自 11:43 UTC 起中断，13:40 UTC 决定切到欧洲灾备站点，17:57 UTC 迁到灾备的服务才稳定（约 `6 小时 14 分钟`），22:48 UTC 供电恢复后，团队决定次日再迁回；11 月 3 日起对 PDX-04 做整机房完整 bootstrap（配置管理服务器重建 3 小时，单台服务器重建 10 分钟到 2 小时），11 月 4 日 04:25 UTC 才全部恢复（自 11:44 UTC 起约 `41 小时`）；原始日志服务在事件大部分时间不可用，Logpush 未处理的日志无法补回。此外，Cloudflare 团队在 2023 年 1 月的一篇工程博文 [[25]](https://blog.cloudflare.com/intelligent-automatic-restarts-for-unhealthy-kafka-consumers/) 中写到：他们的消费库实现里，消费者在重平衡时若没有确认分区被收回，会一直等待已不属于自己的分区而陷入死锁，只检查 Broker 连接的存活探针却仍报告健康；他们参考 PagerDuty 的做法，按分区比较已提交位点与最新位点，已提交位点在两次检查之间没有前进就让存活探针失败、由 Kubernetes 重启实例，并在重平衡时重建内存里的分区位点表以免误判。事故复盘 [[20]](https://blog.cloudflare.com/post-mortem-on-cloudflare-control-plane-and-analytics-outage/) 列出的整改则包括让控制面不再依赖核心数据中心、对每个核心机房做整体下线的混沌测试，以及制定全部核心机房失效时也不丢日志的日志与分析灾备方案。
 
-2023 年 11 月 2 日至 4 日，Cloudflare 北美核心数据中心（PDX-04）遭遇主配电与发电机组连环故障，导致承载全网分析与消息总线的单站点 Kafka 与 ClickHouse 集群整体掉电离线 [[20]](https://blog.cloudflare.com/post-mortem-on-cloudflare-control-plane-and-analytics-outage/)。尽管控制面 API 本身做了跨中心高可用部署，但大量控制面服务在同步路径上强依赖向该单站点 Kafka 集群写入审计与状态日志且缺乏降级断路器，造成核心控制面级联中断 `6 小时 14 分钟`，待供电恢复后海量节点重连校验与积压追赶又使原始日志流历时约 `40 小时` 才完全恢复。此外，Cloudflare 工程团队在日常万亿级消息消费治理中披露 [[25]](https://blog.cloudflare.com/intelligent-automatic-restarts-for-unhealthy-kafka-consumers/)：当后台心跳线程（KIP-62）存活而业务处理协程因死锁或下游卡死停止推进位点时，僵死实例与重平衡风暴会反复拖住整组吞吐；为此团队构建了基于分区 Lag 增速与本地位点停滞双指标的健康探针，自动隔离重启假死消费者，并在控制面写入侧全面补齐跨地域双活流集群与异步本地磁盘缓冲降级。
+### 5.3 【公开事故】Uber 跨机房复制 uReplicator 与阶梯重试死信队列（DLQ）演进
 
-### 5.3 Uber 跨机房复制 uReplicator 与阶梯重试死信队列（DLQ）演进
-
-Uber 在承载日均万亿条事件的跨数据中心复制实践中记录了动态消费组的典型退化 [[21]](https://web.archive.org/web/20191230074204/https://eng.uber.com/ureplicator/)：早期采用原生 MirrorMaker 时，任一复制节点抖动触发的 Eager 全量重平衡都会冻结全组数十秒，恢复后全速追赶又把源集群数十 `GiB` 积压拖入物理磁盘冷读，反向拉高在线业务写入延迟。Uber 遂引入基于 Apache Helix 中心化静态增量调度的 `uReplicator` [[21]](https://web.archive.org/web/20191230074204/https://eng.uber.com/ureplicator/)，节点扩缩容时仅原地交接差异分区、其余分区零停顿；针对在线消费端的单条异常毒丸消息，Uber 进一步沉淀了多级延迟 Retry Topics 串联最终死信队列（`DLQ`）的非阻塞重处理架构 [[22]](https://web.archive.org/web/20220721033403/https://eng.uber.com/reliable-reprocessing/)，将实时主Topic与慢重试物理拆离，避免单条超时卡住整条分区流水线。
+Uber 在跨数据中心复制实践中记录了动态消费组的典型退化 [[21]](https://web.archive.org/web/20191230074204/https://eng.uber.com/ureplicator/)：早期采用 Kafka 0.8.2 自带的 MirrorMaker 时，高层消费者的重平衡有时会让复制停摆约 `5–10` 分钟，停摆后积压的大量数据集中追赶，在目标集群及其全部下游消费者上形成流量尖峰，造成生产故障并拉高端到端延迟。Uber 遂引入基于 Apache Helix 中心化静态增量调度的 `uReplicator` [[21]](https://web.archive.org/web/20191230074204/https://eng.uber.com/ureplicator/)，节点扩缩容时仅原地交接差异分区、其余分区零停顿；针对在线消费端的单条异常毒丸消息，Uber 进一步沉淀了多级延迟 Retry Topics 串联最终死信队列（`DLQ`）的非阻塞重处理架构 [[22]](https://web.archive.org/web/20220721033403/https://eng.uber.com/reliable-reprocessing/)，将实时主Topic与慢重试物理拆离，避免单条超时卡住整条分区流水线。
 
 ## 第 6 章 · Runbook：分布式消息与流存储异常排障 12 步应急清单
 
@@ -251,9 +249,9 @@ Uber 在承载日均万亿条事件的跨数据中心复制实践中记录了动
 
 [6] Ben Stopford. KIP-101: Alter Replication Protocol to Use Leader Epoch Rather than High Watermark for Truncation (Apache Kafka KIP, 2017) [https://cwiki.apache.org/confluence/spaces/KAFKA/pages/67634337/KIP-101+-+Alter+Replication+Protocol+to+use+Leader+Epoch+rather+than+High+Watermark+for+Truncation](https://cwiki.apache.org/confluence/spaces/KAFKA/pages/67634337/KIP-101+-+Alter+Replication+Protocol+to+use+Leader+Epoch+rather+than+High+Watermark+for+Truncation)
 
-[7] Jun Rao, Apurva Mehta & Jason Gustafson. KIP-98: Exactly Once Delivery and Transactional Messaging (Apache Kafka KIP, 2017) [https://cwiki.apache.org/confluence/spaces/KAFKA/pages/66854913/KIP-98+-+Exactly+Once+Delivery+and+Transactional+Messaging](https://cwiki.apache.org/confluence/spaces/KAFKA/pages/66854913/KIP-98+-+Exactly+Once+Delivery+and+Transactional+Messaging)
+[7] Apurva Mehta, Jason Gustafson, Guozhang Wang et al. KIP-98: Exactly Once Delivery and Transactional Messaging (Apache Kafka KIP, 2017) [https://cwiki.apache.org/confluence/spaces/KAFKA/pages/66854913/KIP-98+-+Exactly+Once+Delivery+and+Transactional+Messaging](https://cwiki.apache.org/confluence/spaces/KAFKA/pages/66854913/KIP-98+-+Exactly+Once+Delivery+and+Transactional+Messaging)
 
-[8] Jason Gustafson. KIP-279: Fix Log Divergence between Leader and Follower after Fast Leader Failover (Apache Kafka KIP, 2018) [https://cwiki.apache.org/confluence/spaces/KAFKA/pages/75978352/KIP-279+Fix+log+divergence+between+leader+and+follower+after+fast+leader+fail+over](https://cwiki.apache.org/confluence/spaces/KAFKA/pages/75978352/KIP-279+Fix+log+divergence+between+leader+and+follower+after+fast+leader+fail+over)
+[8] Anna Povzner. KIP-279: Fix Log Divergence between Leader and Follower after Fast Leader Failover (Apache Kafka KIP, 2018) [https://cwiki.apache.org/confluence/spaces/KAFKA/pages/75978352/KIP-279+Fix+log+divergence+between+leader+and+follower+after+fast+leader+fail+over](https://cwiki.apache.org/confluence/spaces/KAFKA/pages/75978352/KIP-279+Fix+log+divergence+between+leader+and+follower+after+fast+leader+fail+over)
 
 [9] Harsha Chintalapani, Satish Duggana et al. KIP-405: Kafka Tiered Storage (Apache Kafka KIP, 2019) [https://cwiki.apache.org/confluence/spaces/KAFKA/pages/97554472/KIP-405+Kafka+Tiered+Storage](https://cwiki.apache.org/confluence/spaces/KAFKA/pages/97554472/KIP-405+Kafka+Tiered+Storage)
 
@@ -261,11 +259,11 @@ Uber 在承载日均万亿条事件的跨数据中心复制实践中记录了动
 
 [11] Jason Gustafson. KIP-62: Allow Consumer to Send Heartbeats from a Background Thread (Apache Kafka KIP, 2016) [https://cwiki.apache.org/confluence/spaces/KAFKA/pages/63406974/KIP-62+Allow+consumer+to+send+heartbeats+from+a+background+thread](https://cwiki.apache.org/confluence/spaces/KAFKA/pages/63406974/KIP-62+Allow+consumer+to+send+heartbeats+from+a+background+thread)
 
-[12] Konstantine Karantasis. KIP-429: Kafka Consumer Incremental Rebalance Protocol (Apache Kafka KIP, 2019) [https://cwiki.apache.org/confluence/spaces/KAFKA/pages/103090108/KIP-429+Kafka+Consumer+Incremental+Rebalance+Protocol](https://cwiki.apache.org/confluence/spaces/KAFKA/pages/103090108/KIP-429+Kafka+Consumer+Incremental+Rebalance+Protocol)
+[12] Boyang Chen. KIP-429: Kafka Consumer Incremental Rebalance Protocol (Apache Kafka KIP, 2019) [https://cwiki.apache.org/confluence/spaces/KAFKA/pages/103090108/KIP-429+Kafka+Consumer+Incremental+Rebalance+Protocol](https://cwiki.apache.org/confluence/spaces/KAFKA/pages/103090108/KIP-429+Kafka+Consumer+Incremental+Rebalance+Protocol)
 
 [13] Boyang Chen & Guozhang Wang. KIP-345: Introduce Static Membership Protocol to Reduce Consumer Rebalances (Apache Kafka KIP, 2018) [https://cwiki.apache.org/confluence/spaces/KAFKA/pages/87300241/KIP-345+Introduce+static+membership+protocol+to+reduce+consumer+rebalances](https://cwiki.apache.org/confluence/spaces/KAFKA/pages/87300241/KIP-345+Introduce+static+membership+protocol+to+reduce+consumer+rebalances)
 
-[14] David Jacot & Bruno Cadonna. KIP-848: The Next Generation of the Consumer Rebalance Protocol (Apache Kafka KIP, 2022) [https://cwiki.apache.org/confluence/spaces/KAFKA/pages/217387038/KIP-848+The+Next+Generation+of+the+Consumer+Rebalance+Protocol](https://cwiki.apache.org/confluence/spaces/KAFKA/pages/217387038/KIP-848+The+Next+Generation+of+the+Consumer+Rebalance+Protocol)
+[14] David Jacot, Guozhang Wang & Jason Gustafson. KIP-848: The Next Generation of the Consumer Rebalance Protocol (Apache Kafka KIP, 2022) [https://cwiki.apache.org/confluence/spaces/KAFKA/pages/217387038/KIP-848+The+Next+Generation+of+the+Consumer+Rebalance+Protocol](https://cwiki.apache.org/confluence/spaces/KAFKA/pages/217387038/KIP-848+The+Next+Generation+of+the+Consumer+Rebalance+Protocol)
 
 [15] Flavio P. Junqueira, Ivan Kelly & Benjamin Reed. Durability with BookKeeper (ACM SIGOPS Operating Systems Review, Vol. 47, No. 1, 2013) [https://dl.acm.org/doi/10.1145/2433140.2433144](https://dl.acm.org/doi/10.1145/2433140.2433144)
 
@@ -273,21 +271,23 @@ Uber 在承载日均万亿条事件的跨数据中心复制实践中记录了动
 
 [17] Apache BookKeeper Documentation. Apache BookKeeper Overview (2025) [https://bookkeeper.apache.org/docs/overview/](https://bookkeeper.apache.org/docs/overview/)
 
-[18] Kyle Kingsbury. Call Me Maybe: Kafka (Jepsen Report, 2013) [https://aphyr.com/posts/293-jepsen-kafka](https://aphyr.com/posts/293-jepsen-kafka)
+[18] Kyle Kingsbury. Jepsen: Kafka (aphyr.com, 2013) [https://aphyr.com/posts/293-jepsen-kafka](https://aphyr.com/posts/293-jepsen-kafka)
 
 [19] Jack Vanlightly. Understanding How Apache Pulsar Works (Technical Blog, 2018) [https://jack-vanlightly.com/blog/2018/10/2/understanding-how-apache-pulsar-works](https://jack-vanlightly.com/blog/2018/10/2/understanding-how-apache-pulsar-works)
 
 [20] Matthew Prince. Post Mortem on the Cloudflare Control Plane and Analytics Outage (Cloudflare Blog, 2023) [https://blog.cloudflare.com/post-mortem-on-cloudflare-control-plane-and-analytics-outage/](https://blog.cloudflare.com/post-mortem-on-cloudflare-control-plane-and-analytics-outage/)
 
-[21] Hongliang Xu. Introducing uReplicator: Uber Engineering's Robust Apache Kafka Replicator (Uber Engineering Blog, 2017) [https://web.archive.org/web/20191230074204/https://eng.uber.com/ureplicator/](https://web.archive.org/web/20191230074204/https://eng.uber.com/ureplicator/)
+[21] Chinmay Soman, Yuanchi Ning, Xiang Fu & Hongliang Xu. uReplicator: Uber Engineering's Robust Apache Kafka Replicator (Uber Engineering Blog, 2016) [https://web.archive.org/web/20191230074204/https://eng.uber.com/ureplicator/](https://web.archive.org/web/20191230074204/https://eng.uber.com/ureplicator/)
 
-[22] Parminder Singh. Reliable Reprocessing and Dead Letter Queues with Apache Kafka (Uber Engineering Blog, 2018) [https://web.archive.org/web/20220721033403/https://eng.uber.com/reliable-reprocessing/](https://web.archive.org/web/20220721033403/https://eng.uber.com/reliable-reprocessing/)
+[22] Ning Xia. Building Reliable Reprocessing and Dead Letter Queues with Apache Kafka (Uber Engineering Blog, 2018) [https://web.archive.org/web/20220721033403/https://eng.uber.com/reliable-reprocessing/](https://web.archive.org/web/20220721033403/https://eng.uber.com/reliable-reprocessing/)
 
 [23] Confluent Documentation. Kafka Design Overview (2025) [https://docs.confluent.io/kafka/design/index.html](https://docs.confluent.io/kafka/design/index.html)
 
-[24] Jun Rao, Kostas Papalias & Confluent Engineering. Benchmarking Apache Kafka, Apache Pulsar, and RabbitMQ: Which Is the Fastest? (Confluent Blog, 2020) [https://www.confluent.io/blog/kafka-fastest-messaging-system/](https://www.confluent.io/blog/kafka-fastest-messaging-system/)
+[24] Alok Nikhil & Vinoth Chandar. Benchmarking Apache Pulsar, Kafka, and RabbitMQ (Confluent Blog, 2020) [https://www.confluent.io/blog/kafka-fastest-messaging-system/](https://www.confluent.io/blog/kafka-fastest-messaging-system/)
 
-[25] Jonathon Henderson. Intelligent Automatic Restarts for Unhealthy Kafka Consumers (Cloudflare Blog, 2022) [https://blog.cloudflare.com/intelligent-automatic-restarts-for-unhealthy-kafka-consumers/](https://blog.cloudflare.com/intelligent-automatic-restarts-for-unhealthy-kafka-consumers/)
+[25] Chris Shepherd & Andrea Medda. Intelligent, Automatic Restarts for Unhealthy Kafka Consumers (Cloudflare Blog, 2023) [https://blog.cloudflare.com/intelligent-automatic-restarts-for-unhealthy-kafka-consumers/](https://blog.cloudflare.com/intelligent-automatic-restarts-for-unhealthy-kafka-consumers/)
+
+[26] Jack Vanlightly. Why Apache Kafka Doesn't Need fsync to Be Safe (Technical Blog, 2023) [https://jack-vanlightly.com/blog/2023/4/24/why-apache-kafka-doesnt-need-fsync-to-be-safe](https://jack-vanlightly.com/blog/2023/4/24/why-apache-kafka-doesnt-need-fsync-to-be-safe)
 
 ---
 

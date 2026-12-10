@@ -44,5 +44,5 @@
 <text x="753.7" y="437" font-size="13" fill="#2EA121" font-weight="bold">resourceVersion="0" 走 Watch Cache 零拷贝复用</text>
 <text x="753.7" y="453" font-size="12" fill="#2EA121">16GiB</text>
 <text x="468.9" y="393.2" font-size="13" fill="#D83931" font-weight="bold" text-anchor="end">100 并发即冲破 48.83 GiB 触发 etcd OOM</text>
-<text x="40" y="544" font-size="12" fill="#646A73" data-role="source">来源：Kubernetes API Priority and Fairness / Large Cluster Scalability 模型复算</text>
+<text x="40" y="544" font-size="12" fill="#646A73" data-role="source">来源：本文 2.2 节假设模型（2.5x 放大与 Watch Cache 曲线均为假设值，非实测）</text>
 </svg>

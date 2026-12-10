@@ -25,7 +25,7 @@
       "subtitle": "记水位 + 心跳验主",
       "primary": true,
       "tone": "main",
-      "verdict": "etcd / TiKV 默认方案",
+      "verdict": "etcd 默认方案",
       "rows": [
         ["磁盘开销", "0 磁盘写"],
         ["网络开销", "1 次轻量心跳 RTT"],

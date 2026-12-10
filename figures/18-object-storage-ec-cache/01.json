@@ -28,7 +28,7 @@
       "note": "按前缀分区",
       "tone": "contrast",
       "items": [
-        { "label": "单前缀速率阈值", "sub": "3,500 PUT/s · 5,500 GET/s" },
+        { "label": "单前缀速率阈值", "sub": "3,500 PUT/s · 11,000 GET/s" },
         { "label": "超限保护响应", "sub": "HTTP 503 SlowDown 退避" },
         { "label": "分段并发传输", "sub": "8–16 MiB Range 并行拉取" }
       ]

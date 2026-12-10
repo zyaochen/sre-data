@@ -11,7 +11,7 @@
 - **有状态排障第一准则是「前 `60 s` 零写副作用保现场，`30 s` 内先停自动破坏源再谈恢复」**。未核清旧主是否只读断网前不强切；遭遇误删或坏块报错时，须在 `30 s` 内挂起自动选主器与后台物理回收（`autovacuum`、InnoDB Purge、Compaction），守住旧 MVCC 版本与快照窗口。
 - **全书 `264` 项检查收敛于四个数据维度**：持久与事务（刷盘边界、MVCC 隔离与校验和）、复制与共识（法定人数 $`R+W>N`$、租约与防脑裂）、吞吐与放大（写放大停顿、连接池排队与缓存穿透）及分片与恢复（热键拆片、无锁 DDL、PITR 与跨区对账）。
 - **六大反直觉症状均由排队非线性发散、多版本水位越界或页缓存冷热反转驱动**。盘利用率 `< 40%` 却周期写跌零多卡在 RocksDB `L0 >= 20` 停顿或 `XID` 逼近 $`2^{31}`$；QPS 未涨连接池却 `100%` 耗尽多源于计划跳变或未设 `lock_timeout=2s` 的 DDL 锁链；积压越追越慢则是跌出页缓存窗口变冷盘读。
-- **`18` 例数据故障揭示：把 `43 s` 闪断或单条慢查询拖成跨天中断的是「亚稳态重试」与「未经演练的恢复链路」**。从 GitLab `2017` 误删库暴露 `5` 套备份失效（`18.0 h`）、GitHub `2018` 双主脑裂对账 `24.2 h`（`1451 min`）到 Atlassian `2022` 级联误删恢复 `14` 天（`336.0 h` / `20160 min`），须靠容量算术门禁与季度盲测回放阻断级联放大。
+- **`18` 例数据故障揭示：把 `43 s` 闪断或单条慢查询拖成跨天中断的是「亚稳态重试」与「未经演练的恢复链路」**。从 GitLab `2017` 误删库暴露 `5` 套备份失效（`18.0 h`）、GitHub `2018` 跨区切主数据分叉后降级 `24.2 h`（`1451 min`）到 Atlassian `2022` 级联误删恢复 `14` 天（`336.0 h` / `20160 min`），须靠容量算术门禁与季度盲测回放阻断级联放大。
 
 | 章 | 解决的值班与工程问题 | 核心产出资产 |
 |---|---|---|
@@ -52,12 +52,12 @@ $ psql -Atc "SELECT datname, checksum_failures FROM pg_stat_database WHERE check
 ```
 
 六步判读要点：
-1. **`0-10 s`（连接与存活池）**：活跃会话破池上限 `80%` [[5]](https://github.com/brettwooldridge/HikariCP/wiki/About-Pool-Sizing) 时看等待类：`CPU/IO` 查慢查询；`Lock` 转第 `2` 步拆锁树；`ClientRead` 伴 `idle in transaction` 系事务内嵌同步 RPC。
-2. **`10-20 s`（锁树与快照年龄）**：只抓 `pg_blocking_pids` 或 `sys.schema_table_lock_waits` 顶端的 Root Blocker；`age(datfrozenxid)` 超 `15 亿`（逼近 $`2^{31}`$）[[7]](https://www.postgresql.org/docs/17/routine-vacuuming.html) 随时触发拒写自保。
+1. **`0-10 s`（连接与存活池）**：活跃会话超过池上限 `80%`（本书经验阈值；池大小起点可参照 [[5]](https://github.com/brettwooldridge/HikariCP/wiki/About-Pool-Sizing) 的 `核数 × 2 + 有效磁盘数` 公式）时看等待类：`CPU/IO` 查慢查询；`Lock` 转第 `2` 步拆锁树；`ClientRead` 伴 `idle in transaction` 系事务内嵌同步 RPC。
+2. **`10-20 s`（锁树与快照年龄）**：只抓 `pg_blocking_pids` 或 `sys.schema_table_lock_waits` 顶端的 Root Blocker；`age(datfrozenxid)` 超 `15 亿` 即应按事故处理：PostgreSQL 在距回卷不足 `300 万` 个事务时拒绝分配新 XID [[7]](https://www.postgresql.org/docs/17/routine-vacuuming.html)，此时余量约 `6.4 亿`。
 3. **`20-30 s`（复制与法定人数）**：切主前核从库延迟、MySQL `Rpl_semi_sync_source_status`、Raft `Term` 增速与 Kafka `UnderReplicated` 分区。
-4. **`30-40 s`（刷盘与合并停顿）**：`w_await > 10 ms` 或 etcd `fsync p99 > 20 ms` 会制造慢盘伪分区；RocksDB `L0 >= 20` 限速、`L0 >= 36` 停写 [[3]](https://github.com/meta/rocksdb/wiki/Write-Stalls) 表明 Compaction 欠债。
+4. **`30-40 s`（刷盘与合并停顿）**：`w_await > 10 ms` 或 etcd `fsync p99 > 20 ms` 会制造慢盘伪分区；RocksDB 默认 `L0 >= 20` 限速、`L0 >= 36` 停写（默认值见 [`advanced_options.h`](https://github.com/meta/rocksdb/blob/main/include/rocksdb/advanced_options.h)，机制见 [[3]](https://github.com/meta/rocksdb/wiki/Write-Stalls)） 表明 Compaction 欠债。
 5. **`40-50 s`（缓存与消费积压）**：命中率从 `99.5%` 跌破 `95%` 即令源库流量上升 `10x`；`latest_fork_usec > 50,000` 查宿主机 THP 与 CoW。
-6. **`50-60 s`（坏块与配额告警）**：`checksum_failures > 0` 确认静默损坏；`alarm:NOSPACE` 表明 etcd 触及配额（上限 `8 GiB`）只读锁死 [[4]](https://etcd.io/docs/v3.5/op-guide/maintenance/)；对象网关报 HTTP `503` 直指单前缀超限 [[27]](https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance.html)。
+6. **`50-60 s`（坏块与配额告警）**：`checksum_failures > 0` 确认静默损坏；`alarm:NOSPACE` 表明 etcd 触及 `--quota-backend-bytes` 配额（默认 `2 GiB`，官方建议最大 `8 GiB`），进入只接受读与删除的维护模式 [[4]](https://etcd.io/docs/v3.5/op-guide/maintenance/)；对象网关报 HTTP `503` 直指单前缀超限 [[27]](https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance.html)。
 
 ### 1.2 按值班排障时序划分的三阶段止血矩阵（`0-30 min`）
 
@@ -98,7 +98,7 @@ $ psql -Atc "SELECT datname, checksum_failures FROM pg_stat_database WHERE check
 | 持久与事务 | 主辖 `01/02/05/09`（`48` 项），含 `08/15` | 双 `1` 与 `synchronous_commit`；双写防半页；根阻塞锁树；孤立 `2PC` 清理；Outbox 幂等与 `CRC32C` | 账务落盘 `RPO = 0`；锁超时 `<= 2 s`；悬挂 `XA > 60 s` 为 `0`；`checksum_failures == 0` | `wal_sync`、`mvcc_bloat`、`bitrot` |
 | 复制与共识 | 主辖 `06/07/08/10/15/16`（`72` 项），含 `12/13` | Raft `Pre-Vote` / `ReadIndex`；NTP 误差界与 Fencing；etcd `8 GiB` 配额压缩；半同步 GTID；Kafka 禁脏选主；缓存 CAS/Lease | 同城 `fsync p99 <= 10 ms`；NTP 偏移 `< 5 ms`；etcd `< 85%` 配额；`unclean = false` | `quorum`、`raft_lease`、`etcd_quota`、`repl_lag` |
 | 吞吐与放大 | 主辖 `03/04/14/17/19`（`60` 项），含 `01/20` | RocksDB `L0` 停顿；PG `XID` 冻结；Erlang-C 池容量；Redis 关 THP 防 CoW；CH Part 与 ES 分片控堆；湖仓小文件合并 | `L0 < 20`；`XID < 5 亿`；池利用率 `<= 75%`；Redis 指令 `< 1,000 us`；`data_time < 5%` | `btree`、`lsm_waf`、`pool`、`bloom`、`cache_miss`、`redis_cow`、`kafka_lag`、`es_shards` |
-| 分片与恢复 | 主辖 `11/12/13/18/20`（`60` 项），含 `05` | Zipf 热点加盐；`gh-ost` 与 MDL 护栏；NewSQL 主键打散与 `2PC`；多活零穿回与对账；对象前缀防 `503` 与纠删码带宽；HNSW `SQ8` | 倾斜度 `< 3.0x`；跨区穿回 SQL `= 0`；单前缀 `< 3,500 PUT/s`、`< 5,500 GET/s` | `pitr`、`shard_hotspot`、`ddl_copy`、`ec_rebuild`、`hnsw_mem` |
+| 分片与恢复 | 主辖 `11/12/13/18/20`（`60` 项），含 `05` | Zipf 热点加盐；`gh-ost` 与 MDL 护栏；NewSQL 主键打散与 `2PC`；多活零穿回与对账；对象前缀防 `503` 与纠删码带宽；HNSW `SQ8` | 倾斜度 `< 3.0x`；跨区穿回 SQL `= 0`；单前缀 `< 3,500 PUT/s`、`< 11,000 GET/s`（S3 每个分区前缀的起步能力，超出后自动扩展） | `pitr`、`shard_hotspot`、`ddl_copy`、`ec_rebuild`、`hnsw_mem` |
 
 ### 2.2 全书 `20` 篇首查项速查总表（`DATA-01`–`DATA-20`）
 
@@ -143,7 +143,7 @@ $ psql -Atc "SELECT datname, checksum_failures FROM pg_stat_database WHERE check
 
 | 篇目与直达链接 | 主维度 | 典型线上症状 | 第 1 项首查只读命令 | 量化判据与首步处置 |
 |---|---|---|---|---|
-| [DATA-18 · 对象存储与缓存加速](./18-object-storage-ec-cache.md) | 分片与恢复 | 频报 HTTP `503`；FUSE `Errno 107` 断连 | 查网关 `503` 比例与挂载端 `dmesg \| grep -i fuse` | `503 > 0.1%` 查单前缀超 `3,500 PUT/s` / `5500 GET/s`，加哈希前缀并预热缓存 |
+| [DATA-18 · 对象存储与缓存加速](./18-object-storage-ec-cache.md) | 分片与恢复 | 频报 HTTP `503`；FUSE `Errno 107` 断连 | 查网关 `503` 比例与挂载端 `dmesg \| grep -i fuse` | `503 > 0.1%` 查单前缀是否超出 `3,500 PUT/s` / `11,000 GET/s` 起步能力且 S3 尚未扩展完成，加哈希前缀并预热缓存 |
 | [DATA-19 · 数据湖仓与语料供给](./19-lakehouse-training-data.md) | 吞吐与放大 | GPU 掉零等数据；随机点查网卡满但慢 | 采训练日志 `data_time / step_time` 与网卡 `rx_bytes/s` | `data_time < 5%`；小文件跑 `rewrite_data_files`，多模态点查迁 Lance 消 `> 50x` 读放大 |
 | [DATA-20 · 向量索引与推理 KV 池](./20-vector-db-kv-store.md) | 分片 / 吞吐 | HNSW 加载 OOM 或构建慢十倍；TTFT 高 | `python3 tools/arith.py hnsw_mem <N> <dim> <M> 4`；查 `sar -B 1` `majflt/s` | 内存 `< 80%` 且 `majflt/s == 0`；开 `SQ8` 省 `72%–73.5%` 内存，调大 `maintenance_work_mem` |
 
@@ -158,8 +158,8 @@ $ psql -Atc "SELECT datname, checksum_failures FROM pg_stat_database WHERE check
 ### 3.1 症状 ①：磁盘 IOPS 与 CPU 均不足 `40%`，写入却周期性跌零或 P99 升至秒级
 
 硬件未饱和却周期停写，源于引擎流控减速带或串行同步屏障：
-1. **LSM-Tree Write Stall**：刷盘快于后台合并时，`L0 >= 20` 硬限速至 `1 MiB/s`、`L0 >= 36` 完全停写。查 RocksDB `LOG` 的 `Stalling writes`，调高后台合并并发与 `Rate Limiter`（见 [DATA-03](./03-compaction-gc-stall.md)）。
-2. **PostgreSQL `XID` 迫近回卷或 `SubTransSLRU` 争用**：`XID` 逼近 $`2^{31}`$ 剩不足 `300 万` 时强制停写；单事务嵌套超 `64` 层 `SAVEPOINT` 则引发 `SubTransSLRU` 刷盘锁争用（见 [DATA-02](./02-mvcc-locks-isolation.md)、[DATA-03](./03-compaction-gc-stall.md)）。
+1. **LSM-Tree Write Stall**：刷盘快于后台合并时，`L0 >= 20`（默认 `level0_slowdown_writes_trigger`）限速至 `delayed_write_rate`（未配 rate limiter 时默认 `16 MiB/s`，合并欠债继续累积时还会更低）、`L0 >= 36` 完全停写。查 RocksDB `LOG` 的 `Stalling writes`，调高后台合并并发与 `Rate Limiter`（见 [DATA-03](./03-compaction-gc-stall.md)）。
+2. **PostgreSQL `XID` 迫近回卷或 `SubTransSLRU` 争用**：`XID` 逼近 $`2^{31}`$ 剩不足 `300 万` 时强制停写；单事务同时打开的子事务超过 `64` 个（每个后端在共享内存里只缓存 `64` 个 subxid）则需查 `pg_subtrans`，引发 `SubTransSLRU` 争用（见 [DATA-02](./02-mvcc-locks-isolation.md)、[DATA-03](./03-compaction-gc-stall.md)）。
 3. **慢盘 `fsync` 串行锁**：云盘限速或脏页触及 `dirty_ratio` 令单次 `fdatasync` 卡 `200 ms`，组提交队列即同步冻结（见 [DATA-01](./01-btree-lsm-wal.md) 与 [`SRE-System` SYS-04](https://zyaochen.github.io/sre-system/04-vfs-block-nvme/)）。
 
 ### 3.2 症状 ②：QPS 未涨甚至下跌，连接池却在 `5 s` 内 `100%` 耗尽
@@ -177,7 +177,7 @@ $ psql -Atc "SELECT datname, checksum_failures FROM pg_stat_database WHERE check
 ### 3.4 症状 ④：有效业务数据未过半，实例却突报 OOM 或 `NOSPACE` 锁死
 
 - **Redis `fork()` CoW 膨胀**：`32 GiB` 实例在 `50,000 ops/s` 下快照 `60 s`，`4 KiB` 页脏化增 `+9.62 GiB`（峰值 `41.62 GiB`）；未关 `2 MiB` THP 时翻近两倍触发 OOM（见 [DATA-14](./14-redis-cache-anomalies.md)）。
-- **etcd 多版本触及 `8 GiB` 配额上限**：真实键值仅百 MiB，漏配自动压缩也会写满 `8 GiB` 配额触发 `NOSPACE` 只读（见 [DATA-08](./08-etcd-zk-controlplane.md)）。
+- **etcd 多版本触及配额上限**：真实键值仅百 MiB，漏配自动压缩也会写满配额（默认 `2 GiB`，常调至建议上限 `8 GiB`）触发 `NOSPACE` 只读（见 [DATA-08](./08-etcd-zk-controlplane.md)）。
 - **ES 碎分片与 HNSW 图开销**：`3,600` 个碎分片静占 `14.06 GiB` 堆；`1 亿` 条 `768` 维 `FP32` HNSW（`M=16`）在 `286.10 GiB` 向量外另占 `11.92 GiB` 图指针（共 `298.02 GiB`）（见 [DATA-17](./17-olap-search-engines.md)、[DATA-20](./20-vector-db-kv-store.md)）。
 
 ### 3.5 症状 ⑤：主从复制延迟或 Kafka 消费积压越追越大
@@ -188,7 +188,7 @@ $ psql -Atc "SELECT datname, checksum_failures FROM pg_stat_database WHERE check
 
 ### 3.6 症状 ⑥：万卡训练吞吐锯齿掉零或对象存储频报 `503 SlowDown`
 
-- **单前缀突破 `5500 GET/s` 上限**：千节点同读单目录突破 `3,500 PUT/s` / `5500 GET/s` 配额报 `503`；须加十六进制哈希前缀打散并配 JuiceFS/Alluxio 缓存（见 [DATA-18](./18-object-storage-ec-cache.md)）。
+- **单前缀请求速率超过 S3 已扩展的分区能力**：千节点同读单目录前缀，请求速率超出每个分区前缀 `3,500 PUT/s` / `11,000 GET/s` 的起步能力、S3 又尚未扩展完成时报 `503`；须加十六进制哈希前缀打散并配 JuiceFS/Alluxio 缓存（见 [DATA-18](./18-object-storage-ec-cache.md)）。
 - **百万小文件与 Parquet `> 50x` 读放大**：碎文件拖慢 `LIST`，Parquet 存图像点查拉整页致读放大超 `50x`；须合并小文件并迁 Lance（见 [DATA-19](./19-lakehouse-training-data.md)）。
 - **跨机推理 KV 池尾延倒挂**：RDMA 拥塞令拉取远端 KV 慢于本地 Prefill；须设带宽水位熔断自动回退重算（见 [DATA-20](./20-vector-db-kv-store.md)）。
 
@@ -196,41 +196,39 @@ $ psql -Atc "SELECT datname, checksum_failures FROM pg_stat_database WHERE check
 
 ## 第 4 章 · 18 例有状态数据故障案例与模式库（`2013`–`2024`）
 
-> 说明：本库共收录 `18` 例有状态数据面典型条目：其中 ① ② ③ ⑤ ⑥ ⑦ ⑧ ⑨ ⑪ ⑫ ⑬ ⑯ 共 `12` 例为公开披露的线上故障复盘报告，④ 为 Linux 内核与数据库刷盘错误处理缺陷（`fsyncgate`），⑩ 为 Jepsen 公开一致性评测报告，⑭ ⑮ ⑰ 为公开工程架构演进与防护报告，⑱ 为归纳自公开排障报告与技术文档的缓存及 AI 数据底座复合故障模式。
-
 复盘 `2013`–`2024` 年 `18` 例有状态数据故障案例与模式，故障重心从单库事务回卷、误删与内核刷盘缺陷，演进至跨地域脑裂、亚稳态连接池饱和与超大规模控制面过载：
 
 ![十二年 18 例数据故障从单库回卷演进至超大控制面过载](assets/21-data-runbook-index/fig-05.svg)
 
 ### 4.1 组一：持久契约失守、事务回卷冻结与逻辑损毁（案例 ①–⑤）
 
-1. **① `2015-07` Sentry PostgreSQL `XID` 事务号回卷触发强制停写** [[6]](https://blog.sentry.io/transaction-id-wraparound-in-postgres/)：高写入叠长快照阻碍 `autovacuum freeze` 推进，`XID` 年龄突破 `20 亿` 逼近 $`2^{31}`$ 上限，PostgreSQL 自动拒绝新写入自保。防线：监控 `age(datfrozenxid) < 5 亿` 告警，配超时清理老快照并调低大表清理休眠延迟（[DATA-02](./02-mvcc-locks-isolation.md)、[DATA-03](./03-compaction-gc-stall.md)）。
-2. **② `2019-02-04` Mailchimp Mandrill 分片 PostgreSQL `XID` 回卷停写约 `40.6 h`** [[8]](https://mailchimp.com/what-we-learned-from-the-recent-mandrill-outage/)：核心物理分片 `db13` 在高频事件写入下 `autovacuum` 未能追平事务消耗，触及 `XID` 回卷保护后被迫切入离线单用户模式执行 `VACUUM FREEZE`，核心事务邮件受影响持续 `40 h 34 m`（约 `40.6 h`）。防线：升级 PostgreSQL `14+` 开启 `vacuum_failsafe_age = 16 亿` 应急通道，高吞吐流水表按时间分区直接 `DROP PARTITION`（[DATA-03](./03-compaction-gc-stall.md)）。
-3. **③ `2017-01-31` GitLab.com 生产主库误执行 `rm -rf` 与 `5` 套备份及复制手段失效（丢约 `6 h`、停服约 `18.0 h`）** [[9]](https://about.gitlab.com/blog/postmortem-of-database-outage-of-january-31/)：复制延迟占满 WAL 致从库重搭挂起，值班误在主库 `db1.cluster` 删除约 `300 GB` 数据目录；随后发现 `pg_dump` 因版本不匹配仅生成空文件、S3 归档未生效，最终用 `6 h` 前预发环境快照耗时约 `18.0 h`（`1080 min`）恢复。防线：备份开启跨账号 WORM 防删锁，每季度在隔离实例盲测 PITR 回放（[DATA-05](./05-corruption-backup-pitr.md)）。
-4. **④ `2018-03` PostgreSQL `fsyncgate` 内核刷盘错误吞没缺陷** [[10]](https://lwn.net/Articles/752063/)：Linux `4.13` 之前缓冲写遇存储瞬断返回 `EIO` 后将失败页重标为 `clean`，致使 PostgreSQL 重试 `fsync()` 误返成功并推进 Checkpoint 造成静默丢数。防线：升级引入 `errseq_t` 的内核，设 `data_sync_retry = off` 遇刷盘错误立即 `PANIC` 重放 WAL（[DATA-01](./01-btree-lsm-wal.md)）。
-5. **⑤ `2022-04-05` Atlassian 多租户级联误删脚本致约 `400` 家客户最长停服 `14` 天（`336.0 h`）** [[11]](https://www.atlassian.com/blog/how-we-build/april-2022-outage-update)：旧应用停用清理脚本误传入整站 `Site ID` 列表触发无熔断硬删除；因无法整库回滚波及同池正常客户，只能按租户逐表抽取拼接恢复，最长历时 `14` 天（`336.0 h` / `20160 min`）。防线：删除 API 必配 `7–30` 天软删除墓碑期与单批租户数熔断，大租户做 Cell 隔离（[DATA-05](./05-corruption-backup-pitr.md)、[DATA-13](./13-multi-region-data-reconcile.md)）。
+1. **① 【公开事故】`2015-07` Sentry PostgreSQL `XID` 事务号回卷触发强制停写** [[6]](https://blog.sentry.io/transaction-id-wraparound-in-postgres/)：写入密集叠加超大表使 `autovacuum` 未能及时完成冻结（复盘称其中一次 autovacuum 失败或未生效，原因不明），`XID` 年龄突破 `20 亿` 逼近 $`2^{31}`$ 上限，PostgreSQL 自动拒绝新写入自保。防线：监控 `age(datfrozenxid) < 5 亿` 告警，配超时清理老快照并调低大表清理休眠延迟（[DATA-02](./02-mvcc-locks-isolation.md)、[DATA-03](./03-compaction-gc-stall.md)）。
+2. **② 【公开事故】`2019-02-04` Mailchimp Mandrill 分片 PostgreSQL `XID` 回卷停写约 `40.6 h`** [[8]](https://mailchimp.com/what-we-learned-from-the-recent-mandrill-outage/)：哈希算法偏向分片 `shard4` 使其写入偏热，该分片 `autovacuum` 可能落后于事务消耗（复盘称也可能直接失败，无法确定是哪一种），触及 `XID` 回卷保护后被迫切入离线单用户模式执行 `VACUUM FREEZE`，核心事务邮件受影响持续 `40 h 34 m`（约 `40.6 h`）。防线：升级 PostgreSQL `14+` 开启 `vacuum_failsafe_age = 16 亿` 应急通道，高吞吐流水表按时间分区直接 `DROP PARTITION`（[DATA-03](./03-compaction-gc-stall.md)）。
+3. **③ 【公开事故】`2017-01-31` GitLab.com 生产主库误执行 `rm -rf` 与 `5` 套备份及复制手段失效（丢约 `6 h`、停服约 `18.0 h`）** [[9]](https://about.gitlab.com/blog/postmortem-of-database-outage-of-january-31/)：从库复制滞后、所需 WAL 段已被主库删除（未启用 WAL 归档）须手工重搭，`pg_basebackup` 静默挂起，值班误在主库 `db1.cluster` 删除约 `300 GB` 数据目录；随后发现 `pg_dump` 因版本不匹配仅生成空文件、S3 归档未生效，最终用 `6 h` 前预发环境快照耗时约 `18.0 h`（`1080 min`）恢复。防线：备份开启跨账号 WORM 防删锁，每季度在隔离实例盲测 PITR 回放（[DATA-05](./05-corruption-backup-pitr.md)）。
+4. **④ 【公开事件·审计报告】`2018-03` PostgreSQL `fsyncgate` 内核刷盘错误吞没缺陷** [[10]](https://lwn.net/Articles/752063/)：Linux 缓冲写遇硬件级 I/O 错误时，文件系统通常丢弃失败页并标为 `clean`；`4.13` 合入错误上报改进后，检查点进程若在错误发生之后才打开文件，其 `fsync()` 仍会返回成功，PostgreSQL 据此推进 Checkpoint 即可能静默丢数。防线：不能只靠升级内核，保持 `data_sync_retry = off`（默认值），刷盘失败即 `PANIC` 并从 WAL 恢复（[DATA-01](./01-btree-lsm-wal.md)）。
+5. **⑤ 【公开事故】`2022-04-05` Atlassian 多租户级联误删脚本致约 `400` 家客户最长停服 `14` 天（`336.0 h`）** [[11]](https://www.atlassian.com/blog/how-we-build/april-2022-outage-update)：旧应用停用清理脚本误传入整站 `Site ID` 列表触发无熔断硬删除；因无法整库回滚波及同池正常客户，只能按租户逐表抽取拼接恢复，最长历时 `14` 天（`336.0 h` / `20160 min`）。防线：删除 API 必配 `7–30` 天软删除墓碑期与单批租户数熔断，大租户做 Cell 隔离（[DATA-05](./05-corruption-backup-pitr.md)、[DATA-13](./13-multi-region-data-reconcile.md)）。
 
 ### 4.2 组二：网络分区脑裂、共识控制面死锁与单站点复制级联故障（案例 ⑥–⑩）
 
-6. **⑥ `2018-10-21` GitHub 跨洋闪断 `43 s` 致 MySQL 双主分叉与 `24.2 h` 降级对账** [[12]](https://github.blog/news-insights/company-news/oct21-post-incident-analysis/)：东西海岸 `43 s` 光纤维护闪断触发 Orchestrator 跨洋切主，而美东旧主仍写入在途事务致双主分叉；为保数据一致，团队冻结站点状态展示 `24.2 h`（`24 h 11 min` / `1451 min`）解析残留 Binlog 对账修补。防线：跨域异步拓扑禁无 Fencing 自动切主，同城多数派共识保 `RPO = 0`（[DATA-10](./10-mysql-pg-replication-ha.md)、[DATA-13](./13-multi-region-data-reconcile.md)）。
-7. **⑦ `2020-11-02` Cloudflare 交换机故障诱发部分分区、etcd 震荡与 Stolon PG 中断（`6.6 h`）** [[13]](https://blog.cloudflare.com/a-byzantine-failure-in-the-real-world/)：交换机单向故障制造非对称网络分区，半隔离节点不断抬高 Raft `Term` 发起选举打断正常 Leader，使上层 Stolon PostgreSQL 高可用协调器无法维持主库租约达 `6.6 h`（`6 h 33 min` / `393 min`）。防线：开启 Raft `Pre-Vote` 与 `CheckQuorum`，部署全网状连通探针自动摘除偏瘫节点（[DATA-06](./06-raft-paxos-quorum.md)）。
-8. **⑧ `2023-11-02` Cloudflare 核心数据中心断电引发单站点 Kafka / ClickHouse 与控制面级联中断** [[14]](https://blog.cloudflare.com/post-mortem-on-cloudflare-control-plane-and-analytics-outage/)：美西核心机房（PDX-04）遭遇多重供电故障，集中承载控制面流管线的单站点 Kafka 与 ClickHouse 集群离线，导致核心控制面 API 不可用约 `6.2 h`，原始分析日志恢复历时约 `40 h`。防线：消息与日志底座跨独立供电设施多活部署，机架/可用区感知打散副本并配置 `replication.throttled.rate` 控制恢复期追赶带宽（[DATA-16](./16-kafka-pulsar-log-stream.md)）。
-9. **⑨ `2024-12-11` OpenAI 大规模 Kubernetes 控制面与 etcd 强一致读写级联过载（约 `4.4 h`）** [[15]](https://status.openai.com/incidents/ctrsv3lwd797)：新上线遥测配置令全集群数千节点并发发起密集 API 查询与状态更新，穿透 API Server 缓存后将大批量 Quorum 读与 Watch 扇出压向底层 etcd，触发超时重连正反馈。防线：守护进程启动禁全量直连 `LIST`（改 `WatchList` + APF 优先级限流），高频遥测状态剥离核心 etcd（[DATA-08](./08-etcd-zk-controlplane.md)）。
-10. **⑩ `2017`–`2020` Jepsen 评测报告：CockroachDB 时钟偏移保护与 etcd `3.4.3` 锁无 Fencing 双写** [[16]](https://jepsen.io/analyses/cockroachdb-beta-20160829) [[17]](https://jepsen.io/analyses/etcd-3.4.3)：Jepsen 测试验证了 NTP 跃变越过 `max_offset` 时对混合逻辑时钟串行化的威胁，以及客户端持 etcd 租约锁若下游存储不校验单调递增 `ModRevision`，在进程暂停或分区后仍会发生越权覆写。防线：跑 `arith.py raft_lease` 核算安全界，时钟超限自检退出，存储侧强验单调 Fencing Token（[DATA-07](./07-clock-lease-fencing.md)）。
+6. **⑥ 【公开事故】`2018-10-21` GitHub 美东网络断连 `43 s` 触发跨区切主、MySQL 数据分叉与 `24.2 h` 服务降级** [[12]](https://github.blog/news-insights/company-news/oct21-post-incident-analysis/)：更换故障 100G 光设备时美东网络枢纽与美东主数据中心断连 `43 s`，Orchestrator 按 Raft 多数派把多个集群的写主切到美西，美东主库上有一小段写入未复制到美西，美西随后又写入 `30+ min` 数据，两侧分叉无法安全切回；团队选择向前修复，暂停 webhook 与 Pages 构建，从备份恢复美东副本并等待复制追平，服务降级共 `24.2 h`（`24 h 11 min` / `1451 min`），未复制写入的 Binlog 人工对账在复盘发布时仍在进行。防线：跨域异步拓扑禁无 Fencing 自动切主，同城多数派共识保 `RPO = 0`（[DATA-10](./10-mysql-pg-replication-ha.md)、[DATA-13](./13-multi-region-data-reconcile.md)）。
+7. **⑦ 【公开事故】`2020-11-02` Cloudflare 交换机部分失效诱发 etcd 选举僵局、数据库自动切主后副本全量重建致认证库过载（`6.6 h`）** [[13]](https://blog.cloudflare.com/a-byzantine-failure-in-the-real-world/)：交换机部分失效（LACP、BGP 仍在而 vPC 与部分转发失效）让 etcd 三个节点对连通性各执一词（拜占庭故障），节点 1 反复为自己发起选举、节点 2 持续投给节点 3，选举僵持使 etcd 只读，直到交换机约 `6 min` 后自愈；期间两个数据库集群无法经 etcd 确认主库健康而自动提拔同步副本，集群管理系统的缺陷要求提拔后全量重建所有副本，承担 API 与仪表盘认证读流量的主库失去副本分担而过载，直到 `21:20` UTC 首个副本重建完成，API 与仪表盘共受影响 `6.6 h`（`6 h 33 min` / `393 min`）。防线：开启 Raft `Pre-Vote` 与 `CheckQuorum` 抑制偏瘫节点扰动选举，修掉提拔后全量重建副本的限制，自动切主不宜过快触发（复盘称事后已调整该配置）（[DATA-06](./06-raft-paxos-quorum.md)）。
+8. **⑧ 【公开事故】`2023-11-02` Cloudflare 核心数据中心断电引发单站点 Kafka / ClickHouse 与控制面级联中断** [[14]](https://blog.cloudflare.com/post-mortem-on-cloudflare-control-plane-and-analytics-outage/)：美西核心机房（PDX-04）遭遇多重供电故障，集中承载控制面流管线的单站点 Kafka 与 ClickHouse 集群离线，导致核心控制面 API 不可用约 `6.2 h`，原始分析日志恢复历时约 `40 h`。防线：消息与日志底座跨独立供电设施多活部署，机架/可用区感知打散副本并配置 `replication.throttled.rate` 控制恢复期追赶带宽（[DATA-16](./16-kafka-pulsar-log-stream.md)）。
+9. **⑨ 【公开事故】`2024-12-11` OpenAI 新遥测服务压垮 Kubernetes API Server 致 DNS 服务发现失效（约 `4.4 h`）** [[15]](https://status.openai.com/incidents/ctrsv3lwd797)：新部署的遥测服务配置让每个集群的每个节点执行开销随集群规模增长的 Kubernetes API 操作，数千节点同时执行压垮 API Server，多数大集群控制面失效；DNS 解析依赖控制面，节点 DNS 缓存在随后约 `20` 分钟内逐步过期，故障延迟暴露使变更继续全量推开，缓存清空后 DNS 负载又反压控制面。修复需要访问 API 删除该服务，团队并行缩容集群、封禁 Kubernetes 管理 API 的网络访问、扩容 API Server 才重新取得控制。防线：基础设施配置变更分阶段发布并同时监控控制面健康，预留 break-glass 控制面访问通道，解耦数据面服务发现与控制面（[DATA-08](./08-etcd-zk-controlplane.md)）。
+10. **⑩ 【公开事件·审计报告】`2017`–`2020` Jepsen 评测报告：CockroachDB 时钟偏移保护与 etcd `3.4.3` 锁无 Fencing 双写** [[16]](https://jepsen.io/analyses/cockroachdb-beta-20160829) [[17]](https://jepsen.io/analyses/etcd-3.4.3)：Jepsen 测试验证了 NTP 跃变越过 `max_offset` 时对混合逻辑时钟串行化的威胁，以及客户端持 etcd 租约锁若下游存储不校验单调递增 `ModRevision`，在进程暂停或分区后仍会发生越权覆写。防线：跑 `arith.py raft_lease` 核算安全界，时钟超限自检退出，存储侧强验单调 Fencing Token（[DATA-07](./07-clock-lease-fencing.md)）。
 
-### 4.3 组三：元数据重试亚稳态、连接池饱和、分片锁链与 GC 尾延迟（案例 ⑪–⑮）
+### 4.3 组三：元数据重试亚稳态、连接池饱和与扩容放大、分片演进与 GC 尾延迟（案例 ⑪–⑮）
 
-11. **⑪ `2015-09-20` AWS DynamoDB `US-EAST-1` 元数据重试亚稳态风暴（`4.9 h`）** [[18]](https://aws.amazon.com/message/5467D2/) [[19]](https://sigops.org/s/conferences/hotos/2021/papers/hotos21-s11-bronson.pdf)：网络瞬态抖动令大批存储节点超时并同步重拉分区归属元数据打满元数据库；网络恢复后持续重试洪峰仍将全区维持在亚稳态过载达 `4.9 h`（`4 h 51 min` / `291 min`）。防线：客户端配陈旧元数据静态兜底、全抖动指数退避与令牌桶准入熔断（[DATA-04](./04-pool-slowquery-overload.md)）。
-12. **⑫ `2021-01-04` Slack 返工流量触发 Vitess / MySQL 连接饱和与冷扩容放大（约 `4.8 h`）** [[20]](https://slack.engineering/slacks-outage-on-january-4th-2021/)：底层云网络吞吐瓶颈拉高数据库响应耗时并耗尽连接池，自动扩容拉起上千冷实例并发建连与缓存回源，进一步加重后端 MySQL 负载。防线：解耦应用自动扩容与后端物理建连速率，由代理层收敛连接上限（[DATA-04](./04-pool-slowquery-overload.md)）。
-13. **⑬ `2020-02` GitHub 核心 `mysql1` 慢查询与 ProxySQL 连接池饱和触发多日级联降级** [[21]](https://github.blog/news-insights/company-news/february-service-disruptions-post-incident-analysis/)：查询计划退化与自动化流量抬升核心主库 `mysql1` 负载，占满 ProxySQL 前端连接槽位并在数日内累计造成约 `8 h 14 m` 服务降级。防线：高频核心表按功能域垂直拆分（见 [DATA-11](./11-sharding-online-ddl.md)），连接池与路由变更前经影子流量验证 Erlang-C 拐点（稳态利用率 `<= 75%`）（[DATA-04](./04-pool-slowquery-overload.md)）。
-14. **⑭ `2017`–`2023` Discord 从 Cassandra 迁往 ScyllaDB 治理热分区与 JVM GC 停顿** [[22]](https://discord.com/blog/how-discord-stores-trillions-of-messages)：超大频道热分区并发读写叠加 JVM STW GC 与 Compaction 引发秒级毛刺；前置 Rust 读请求合并（Data Services）并迁入无 GC 的 C++ ScyllaDB 后，历史消息读取 p99 稳定在 `15 ms`。防线：热分区前加 Singleflight 请求合并，低尾延宽表规避大堆托管 GC（[DATA-03](./03-compaction-gc-stall.md)、[DATA-11](./11-sharding-online-ddl.md)）。
-15. **⑮ `2020`–`2024` Figma PostgreSQL 水平分片演进中的无超时 DDL 元数据锁治理** [[23]](https://www.figma.com/blog/how-figmas-databases-team-lived-to-tell-the-scale/)：数据库分片演进中，未设锁超时的 DDL 排在长事务后申请 `AccessExclusiveLock` 会阻塞同表后续全部读写。防线：迁移管线强制注入 `lock_timeout=2s` 快退重试，配合 PgBouncer 事务池化与 LSN 因果读路由（[DATA-11](./11-sharding-online-ddl.md)）。
+11. **⑪ 【公开事故】`2015-09-20` AWS DynamoDB `US-EAST-1` 元数据重试亚稳态风暴（`4.9 h`）** [[18]](https://aws.amazon.com/message/5467D2/) [[19]](https://sigops.org/s/conferences/hotos/2021/papers/hotos21-s11-bronson.pdf)：网络瞬态抖动令大批存储节点超时并同步重拉分区归属元数据打满元数据库；网络恢复后持续重试洪峰仍将全区维持在亚稳态过载达 `4.9 h`（`4 h 51 min` / `291 min`）。防线：客户端配陈旧元数据静态兜底、全抖动指数退避与令牌桶准入熔断（[DATA-04](./04-pool-slowquery-overload.md)）。
+12. **⑫ 【公开事故】`2021-01-04` Slack 返工首日 AWS Transit Gateway 过载丢包与扩容放大** [[20]](https://slack.engineering/slacks-outage-on-january-4th-2021/)：节后首个工作日客户端缓存全冷、流量形态突变，AWS Transit Gateway 扩容不及造成大面积丢包，Web 层调用后端延迟飙升、Apache 工作线程占满，`7:00` PST 前后 Slack 不可用；自动扩容在 `7:01`–`7:15` PST 尝试新增 `1,200` 台实例，压垮负责初始化实例的 provision-service（触及 Linux 打开文件数上限与一项 AWS 配额），大量半初始化实例又顶满扩容组上限，`9:15` PST 前后恢复为降级，`10:40` PST AWS 手工扩容 TGW 后网络恢复。防线：实例初始化链路按极端扩容量压测，健康检查与自动扩缩容配置避免在网络劣化时自我放大（[DATA-04](./04-pool-slowquery-overload.md)）。
+13. **⑬ 【公开事故】`2020-02` GitHub 核心 `mysql1` 慢查询与 ProxySQL 连接池饱和触发多日级联降级** [[21]](https://github.blog/news-insights/company-news/february-service-disruptions-post-incident-analysis/)：误发到主库的高开销查询、计划内主库切换时的高负载以及应用查询模式变更先后抬升核心主库 `mysql1` 负载，叠加 ProxySQL 节点文件描述符上限远低于预期，使负责连接池的 ProxySQL 过载并在数日内累计造成约 `8 h 14 m` 服务降级。防线：高频核心表按功能域垂直拆分（见 [DATA-11](./11-sharding-online-ddl.md)），连接池与路由变更前经影子流量验证 Erlang-C 拐点（稳态利用率 `<= 75%`）（[DATA-04](./04-pool-slowquery-overload.md)）。
+14. **⑭ 【公开事故】`2017`–`2023` Discord 从 Cassandra 迁往 ScyllaDB 治理热分区与 JVM GC 停顿** [[22]](https://discord.com/blog/how-discord-stores-trillions-of-messages)：超大频道热分区并发读写叠加 JVM STW GC 与 Compaction 引发秒级毛刺；前置 Rust 读请求合并（Data Services）并迁入无 GC 的 C++ ScyllaDB 后，历史消息读取 p99 稳定在 `15 ms`。防线：热分区前加 Singleflight 请求合并，低尾延宽表规避大堆托管 GC（[DATA-03](./03-compaction-gc-stall.md)、[DATA-11](./11-sharding-online-ddl.md)）。
+15. **⑮ 【公开事故】`2020`–`2024` Figma PostgreSQL 从垂直拆分到水平分片的扩容演进** [[23]](https://www.figma.com/blog/how-figmas-databases-team-lived-to-tell-the-scale/)：到 `2022` 年底已拆成十几个垂直分区库，但数 TB、数十亿行的大表让 Postgres vacuum 开始影响可靠性，最高写入表也将逼近 RDS 的 IOPS 上限，而垂直拆分的最小单位是一张表；团队自建 DBProxy 做查询解析与路由，按 colo 组织同分片键的表、先逻辑分片再物理分片，`2023-09` 首张水平分片表切换时主库仅约 `10 s` 部分不可用。防线：按 CPU、IO、表大小与写入行数量化每个分片的余量，在触顶前完成拆分（[DATA-11](./11-sharding-online-ddl.md)）。
 
 ### 4.4 组四：缓存惊群穿透与百 PB 对象存储 / AI 数据底座案例（案例 ⑯–⑱）
 
-16. **⑯ `2017-02-28` AWS S3 `US-EAST-1` 误摘索引节点与 `4.3 h` 全量冷启动校验** [[24]](https://aws.amazon.com/message/41926/)：排障命令参数输错导致超预期数量的索引与放置子系统节点下线，百 PB 级索引子系统全量冷启动触发完整性元数据核验耗时 `4.3 h`（`4 h 17 min` / `257 min`）。防线：运维工具内置单次最大摘除比例护栏与微单元（Cell）隔离，定期实测冷启动耗时上界（[DATA-18](./18-object-storage-ec-cache.md)）。
-17. **⑰ `2013` Meta Memcache 缓存惊群、旧值回填与 `10 s` Lease / Gutter 防护架构** [[25]](https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala)：超热键失效时千台 Web 前端并发穿透数据库并引发旧值乱序回填；引入每键每 `10 s` 单张 `64-bit Lease` 令牌与 `1%` Gutter 替补池消除级联回源（[DATA-15](./15-cache-db-consistency.md)）。
-18. **⑱ `2022`–`2025` GitLab Redis 内存淘汰毛刺与 AI 底座 HNSW 溢盘 / 前缀限流复合模式** [[26]](https://about.gitlab.com/blog/how-we-diagnosed-and-resolved-redis-latency-spikes/) [[28]](https://supabase.com/docs/guides/ai/vector-indexes/hnsw-indexes)：GitLab 线上排查证实客户端输出缓冲计入 `maxmemory` 会触发前台同步驱逐长停顿（宿主机未关 THP 亦会放大 `fork` CoW 延迟）；AI 底座中 `pgvector` HNSW 越过 `maintenance_work_mem` 会落盘慢 `10x`–`50x`，万卡同读单对象前缀易触及 `5500 GET/s` 报 `503`。防线：拆分缓存职能并关 THP，用 `arith.py hnsw_mem` 核算内存开 `SQ8`，对象路径加哈希前缀（[DATA-14](./14-redis-cache-anomalies.md)、[DATA-18](./18-object-storage-ec-cache.md)、[DATA-20](./20-vector-db-kv-store.md)）。
+16. **⑯ 【公开事故】`2017-02-28` AWS S3 `US-EAST-1` 误摘索引节点与 `4.3 h` 全量冷启动校验** [[24]](https://aws.amazon.com/message/41926/)：排障命令参数输错导致超预期数量的索引与放置子系统节点下线，索引与放置子系统被迫全量重启，大区域多年未完整重启过，重启与元数据完整性安全检查耗时超出预期，S3 自 `9:37` 至 `13:54` PST 中断 `4.3 h`（`4 h 17 min` / `257 min`，索引子系统 `12:26` 起恢复部分读请求）。防线：运维工具内置单次最大摘除比例护栏与微单元（Cell）隔离，定期实测冷启动耗时上界（[DATA-18](./18-object-storage-ec-cache.md)）。
+17. **⑰ 【公开事故】`2013` Meta Memcache 缓存惊群、旧值回填与 `10 s` Lease / Gutter 防护架构** [[25]](https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala)：超热键失效时千台 Web 前端并发穿透数据库并引发旧值乱序回填；引入每键每 `10 s` 单张 `64-bit Lease` 令牌与 `1%` Gutter 替补池消除级联回源（[DATA-15](./15-cache-db-consistency.md)）。
+18. **⑱ 【公开事故】`2022` GitLab Redis 驱逐突发毛刺 +【示意】AI 底座 HNSW 构建溢出 / 前缀限流复合模式** [[26]](https://about.gitlab.com/blog/how-we-diagnosed-and-resolved-redis-latency-spikes/) [[28]](https://github.com/pgvector/pgvector#index-build-time)：GitLab 线上排查证实：内存触及 `maxmemory` 后驱逐开销把 Redis 主线程单核打满，响应速率跌破请求到达速率，积压请求占用的客户端缓冲计入 `maxmemory` 又加剧驱逐，形成每隔数分钟一次、持续数秒的驱逐突发；以下为按文档归纳的示意模式：`pgvector` HNSW 构建时图超出 `maintenance_work_mem` 会显著变慢，万卡同读单对象前缀、请求速率超出每个分区前缀 `11,000 GET/s` 起步能力且 S3 尚未扩展完成时报 `503`。防线：拆分缓存职能并关 THP，用 `arith.py hnsw_mem` 核算内存开 `SQ8`，对象路径加哈希前缀（[DATA-14](./14-redis-cache-anomalies.md)、[DATA-18](./18-object-storage-ec-cache.md)、[DATA-20](./20-vector-db-kv-store.md)）。
 
 ---
 
@@ -250,11 +248,11 @@ $ psql -Atc "SELECT datname, checksum_failures FROM pg_stat_database WHERE check
 
 按 `python3 tools/arith.py pitr 2048 512 128 64 8` 复算标准 `2 TiB` 库恢复基准：`512 MiB/s` 拉快照 `4,096 s` + `64 MiB/s` 回放 `128 GiB` WAL `2,048 s` + 追平 `8 MiB/s` 增量 `878 s`，理想总 `RTO` 为 `117 min`。将其与 `5` 起公开大事故实测耗时在 `log10` 对数轴对比：
 
-![典型数据事故恢复时长跨越三个数量级，逻辑级联误删最耗时](assets/21-data-runbook-index/fig-07.svg)
+![典型数据事故恢复时长相差约 170 倍，逻辑级联误删最耗时](assets/21-data-runbook-index/fig-07.svg)
 
 - **物理自动回放基准（`117 min`）**：依赖快照完好、WAL 连续与预热存储就绪。
-- **百 PB 冷启校验与控制面解死锁（`257 min`–`393 min`）**：AWS S3 `2017`（`257 min` / `4.3 h`）与 Cloudflare `2020`（`393 min` / `6.6 h`）耗时集中在全量元数据扫描与控制面解耦。
-- **备份失效抢救与双主人工对账（`1080 min`–`1451 min`）**：GitLab `2017`（`1080 min` / `18.0 h`）跨环境捞快照重建；GitHub `2018`（`1451 min` / `24.2 h`）印证双主分叉后人工挑拣 Binlog 比正常切主慢百倍。
+- **索引冷启校验与副本全量重建（`257 min`–`393 min`）**：AWS S3 `2017`（`257 min` / `4.3 h`）耗在索引与放置子系统全量重启及元数据完整性安全检查；Cloudflare `2020`（`393 min` / `6.6 h`）耗在自动切主后副本全量重建期间认证主库过载。
+- **备份失效抢救与双主人工对账（`1080 min`–`1451 min`）**：GitLab `2017`（`1080 min` / `18.0 h`）跨环境捞快照重建；GitHub `2018`（`1451 min` / `24.2 h`）的时间主要耗在数据分叉后从备份恢复副本与等待复制追平。
 - **多租户逻辑级联误删拼接（`20160 min` / `336.0 h` / `14` 天）**：Atlassian `2022` 暴露共享大库无法整库回滚的局限，按租户逐表抽取重放耗时两周。
 
 ### 5.3 四象限防御归纳：按不可逆丢数风险与爆炸半径部署硬护栏
@@ -265,8 +263,8 @@ $ psql -Atc "SELECT datname, checksum_failures FROM pg_stat_database WHERE check
 
 - **右上（跨区脑裂与控制面过载，`5 例`：⑥ ⑦ ⑧ ⑨ ⑩）**：跨区异步禁自动切主（⑥），开 `Pre-Vote` 与时钟偏移熔断（⑦ ⑩），存储验 Fencing Token，控制面剥离高频遥测并多活限流追赶（⑧ ⑨）。
 - **左上（单集群损毁与冻结，`5 例`：① ② ③ ④ ⑤）**：删除配软删除墓碑期与批次熔断（⑤），备份开跨账号 WORM 锁并季度盲测（③），盯 `XID` 年龄与 `fsync` 报错（① ② ④）。
-- **右下（元数据与穿透亚稳态，`4 例`：⑪ ⑫ ⑯ ⑰）**：客户端配重试预算与陈旧缓存兜底（⑪），运维 CLI 设摘除比例上限（⑯），前置 Lease 令牌与连接池限流（⑫ ⑰）。
-- **左下（单引擎锁链与内存毛刺，`4 例`：⑬ ⑭ ⑮ ⑱）**：DDL 强制 `lock_timeout=2s`（⑮），拆分热点库表、关 THP 并按 `arith.py` 预留缓存与 HNSW 内存（⑬ ⑭ ⑱）。
+- **右下（元数据与穿透亚稳态，`4 例`：⑪ ⑫ ⑯ ⑰）**：客户端配重试预算与陈旧缓存兜底（⑪），运维 CLI 设摘除比例上限（⑯），前置 Lease 令牌（⑰），实例初始化与自动扩容链路按极端扩容量压测（⑫）。
+- **左下（单引擎锁链与内存毛刺，`4 例`：⑬ ⑭ ⑮ ⑱）**：按容量余量在触顶前水平分片（⑮），DDL 强制 `lock_timeout=2s`，拆分热点库表、关 THP 并按 `arith.py` 预留缓存与 HNSW 内存（⑬ ⑭ ⑱）。
 
 ---
 
@@ -324,19 +322,19 @@ $ psql -Atc "SELECT datname, checksum_failures FROM pg_stat_database WHERE check
 
 [12] Jason Warner. October 21 Post-Incident Analysis (GitHub Blog, 2018) [https://github.blog/news-insights/company-news/oct21-post-incident-analysis/](https://github.blog/news-insights/company-news/oct21-post-incident-analysis/)
 
-[13] Chris Snook & Ivan Babrou. A Byzantine Failure in the Real World (Cloudflare Blog, 2020) [https://blog.cloudflare.com/a-byzantine-failure-in-the-real-world/](https://blog.cloudflare.com/a-byzantine-failure-in-the-real-world/)
+[13] Tom Lianza & Chris Snook. A Byzantine Failure in the Real World (Cloudflare Blog, 2020) [https://blog.cloudflare.com/a-byzantine-failure-in-the-real-world/](https://blog.cloudflare.com/a-byzantine-failure-in-the-real-world/)
 
 [14] Matthew Prince. Post-Mortem on Cloudflare Control Plane and Analytics Outage (Cloudflare Blog, 2023) [https://blog.cloudflare.com/post-mortem-on-cloudflare-control-plane-and-analytics-outage/](https://blog.cloudflare.com/post-mortem-on-cloudflare-control-plane-and-analytics-outage/)
 
-[15] OpenAI. Incident Report: Elevated Error Rates on API and ChatGPT (Dec 11, 2024) [https://status.openai.com/incidents/ctrsv3lwd797](https://status.openai.com/incidents/ctrsv3lwd797)
+[15] OpenAI. API, ChatGPT & Sora Facing Issues (OpenAI Status incident write-up, Dec 11, 2024) [https://status.openai.com/incidents/ctrsv3lwd797](https://status.openai.com/incidents/ctrsv3lwd797)
 
 [16] Kyle Kingsbury. Jepsen: CockroachDB beta-20160829 (2017) [https://jepsen.io/analyses/cockroachdb-beta-20160829](https://jepsen.io/analyses/cockroachdb-beta-20160829)
 
 [17] Kyle Kingsbury. Jepsen: etcd 3.4.3 (2020) [https://jepsen.io/analyses/etcd-3.4.3](https://jepsen.io/analyses/etcd-3.4.3)
 
-[18] Amazon Web Services. Summary of the Amazon DynamoDB Service Disruption in the US-East Region (Sep 20, 2015) [https://aws.amazon.com/message/5467D2/](https://aws.amazon.com/message/5467D2/)
+[18] Amazon Web Services. Summary of the Amazon DynamoDB Service Disruption and Related Impacts in the US-East Region (Sep 20, 2015) [https://aws.amazon.com/message/5467D2/](https://aws.amazon.com/message/5467D2/)
 
-[19] Nathan Bronson, Aleksey Charapko, Philippe Ajoux & Dmitri Meliksetian. Metastable Failures in Distributed Systems (ACM HotOS, 2021) [https://sigops.org/s/conferences/hotos/2021/papers/hotos21-s11-bronson.pdf](https://sigops.org/s/conferences/hotos/2021/papers/hotos21-s11-bronson.pdf)
+[19] Nathan Bronson, Abutalib Aghayev, Aleksey Charapko & Timothy Zhu. Metastable Failures in Distributed Systems (ACM HotOS, 2021) [https://sigops.org/s/conferences/hotos/2021/papers/hotos21-s11-bronson.pdf](https://sigops.org/s/conferences/hotos/2021/papers/hotos21-s11-bronson.pdf)
 
 [20] Laura Nolan. Slack's Outage on January 4th, 2021 (Slack Engineering, 2021) [https://slack.engineering/slacks-outage-on-january-4th-2021/](https://slack.engineering/slacks-outage-on-january-4th-2021/)
 
@@ -350,11 +348,11 @@ $ psql -Atc "SELECT datname, checksum_failures FROM pg_stat_database WHERE check
 
 [25] Rajesh Nishtala, Hans Fugal, Steven Grimm et al. Scaling Memcache at Facebook (USENIX NSDI, 2013) [https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala](https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala)
 
-[26] Matt Smiley. How We Diagnosed and Resolved Redis Latency Spikes (GitLab Blog, 2022) [https://about.gitlab.com/blog/how-we-diagnosed-and-resolved-redis-latency-spikes/](https://about.gitlab.com/blog/how-we-diagnosed-and-resolved-redis-latency-spikes/)
+[26] Matt Smiley. How We Diagnosed and Resolved Redis Latency Spikes with BPF and Other Tools (GitLab Blog, 2022) [https://about.gitlab.com/blog/how-we-diagnosed-and-resolved-redis-latency-spikes/](https://about.gitlab.com/blog/how-we-diagnosed-and-resolved-redis-latency-spikes/)
 
 [27] Amazon Web Services. Best Practices Design Patterns: Optimizing Amazon S3 Performance (2024) [https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance.html](https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance.html)
 
-[28] Supabase Documentation. HNSW Indexes in pgvector (2025) [https://supabase.com/docs/guides/ai/vector-indexes/hnsw-indexes](https://supabase.com/docs/guides/ai/vector-indexes/hnsw-indexes)
+[28] pgvector Authors. pgvector README: Index Build Time (GitHub, accessed 2026-12) [https://github.com/pgvector/pgvector#index-build-time](https://github.com/pgvector/pgvector#index-build-time)
 
 ---
 

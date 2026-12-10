@@ -9,7 +9,7 @@
       "note": "O(1) 判冲突",
       "tone": "base",
       "items": [
-        { "label": "意向共享 IS / 排他 IX", "sub": "加行锁前先打表级标记，防全表 MDL 误入" }
+        { "label": "意向共享 IS / 排他 IX", "sub": "加行锁前先打表级标记，供 LOCK TABLES 等全表锁判冲突" }
       ]
     },
     {

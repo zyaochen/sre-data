@@ -57,7 +57,7 @@
 <text x="1140" y="310" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">行主键唯一键哈希</text>
 <line x1="822.7" y1="324" x2="1140" y2="324" stroke="#EFF0F1" stroke-width="1"/>
 <text x="822.7" y="348" font-size="14" fill="#646A73">单库峰值</text>
-<text x="1140" y="348" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">8 线程破 10000 TPS</text>
+<text x="1140" y="348" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">假设 8 线程破 10000 TPS</text>
 <line x1="822.7" y1="362" x2="1140" y2="362" stroke="#EFF0F1" stroke-width="1"/>
 <text x="822.7" y="386" font-size="14" fill="#646A73">主库低载</text>
 <text x="1140" y="386" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">主库串行从库仍并行</text>
@@ -65,5 +65,5 @@
 <text x="822.7" y="424" font-size="14" fill="#646A73">提交保序</text>
 <text x="1140" y="424" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">默认保序提交一致</text>
 <text x="822.7" y="461.7" font-size="12" fill="#646A73">要求表具备显式主键与 ROW 格式</text>
-<text x="40" y="523" font-size="12" fill="#646A73" data-role="source">来源：MySQL High Availability Blog — Improving Replication Applier With Writeset</text>
+<text x="40" y="523" font-size="12" fill="#646A73" data-role="source">来源：MySQL High Availability Blog — Improving the Parallel Applier with Writeset-based Dependency Tracking</text>
 </svg>

@@ -2,7 +2,7 @@
   "type": "table",
   "title": "PostgreSQL 五档 synchronous_commit 切分延迟与 RPO",
   "subtitle": "支持在会话或单事务级别 SET LOCAL 动态切换：核心资金流开 remote_apply，高频日志流降为 local",
-  "source": "来源：PostgreSQL 17 Documentation §19.5 Write-Ahead Log & Replication",
+  "source": "来源：PostgreSQL 17 文档 synchronous_commit（§19.5）与同步复制（§26.2.8）；提交延迟列为示意量级，文档未给数值",
   "columns": [
     "配置档位",
     "主库返回客户端前的等待边界",

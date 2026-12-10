@@ -5,10 +5,10 @@
   "source": "来源：PostgreSQL 17 vacuum_cost_* 代价公式复算（miss=2, dirty=20）",
   "unit": " MiB/s",
   "rows": [
-    { "label": "PG ≤11 旧默认 · 单 Worker (20ms/200)", "value": 1.18, "tone": "risk", "note": "扫 2 TiB 需 20 天" },
-    { "label": "PG ≤11 旧默认 · 整机总上限 (20ms/200)", "value": 3.55, "tone": "risk" },
-    { "label": "PG 12+ 默认 · 单 Worker (2ms/200)", "value": 11.84, "tone": "contrast", "note": "3 Worker 均分" },
-    { "label": "PG 12+ 默认 · 整机总上限 (2ms/200)", "value": 35.51, "tone": "contrast" },
+    { "label": "旧 20ms 延迟 · 单 Worker (20ms/200, miss=2)", "value": 1.18, "tone": "risk", "note": "扫 2 TiB 需 20 天" },
+    { "label": "旧 20ms 延迟 · 整机总上限 (20ms/200, miss=2)", "value": 3.55, "tone": "risk" },
+    { "label": "PG 14+ 默认 · 单 Worker (2ms/200)", "value": 11.84, "tone": "contrast", "note": "3 Worker 均分" },
+    { "label": "PG 14+ 默认 · 整机总上限 (2ms/200)", "value": 35.51, "tone": "contrast" },
     { "label": "NVMe 调优 · 单 Worker (2ms/2000)", "value": 118.37, "tone": "good", "note": "6 小时扫完 2 TiB" },
     { "label": "NVMe 调优 · 整机总上限 (2ms/2000)", "value": 355.11, "tone": "main" }
   ],

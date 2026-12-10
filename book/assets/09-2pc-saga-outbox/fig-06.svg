@@ -11,7 +11,7 @@
 <text x="90" y="223.6" font-size="13" fill="#646A73">强同步数据库层跨节点锁协议</text>
 <line x1="60" y1="276" x2="377.3" y2="276" stroke="#EFF0F1" stroke-width="1"/>
 <text x="60" y="310" font-size="14" fill="#646A73">持锁范围</text>
-<text x="377.3" y="310" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">跨网 RTT（45.0 ms）</text>
+<text x="377.3" y="310" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">跨网持锁（40.0 ms）</text>
 <line x1="60" y1="324" x2="377.3" y2="324" stroke="#EFF0F1" stroke-width="1"/>
 <text x="60" y="348" font-size="14" fill="#646A73">热行上限</text>
 <text x="377.3" y="348" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">25.0 TPS（降 20 倍）</text>

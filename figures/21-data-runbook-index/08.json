@@ -28,7 +28,7 @@
       "items": [
         "⑥ GitHub 43 s 分区双主脑裂对账",
         "⑦ Cloudflare 偏瘫分区 / ⑩ 时钟与租约",
-        "⑨ OpenAI etcd 过载 / ⑧ Kafka 依赖级联"
+        "⑨ OpenAI K8s API 过载 / ⑧ Kafka 依赖级联"
       ],
       "tone": "risk",
       "highlight": true
@@ -36,7 +36,7 @@
     {
       "title": "单引擎锁链与内存毛刺（4 起）",
       "items": [
-        "⑮ Figma 分片无超时 DDL 锁全表",
+        "⑮ Figma 大表 vacuum 与 IOPS 逼近上限",
         "⑬ GitHub 连接过载 / ⑭ Discord GC 毛刺",
         "⑱ Redis 驱逐/THP 与 HNSW 落盘退化"
       ],
@@ -46,7 +46,7 @@
       "title": "元数据与穿透亚稳态（4 起）",
       "items": [
         "⑪ DynamoDB 元数据重试亚稳态风暴",
-        "⑫ Slack 开年洪峰击穿 Vitess 连接池",
+        "⑫ Slack 开年 TGW 丢包与扩容放大",
         "⑯ AWS S3 误摘索引 / ⑰ Meta 缓存惊群"
       ],
       "tone": "main"

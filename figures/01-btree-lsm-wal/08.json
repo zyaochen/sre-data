@@ -31,7 +31,7 @@
     [
       "超内存随机读吞吐",
       "受 dirty_ratio 回写阻塞",
-      { "text": "TLB Shootdown 跌至 1/10", "tone": "risk" },
+      { "text": "TLB Shootdown 比 O_DIRECT 差 2–20 倍", "tone": "risk" },
       { "text": "异步队列稳定可预期", "tone": "good" }
     ]
   ],

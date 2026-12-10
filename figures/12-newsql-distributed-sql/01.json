@@ -30,7 +30,7 @@
       "note": "Multi-Raft",
       "tone": "base",
       "items": [
-        { "label": "动态范围分片", "sub": "96 MiB / 512 MiB 分裂" },
+        { "label": "动态范围分片", "sub": "256 MiB / 512 MiB 分裂" },
         { "label": "多数派日志复制", "sub": "3 副本或 5 副本跨区" },
         { "label": "全局放置调度器", "sub": "PD 均衡容量与热点" }
       ]

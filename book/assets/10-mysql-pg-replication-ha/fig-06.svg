@@ -7,8 +7,8 @@
 <text x="352" y="158.5" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">1</text>
 <text x="60" y="168.3" font-size="18" fill="#1F2329" font-weight="bold">多数派失联确认</text>
 <text x="60" y="205.1" font-size="26" fill="#646A73" font-weight="bold">耗时 3–5 s</text>
-<text x="60" y="237.9" font-size="14" fill="#646A73">3+ 探针交叉核实</text>
-<text x="60" y="259.9" font-size="14" fill="#646A73">排除探针单点闪断</text>
+<text x="60" y="237.9" font-size="14" fill="#646A73">主库与其从库均失联</text>
+<text x="60" y="259.9" font-size="14" fill="#646A73">多数派 leader 发起切换</text>
 <rect x="432" y="128" width="336" height="158" rx="12" fill="#FEF1F1" stroke="#F54A45" stroke-width="2" data-role="step"/>
 <circle cx="744" cy="154" r="13" fill="#FEF1F1" stroke="#F54A45" stroke-width="2"/>
 <text x="744" y="158.5" font-size="13" fill="#D83931" font-weight="bold" text-anchor="middle">2</text>

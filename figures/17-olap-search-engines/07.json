@@ -1,6 +1,6 @@
 {
   "type": "compare",
-  "title": "日志流将 refresh_interval 调至 30s，段合并压力骤降且吞吐翻倍",
+  "title": "日志流将 refresh_interval 调至 30s，减少刷新与小段生成以提升写入速度",
   "subtitle": "对比默认近实时搜索配置与高吞吐日志入库配置在段生成频次、fsync 策略与写入开销上的差异",
   "cards": [
     {
@@ -23,13 +23,13 @@
       "subtitle": "面向百 MB/s 级日志追踪流且容忍 30s 可见延迟",
       "tone": "main",
       "primary": true,
-      "verdict": "写吞吐提升约 2 倍，碎段锐减",
+      "verdict": "刷新次数减少，小段更少，写入更快（幅度需自测）",
       "rows": [
         ["refresh_interval", "30s（攒大单次内存缓冲直接产出大段）"],
         ["translog 刷盘", "async 5s（容忍 5s RPO 换取顺序批量落盘）"],
         ["分片滚动策略", "ILM rollover 满 30–50 GiB 或 7d 才切分"],
         ["写入期间副本", "大批量回填设副本为 0，写完再恢复为 1"],
-        ["典型收益", "Lucene 段合并 I/O 下降 50%–70%"]
+        ["典型收益", "刷新与段合并开销下降（官方未给量化值）"]
       ]
     }
   ],

@@ -44,7 +44,7 @@
 <polyline points="767.9,441.5 847.9,441.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
 <rect x="847.9" y="412" width="224.2" height="59" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="node"/>
 <text x="960" y="436.9" font-size="14" fill="#1F2329" text-anchor="middle">查 L0 文件堆积阈值</text>
-<text x="960" y="456.7" font-size="12" fill="#646A73" text-anchor="middle">L0 ＞= 20 触发减速与停写</text>
+<text x="960" y="456.7" font-size="12" fill="#646A73" text-anchor="middle">L0 ≥ 20 减速 · ≥ 36 停写</text>
 <polyline points="767.9,512.5 847.9,512.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
 <rect x="847.9" y="483" width="224.2" height="59" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="node"/>
 <text x="960" y="507.9" font-size="14" fill="#1F2329" text-anchor="middle">配齐 10 bits Bloom</text>

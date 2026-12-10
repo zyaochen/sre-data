@@ -35,7 +35,7 @@
       "when": "2020-2022",
       "title": "连接坍塌与驱逐毛刺",
       "lines": [
-        "GitHub/Slack 连接池过载",
+        "GitHub 连接池过载与 Slack 扩容放大",
         "GitLab 驱逐毛刺与 Discord GC"
       ],
       "tone": "contrast"
@@ -45,7 +45,7 @@
       "title": "级联误删与依赖雪崩",
       "lines": [
         "Atlassian 误删恢复 14 天",
-        "Figma 分片锁与 Kafka 断电级联"
+        "Figma 水平分片与 Kafka 断电级联"
       ],
       "tone": "contrast"
     },
@@ -53,7 +53,7 @@
       "when": "2024",
       "title": "超大集群控制面过载",
       "lines": [
-        "OpenAI K8s/etcd 控制面过载",
+        "OpenAI K8s API 过载致 DNS 失效",
         "HNSW 落盘与对象前缀限流"
       ],
       "tone": "main",

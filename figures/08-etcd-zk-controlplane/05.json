@@ -13,7 +13,7 @@
     { "from": "ZK Leader", "to": "临时节点树", "text": "t = 10 s 判定过期，提议删除 /svc/node-A" },
     { "from": "临时节点树", "to": "1000 订阅端", "text": "广播 1000 条 NodeChildrenChanged 通知" },
     { "from": "1000 订阅端", "to": "ZK Leader", "text": "1000 客户端同时调 getChildren 并重绑 Watch！" },
-    { "from": "ZK Leader", "to": "1000 订阅端", "text": "全量返回剩余 999 个节点列表（带宽激增）", "reply": true },
+    { "from": "ZK Leader", "to": "1000 订阅端", "text": "各自所连服务器全量返回剩余 999 个节点列表（读不经 Leader）", "reply": true },
     { "from": "服务节点 A", "to": "ZK Leader", "text": "t = 15 s GC 结束，收到 SessionExpired" },
     { "from": "服务节点 A", "to": "临时节点树", "text": "重建会话并重新注册 /svc/node-A" },
     { "from": "临时节点树", "to": "1000 订阅端", "text": "再次触发 1000 路通知与第二轮全量拉取！" }

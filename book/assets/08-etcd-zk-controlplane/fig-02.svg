@@ -26,7 +26,7 @@
 <rect x="387.7" y="297.6" width="772.3" height="28" rx="4" fill="#F2F3F5" data-role="track"/>
 <rect x="387.7" y="297.6" width="21.2" height="28" rx="4" fill="#F54A45" data-role="bar"/>
 <text x="416.9" y="316.1" font-size="13" fill="#D83931" font-weight="bold">0.23 小时</text>
-<text x="494" y="316.1" font-size="13" fill="#646A73">· 未调大默认 2 GiB 配额，仅 13.8 分钟即爆满</text>
+<text x="494" y="316.1" font-size="13" fill="#646A73">· 未调大默认 2 GiB 配额，仅 14.0 分钟即爆满</text>
 <line x1="479.8" y1="123.6" x2="479.8" y2="211.6" stroke="#8F959E" stroke-width="1.5" stroke-dasharray="6 4"/>
 <line x1="479.8" y1="243.6" x2="479.8" y2="253.6" stroke="#8F959E" stroke-width="1.5" stroke-dasharray="6 4"/>
 <line x1="479.8" y1="285.6" x2="479.8" y2="295.6" stroke="#8F959E" stroke-width="1.5" stroke-dasharray="6 4"/>

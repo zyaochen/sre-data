@@ -29,7 +29,7 @@
       "note": "后台归并压放大",
       "tone": "base",
       "items": [
-        { "label": "MergeTree Part", "sub": "超 300 Parts 拒写" },
+        { "label": "MergeTree Part", "sub": "超 3000 Parts 拒写（23.6 前 300）" },
         { "label": "Lucene Segment", "sub": "Tiered 合并回收删标" },
         { "label": "Keeper / Master", "sub": "块去重与 ClusterState" }
       ]

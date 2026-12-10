@@ -40,7 +40,7 @@
         "sub": "长事务钉死回收水位",
         "tone": "base",
         "children": [
-          { "label": "杀超 60s 空闲事务", "sub": "idle_in_transaction_timeout" },
+          { "label": "杀超 60s 空闲事务", "sub": "idle_in_transaction_session_timeout" },
           { "label": "设 fillfactor=80 保 HOT", "sub": "盯紧 HLL < 10万 与 n_dead_tup" }
         ]
       }

@@ -2,7 +2,7 @@
   "type": "compare",
   "title": "MySQL 三代并行复制：WRITESET 彻底解耦主库组提交度",
   "subtitle": "对比 MySQL 5.6 库级并行、5.7 组提交逻辑时钟与 8.0 行主键哈希依赖追踪的回放效率",
-  "source": "来源：MySQL High Availability Blog — Improving Replication Applier With Writeset",
+  "source": "来源：MySQL High Availability Blog — Improving the Parallel Applier with Writeset-based Dependency Tracking",
   "cards": [
     {
       "id": "①",
@@ -44,7 +44,7 @@
       "verdict": "8.0 生产标配 · 无冲突即并行",
       "rows": [
         ["判定粒度", "行主键唯一键哈希"],
-        ["单库峰值", "8 线程破 10000 TPS"],
+        ["单库峰值", "假设 8 线程破 10000 TPS"],
         ["主库低载", "主库串行从库仍并行"],
         ["提交保序", "默认保序提交一致"]
       ],

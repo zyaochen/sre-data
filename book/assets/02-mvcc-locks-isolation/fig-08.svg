@@ -25,7 +25,7 @@
 <circle cx="674.4" cy="383" r="3" fill="#3370FF"/>
 <text x="686.4" y="387.9" font-size="14" fill="#1F2329">SET bal = bal - ? WHERE bal ＞= ?</text>
 <circle cx="674.4" cy="405" r="3" fill="#3370FF"/>
-<text x="686.4" y="409.9" font-size="14" fill="#1F2329">持锁窗口缩至微秒级，杜绝间隙锁死锁</text>
+<text x="686.4" y="409.9" font-size="14" fill="#1F2329">持锁窗口缩至微秒级，间隙锁仅剩外键与查重</text>
 <polyline points="106.9,464 106.9,162" fill="none" stroke="#8F959E" stroke-width="1.5"/>
 <polygon points="100.9,162 106.9,152 112.9,162" fill="#8F959E"/>
 <text x="106.9" y="142" font-size="13" fill="#1F2329" font-weight="bold" text-anchor="middle">不变量跨度</text>

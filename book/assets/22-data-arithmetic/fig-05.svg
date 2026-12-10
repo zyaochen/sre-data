@@ -17,9 +17,10 @@
 <rect x="156.5" y="314" width="495.8" height="150" rx="12" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1.5" data-role="quadrant"/>
 <text x="176.5" y="354.3" font-size="18" fill="#D46B08" font-weight="bold">提升并发回放度</text>
 <circle cx="180.5" cy="383" r="3" fill="#FF8800"/>
-<text x="192.5" y="387.9" font-size="14" fill="#1F2329">10 min 突发积压 3,600,000 tx (滞后 450 s)</text>
-<circle cx="180.5" cy="405" r="3" fill="#FF8800"/>
-<text x="192.5" y="409.9" font-size="14" fill="#1F2329">开启 WRITESET 并行回放压短 60.0 min 追赶</text>
+<text x="192.5" y="387.9" font-size="14" fill="#1F2329">10 min 突发积压 3,600,000 tx (洪峰结束滞后 450 s，第 40 min</text>
+<text x="192.5" y="409.9" font-size="14" fill="#1F2329">峰值 1800 s)</text>
+<circle cx="180.5" cy="427" r="3" fill="#FF8800"/>
+<text x="192.5" y="431.9" font-size="14" fill="#1F2329">调高多线程回放线程数压短 60.0 min 追赶</text>
 <rect x="664.2" y="314" width="495.8" height="150" rx="12" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1.5" data-role="quadrant"/>
 <text x="684.2" y="354.3" font-size="18" fill="#D83931" font-weight="bold">雪崩禁区：熔断禁跑 DDL</text>
 <circle cx="688.2" cy="383" r="3" fill="#F54A45"/>

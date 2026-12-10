@@ -13,14 +13,14 @@
       "rows": [
         ["UPDATE 物理动作", "聚簇页原地改 + DB_ROLL_PTR 挂旧版"],
         ["二级索引修改代价", "未改索引列则零二级索引写入"],
-        ["百万人大事务回滚", { "v": "逐行回放 Undo 阻塞数十分钟", "tone": "risk" }],
+        ["百万行大事务回滚", { "v": "逐行回放 Undo，耗时可达原修改数倍", "tone": "risk" }],
         ["历史快照点查代价", "沿 Undo 链逐跳重构 O(k)"],
         ["长事务核心告警项", "History List Length 破 100 万"]
       ]
     },
     {
       "title": "PostgreSQL 追加新版本元组",
-      "subtitle": "Time-Travel Heap（xmin/xmax）",
+      "subtitle": "Append-only（xmin/xmax）",
       "id": "②",
       "tone": "base",
       "verdict": "回滚瞬时完成，怕非 HOT 死元组膨胀",

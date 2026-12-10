@@ -62,5 +62,5 @@
     "text": "除打散前缀外，每个节点先在内存聚合小张量为数 GB 分片文件再按 16 MiB 分段上传，并严禁用高频 LIST 轮询替代完成标记文件",
     "tone": "main"
   },
-  "source": "来源：AWS S3 Performance Guidelines（3,500 PUT/s & 5,500 GET/s per prefix）"
+  "source": "来源：AWS S3 Performance Guidelines（3,500 PUT/s & 11,000 GET/s per prefix）"
 }

@@ -35,7 +35,7 @@
 <text x="60" y="422.2" font-size="12" fill="#646A73">Multi-Raft</text>
 <rect x="234.8" y="376" width="230.5" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
 <text x="350" y="399" font-size="14" fill="#1F2329" text-anchor="middle">动态范围分片</text>
-<text x="350" y="419" font-size="12" fill="#646A73" text-anchor="middle">96 MiB / 512 MiB 分裂</text>
+<text x="350" y="419" font-size="12" fill="#646A73" text-anchor="middle">256 MiB / 512 MiB 分裂</text>
 <rect x="477.3" y="376" width="230.5" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
 <text x="592.6" y="399" font-size="14" fill="#1F2329" text-anchor="middle">多数派日志复制</text>
 <text x="592.6" y="419" font-size="12" fill="#646A73" text-anchor="middle">3 副本或 5 副本跨区</text>

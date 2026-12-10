@@ -61,5 +61,5 @@
 <text x="686.1" y="455.9" font-size="14" fill="#2EA121" font-weight="bold">RPO = 0 且强一致读</text>
 <text x="1029.2" y="444.9" font-size="14" fill="#2EA121" font-weight="bold">是（零读延</text>
 <text x="1029.2" y="466.9" font-size="14" fill="#2EA121" font-weight="bold">迟）</text>
-<text x="40" y="522" font-size="12" fill="#646A73" data-role="source">来源：PostgreSQL 17 Documentation §19.5 Write-Ahead Log &amp; Replication</text>
+<text x="40" y="522" font-size="12" fill="#646A73" data-role="source">来源：PostgreSQL 17 文档 synchronous_commit（§19.5）与同步复制（§26.2.8）；提交延迟列为示意量级，文档未给数值</text>
 </svg>

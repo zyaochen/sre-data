@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 634" width="1200" height="634">
 <rect x="0" y="0" width="1200" height="634" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
-<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">高频微批写入击穿 300 Parts 水线，触发慢写节流至拒绝</text>
-<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">单分片每写一批生成独立 Part，产速超过后台归并速率时依次跨过 150 延迟线与 300 拒写线</text>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">高频微批写入击穿 Parts 拒写水线，触发慢写节流至拒绝</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">单分区每写一批生成独立 Part，产速超过后台归并速率时依次跨过延迟线（默认 1000，23.6 前 150）与拒写线（默认 3000，23.6 前 300）</text>
 <rect x="40" y="128" width="1120" height="46" rx="8" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1" data-role="callout"/>
 <rect x="40" y="128" width="4" height="46" rx="2" fill="#3370FF"/>
 <text x="60" y="155.9" font-size="14" fill="#245BDB" font-weight="bold">排障红线：</text>
-<text x="148" y="155.9" font-size="14" fill="#1F2329">严禁盲目把 parts_to_throw_insert 调至数千，数千碎 Part 会让 SELECT 打开上万文件句柄并耗尽目录元数据内存</text>
+<text x="148" y="155.9" font-size="14" fill="#1F2329">不要在默认 3000 之上继续盲目调大 parts_to_throw_insert：阈值越高，SELECT 性能越可能下降，合并问题也越晚暴露</text>
 <rect x="40" y="198" width="336" height="158" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="step"/>
 <circle cx="352" cy="224" r="13" fill="#F5F6F7" stroke="#BBBFC4" stroke-width="2"/>
 <text x="352" y="228.5" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">1</text>
@@ -23,16 +23,16 @@
 <rect x="824" y="198" width="336" height="158" rx="12" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1.5" data-role="step"/>
 <circle cx="1136" cy="224" r="13" fill="#FFF1E0" stroke="#FF8800" stroke-width="2"/>
 <text x="1136" y="228.5" font-size="13" fill="#D46B08" font-weight="bold" text-anchor="middle">3</text>
-<text x="844" y="238.3" font-size="18" fill="#1F2329" font-weight="bold">跨过 150 节流线</text>
+<text x="844" y="238.3" font-size="18" fill="#1F2329" font-weight="bold">跨过节流线</text>
 <text x="844" y="275.1" font-size="26" fill="#D46B08" font-weight="bold">最高延迟 1 s</text>
-<text x="844" y="307.9" font-size="14" fill="#646A73">parts_to_delay_insert=150</text>
+<text x="844" y="307.9" font-size="14" fill="#646A73">parts_to_delay_insert（默认 1000）</text>
 <text x="844" y="329.9" font-size="14" fill="#646A73">插入被人为注入指数级休眠</text>
 <rect x="40" y="412" width="336" height="158" rx="12" fill="#FEF1F1" stroke="#F54A45" stroke-width="2" data-role="step"/>
 <circle cx="352" cy="438" r="13" fill="#FEF1F1" stroke="#F54A45" stroke-width="2"/>
 <text x="352" y="442.5" font-size="13" fill="#D83931" font-weight="bold" text-anchor="middle">4</text>
-<text x="60" y="452.3" font-size="18" fill="#1F2329" font-weight="bold">触碰 300 拒写墙</text>
+<text x="60" y="452.3" font-size="18" fill="#1F2329" font-weight="bold">触碰拒写墙</text>
 <text x="60" y="489.1" font-size="26" fill="#D83931" font-weight="bold">Code: 252</text>
-<text x="60" y="521.9" font-size="14" fill="#646A73">parts_to_throw_insert=300</text>
+<text x="60" y="521.9" font-size="14" fill="#646A73">parts_to_throw_insert（默认 3000）</text>
 <text x="60" y="543.9" font-size="14" fill="#646A73">抛出 Too many parts 异常</text>
 <rect x="432" y="412" width="336" height="158" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="step"/>
 <circle cx="744" cy="438" r="13" fill="#F5F6F7" stroke="#BBBFC4" stroke-width="2"/>

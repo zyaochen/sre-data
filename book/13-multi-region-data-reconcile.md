@@ -9,9 +9,9 @@
 ## 导读 · 先给结论
 
 - **跨 `1,000–3,000 km` 广域网的 `30–150 ms` RTT 决定了高并发交易库宜采用异地单元化（Cell-Based）分片锚定**。异地主备在灾难切换时 `RPO > 0` 且爆炸半径为 `100%` 全局；跨三地域多数派（`3 Region` Raft / Paxos）虽具灾难 `RPO = 0` [[2]](https://research.google/pubs/spanner-googles-globally-distributed-database/)，但每次写提交都须付 `30–150 ms` 跨区落盘代价。异地单元化按 `uid` 哈希把用户读写锚定在归属单元本地 `< 2 ms` 闭环，爆炸半径压至 `1/N` 单单元 [[1]](https://docs.aws.amazon.com/wellarchitected/latest/reducing-scope-of-impact-with-cell-based-architecture/reducing-scope-of-impact-with-cell-based-architecture.html)。
-- **计划内单元切流靠「先禁写、等 CDC 水位归零、再递增纪元开放新主」实现秒级冻结下的 `RPO = 0`**。源单元短暂返回 `503` 禁写并注入 `Watermark` 位点，待目标单元确认 `Watermark` 落盘（`lag = 0 ms`）后递增 `epoch` 晋升新主；一旦源端 `8,000 TPS` 突增持续 `10 min` 压过 `2,000 TPS` 回放上限，峰值复制延迟达 `450 s`（`7.5 min`），即便突增后回落至 `1,000 TPS`，排空 `3,600,000` 条积压仍需 `60.0 min`。
+- **计划内单元切流靠「先禁写、等 CDC 水位归零、再递增纪元开放新主」实现秒级冻结下的 `RPO = 0`**。源单元短暂返回 `503` 禁写并注入 `Watermark` 位点，待目标单元确认 `Watermark` 落盘（`lag = 0 ms`）后递增 `epoch` 晋升新主；一旦源端 `8,000 TPS` 突增持续 `10 min` 压过 `2,000 TPS` 回放上限，洪峰结束时复制延迟已达 `450 s`（`7.5 min`），此后回放端仍在追洪峰期写入，延迟继续上涨到第 `40 min` 的 `1,800 s`（`30 min`）；即便突增后回落至 `1,000 TPS`，排空 `3,600,000` 条积压仍需 `60.0 min`。
 - **双向同步靠 `ClusterID` 过滤破除死循环，且切勿对金融余额与库存套用物理时钟 LWW**。若 Region A 时钟偏快 `80 ms`，先发生的旧写会静默覆盖 Region B 后发生的新写；多活冲突须按代数属性选型——订单与余额走单元独占单写，可交换加减计数走 `PN-Counter`，并发增删集合走 `OR-Set` [[3]](https://hal.science/inria-00555588/document)，跨单元转账走 Saga / TCC 补偿。
-- **跨地域异步复制须配齐「流式准实时对账 + 低峰 Merkle 树巡检」，真差异容忍阈值为 `0 行`**。双流 CDC 计算 `XXH64` 指纹后静默等待 `T_wait = 5 s` 二次复核可滤除 `99.9%` 在途复制假阳性，辅以 `< 15 min` 的 `1 亿行` 分块校验 [[15]](https://docs.percona.com/percona-toolkit/pt-table-checksum.html) 兜底漏传事件；真差异立即报 `P1` 审批订正，禁无上限自动覆盖。
+- **跨地域异步复制须配齐「流式准实时对账 + 低峰 Merkle 树巡检」，真差异容忍阈值为 `0 行`**。双流 CDC 计算 `XXH64` 指纹后静默等待 `T_wait = 5 s` 二次复核按设计目标滤除 `99.9%` 在途复制假阳性（示意值，非实测），辅以按 `16` 线程估算 `< 15 min` 跑完的 `1 亿行` 分块校验（思路同 pt-table-checksum [[15]](https://docs.percona.com/percona-toolkit/pt-table-checksum.html)）兜底漏传事件；真差异立即报 `P1` 审批订正，禁无上限自动覆盖。
 - **源机房失联灾难逃逸（Dirty Switch）以秒级 `RPO` 缺口换取 `270 s` 内业务恢复**。断电断网无法等 CDC 追平时，须在 `60 s` 拍板递增 `epoch` 封住旧区，`150 s` 开放目标单元写入、`270 s` 完成网关与 DNS 排空；灾后旧主切勿自动追平，须提取未传日志离线对账核销 [[18]](https://github.blog/news-insights/company-news/oct21-post-incident-analysis/)。
 
 本文聚焦全书四个数据维度中的分片与恢复（单元化分片路由、跨地域准实时对账、灾难逃逸差异核销）与复制与共识（CDC 双向防回环、Fencing `epoch` 防脑裂、LWW / CRDT 冲突收敛），并联动持久与事务（Outbox / Saga 跨单元补偿，见 [DATA-09](./09-2pc-saga-outbox.md)）与吞吐与放大（并行回放与积压排空，见 [DATA-10](./10-mysql-pg-replication-ha.md)）。本文上承单机房高可用切换与分布式 SQL 多副本底座（见 [DATA-10](./10-mysql-pg-replication-ha.md)、[DATA-12](./12-newsql-distributed-sql.md)），并为下一阶段跨地域缓存一致性（见 `DATA-14`、`DATA-15`）奠定数据面基线。
@@ -28,7 +28,7 @@
 
 ## 第 1 章 · 物理光速约束与异地单元化架构：为什么高并发交易库绕不开按用户分片锚定
 
-光纤中电磁波折射率约为 `1.47`，传播速度约 `200 km/ms`，叠加骨干网光放中继、路由跳数与协议栈开销后，相距 `1,000–3,000 km` 的两座核心城市（如上海至深圳、美东弗吉尼亚至美西俄勒冈）往返时延（RTT）稳定落在 `30–150 ms` 区间。这一物理边界直接决定了跨地域有状态数据架构的可行形态。
+光纤中电磁波折射率约为 `1.47`，传播速度约 `200 km/ms`，叠加骨干网光放中继、路由跳数与协议栈开销后，相距 `1,000–3,000 km` 量级的两座核心城市（如上海至深圳约 `1,200 km`；美东弗吉尼亚至美西俄勒冈直线约 `3,500 km`，已略超此区间）往返时延（RTT）稳定落在 `30–150 ms` 区间。这一物理边界直接决定了跨地域有状态数据架构的可行形态。
 
 ### 1.1 光速与锁持有时间的乘法效应：异地主备、跨三地域多数派与异地单元化对比
 
@@ -77,9 +77,9 @@ GROUP BY processlist_host, current_schema;
 
 ### 1.3 四类数据分治模型：单元私有数据、全局广播配置、跨单元异构交互与全域共享状态
 
-有状态业务表可归入以下四类数据分治模型 [[1]](https://docs.aws.amazon.com/wellarchitected/latest/reducing-scope-of-impact-with-cell-based-architecture/reducing-scope-of-impact-with-cell-based-architecture.html) [[10]](https://github.com/uber/storagetapper)：
+有状态业务表可按本文的四类数据分治模型归类（单元隔离思路见 [[1]](https://docs.aws.amazon.com/wellarchitected/latest/reducing-scope-of-impact-with-cell-based-architecture/reducing-scope-of-impact-with-cell-based-architecture.html)）：
 
-1. **单元私有数据（占比 `80%–90%`）**：与单一 `uid` 绑定的资料、地址、买家订单与钱包明细。按 `uid_hash` 路由至归属单元 `< 2 ms` 独占读写，经 CDC 同步至异地备单元（平时只读禁写，仅切流后接管）。
+1. **单元私有数据（示意占比 `80%–90%`，无公开统计）**：与单一 `uid` 绑定的资料、地址、买家订单与钱包明细。按 `uid_hash` 路由至归属单元 `< 2 ms` 独占读写，经 CDC 同步至异地备单元（平时只读禁写，仅切流后接管）。
 2. **全局广播配置数据**：费率、区划、风控规则等读多写少公共表。固定单中心地域写入，经 CDC 秒级广播至各地域本地只读库 [[10]](https://github.com/uber/storagetapper)；需准点生效的活动规则提前写入 `effective_at` 时间戳落盘解锁。
 3. **跨单元交互状态**：用户 `A`（`Cell-02`）向用户 `B`（`Cell-09`）转账，或买家购买卖家商品。避免跨广域网 `2PC`，统一走发起方本地落库 + Transactional Outbox / Saga 异步接力（见 [DATA-09](./09-2pc-saga-outbox.md)）：`Cell-02` 在 `< 2 ms` 本地事务内扣减 `A` 余额并写 Outbox，中继投递至 `Cell-09` 凭幂等键 `transfer_id` 给 `B` 账户加款，失败则反向投递冲正退回；买卖家双边订单同理按买家主表异步投递生成卖家视图表。
 4. **全域强一致低频元数据**：单元归属路由表、租户注册表与 Fencing `epoch` 控制表，托管在跨三地域 etcd / Spanner / CockroachDB 多数派集群上（见 [DATA-08](./08-etcd-zk-controlplane.md)、[DATA-12](./12-newsql-distributed-sql.md)），用 `30–150 ms` 写时延换取线性一致。
@@ -90,11 +90,11 @@ GROUP BY processlist_host, current_schema;
 
 ### 2.1 计划内单元切流三阶段状态机：秒级禁写、Watermark 水位归零与 `epoch` 防脑裂
 
-要同时在异步复制链路上实现计划内 `RPO = 0` 与零双主脑裂，切流控制器（部署在跨三地域多数派控制面上 [[20]](https://docs.aws.amazon.com/r53recovery/latest/dg/what-is-route53-recovery.html)）须按「先关旧门、排空管道、再开新门」的三阶段原子状态机推进：
+要同时在异步复制链路上实现计划内 `RPO = 0` 与零双主脑裂，切流控制器（部署在跨三地域多数派控制面上；托管方案可参考 AWS ARC 的跨地域路由控制 [[20]](https://docs.aws.amazon.com/r53recovery/latest/dg/what-is-route53-recovery.html)）须按「先关旧门、排空管道、再开新门」的三阶段原子状态机推进：
 
 ![计划内单元切流靠禁写等 CDC 追平实现 RPO=0 与防脑裂](assets/13-multi-region-data-reconcile/fig-03.svg)
 
-如图 3 所示，以将 `Cell-07` 切往目标地域为例，全流程控制在 `3.0 s` 冻结窗口内 [[5]](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html) [[11]](https://netflixtechblog.com/dblog-a-generic-change-data-capture-framework-69351fb9099b)：
+如图 3 所示，以将 `Cell-07` 切往目标地域为例，全流程按 `3.0 s` 冻结窗口设计（示意预算；Fencing 令牌思路见 [[5]](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)，Watermark 位点思路借鉴 DBLog [[11]](https://netflixtechblog.com/dblog-a-generic-change-data-capture-framework-69351fb9099b)）：
 
 1. **阶段一 · 冻结旧单元写入（`t = 0 ~ 0.5 s`）**：预检确认 CDC 延迟 `< 500 ms` 后，向源单元网关下发 `Cell-07` 禁写令（写请求短暂返回 `503` 重试，幂等读放行）；随后终止超 `200 ms` 活跃长事务，由管理通道向 `_sre_switch_watermark` 插入唯一切流 `Watermark` 位点后开启 `super_read_only = ON` [[11]](https://netflixtechblog.com/dblog-a-generic-change-data-capture-framework-69351fb9099b)。
 2. **阶段二 · 等待 CDC 水位追平（`t = 0.5 ~ 2.5 s`）**：CDC 管道抽取尾部 Binlog 直至该 `Watermark` 事务并跨区并行回放落盘。目标端须显式查到对应 `Watermark` 任务号落盘（勿单信易虚报的 `Seconds_Behind_Source = 0`，见 [DATA-10](./10-mysql-pg-replication-ha.md)），才回报 `lag = 0 ms`（确证 `RPO = 0`）；超时未达则立即在源单元解除禁写无损回滚。
@@ -106,15 +106,15 @@ GROUP BY processlist_host, current_schema;
 
 $$T_{\text{e2e\_lag}} = T_{\text{capture}} + T_{\text{broker\_wan}} + T_{\text{conflict\_serialize}} + T_{\text{apply\_fsync}}$$
 
-- **源端日志抽取（$`T_{\text{capture}}`$，`5–30 ms`）**：MySQL 设 `binlog_format = ROW` 与 `binlog_row_image = FULL`（保留前后像供冲突裁决与对账）[[6]](https://debezium.io/documentation/reference/stable/architecture.html)；PG 设 `wal_level = logical` 与逻辑复制槽 [[8]](https://www.postgresql.org/docs/16/logical-replication.html)。高危红线：PG 复制槽若因专线断连或消费端僵死停止推进 `confirmed_flush_lsn`，不仅会写满 `pg_wal` 磁盘引发停机，还会锁住 `catalog_xmin` 阻碍 `VACUUM`（见 [DATA-03](./03-compaction-gc-stall.md)），须设 `max_slot_wal_keep_size` 硬上限。
+- **源端日志抽取（$`T_{\text{capture}}`$，`5–30 ms`）**：MySQL 设 `binlog_format = ROW` 与 `binlog_row_image = FULL`（保留前后像供冲突裁决与对账）[[9]](https://dev.mysql.com/doc/refman/8.0/en/replication-options-binary-log.html)；PG 设 `wal_level = logical` 与逻辑复制槽 [[8]](https://www.postgresql.org/docs/16/logical-replication.html)。高危红线：PG 复制槽若因专线断连或消费端僵死停止推进 `confirmed_flush_lsn`，不仅会写满 `pg_wal` 磁盘引发停机，还会锁住 `catalog_xmin` 阻碍 `VACUUM`（见 [DATA-03](./03-compaction-gc-stall.md)），须设 `max_slot_wal_keep_size` 硬上限。
 - **跨广域网流传输（$`T_{\text{broker\_wan}}`$，`30–100 ms`）**：按主键哈希投递至 Kafka / Pulsar 同一分区保序（见 `DATA-16`），经批量压缩流水线跑满专线带宽。
 - **目标端并行回放（$`T_{\text{conflict\_serialize}} + T_{\text{apply\_fsync}}`$）**：源库数百线程并发写入，若目标端 Applier 退化为低并发串行回放，大促洪峰下速率瞬间被甩开数倍。
 
 ### 2.3 复制积压雪崩算术：为什么 `10 分钟` 写入突增需要 `60 分钟` 才能排空追平
 
-线上值班最常见的误判是：「洪峰只持续了 `10 min` 就恢复平稳，CDC 延迟几分钟便能归零。」用确定性流模型与 `tools/arith.py repl_lag` 可算清真实排空窗口。设源库在 $`T_{\text{burst}}`$（秒）内以 $`R_{\text{primary}}`$ 写入，目标端回放上限为 $`R_{\text{apply}}`$（$`R_{\text{primary}} > R_{\text{apply}}`$），洪峰结束时的积压事务数 $`B_{\text{tx}}`$ 与峰值复制延迟 $`L_{\text{peak}}`$ 为：
+线上值班最常见的误判是：「洪峰只持续了 `10 min` 就恢复平稳，CDC 延迟几分钟便能归零。」用确定性流模型与 `tools/arith.py repl_lag` 可算清真实排空窗口。设源库在 $`T_{\text{burst}}`$（秒）内以 $`R_{\text{primary}}`$ 写入，目标端回放上限为 $`R_{\text{apply}}`$（$`R_{\text{primary}} > R_{\text{apply}}`$），洪峰结束时的积压事务数 $`B_{\text{tx}}`$、洪峰结束时的复制延迟 $`L_{\text{end}}`$，以及洪峰期最后一条写入回放完时出现的峰值延迟 $`L_{\text{peak}}`$ 为：
 
-$$B_{\text{tx}} = (R_{\text{primary}} - R_{\text{apply}}) \times T_{\text{burst}}, \qquad L_{\text{peak}} = T_{\text{burst}} \times \left(1 - \frac{R_{\text{apply}}}{R_{\text{primary}}}\right)$$
+$$B_{\text{tx}} = (R_{\text{primary}} - R_{\text{apply}}) \times T_{\text{burst}}, \qquad L_{\text{end}} = T_{\text{burst}} \times \left(1 - \frac{R_{\text{apply}}}{R_{\text{primary}}}\right), \qquad L_{\text{peak}} = T_{\text{burst}} \times \left(\frac{R_{\text{primary}}}{R_{\text{apply}}} - 1\right)$$
 
 洪峰后源库仍以稳态 $`R_{\text{post}}`$ 写入，回放端每秒净追赶带宽仅剩 $`(R_{\text{apply}} - R_{\text{post}})`$，排空积压所需追平耗时 $`T_{\text{catchup}}`$ 为：
 
@@ -124,22 +124,22 @@ $$T_{\text{catchup}} = \frac{B_{\text{tx}}}{R_{\text{apply}} - R_{\text{post}}} 
 
 ```bash
 $ python3 tools/arith.py repl_lag 8000 2000 2 1000
-backlog 720,000 tx, peak lag 90 s, catch-up 12.0 min
+backlog 720,000 tx, lag at burst end 90 s, peak lag 360 s at 8.0 min, catch-up 12.0 min after burst
 $ python3 tools/arith.py repl_lag 8000 2000 4 1000
-backlog 1,440,000 tx, peak lag 180 s, catch-up 24.0 min
+backlog 1,440,000 tx, lag at burst end 180 s, peak lag 720 s at 16.0 min, catch-up 24.0 min after burst
 $ python3 tools/arith.py repl_lag 8000 2000 6 1000
-backlog 2,160,000 tx, peak lag 270 s, catch-up 36.0 min
+backlog 2,160,000 tx, lag at burst end 270 s, peak lag 1080 s at 24.0 min, catch-up 36.0 min after burst
 $ python3 tools/arith.py repl_lag 8000 2000 8 1000
-backlog 2,880,000 tx, peak lag 360 s, catch-up 48.0 min
+backlog 2,880,000 tx, lag at burst end 360 s, peak lag 1440 s at 32.0 min, catch-up 48.0 min after burst
 $ python3 tools/arith.py repl_lag 8000 2000 10 1000
-backlog 3,600,000 tx, peak lag 450 s, catch-up 60.0 min
+backlog 3,600,000 tx, lag at burst end 450 s, peak lag 1800 s at 40.0 min, catch-up 60.0 min after burst
 ```
 
 ![源库 8000 TPS 突增压垮 2000 TPS 回放端后追平需 60 分钟](assets/13-multi-region-data-reconcile/fig-04.svg)
 
 如图 4 所示，算术揭示了两条硬规律：
-1. **排空耗时呈 `6` 倍放大**：洪峰每秒净积压 `6,000` 条，平峰每秒仅净消化 `1,000` 条。`2 min` 突增（`720,000` 条，峰值延迟 `90 s` = `1.5 min`）需 `12.0 min` 追平；`4 min`（`1,440,000` 条，`180 s` = `3.0 min`）需 `24.0 min`；`6 min`（`2,160,000` 条，`270 s` = `4.5 min`）需 `36.0 min`；`8 min`（`2,880,000` 条，`360 s` = `6.0 min`）需 `48.0 min`；`10 min` 突增峰值延迟达 `450 s`（`7.5 min`），`360 万`（`3,600,000`）条积压需整整 `60.0 min`（`60 分钟`）排空。期间强行切流必卡死在阶段二。
-2. **提速与熔断护栏**：目标端开启 `binlog_transaction_dependency_tracking = WRITESET` 配合 `16~32` 并行线程 [[9]](https://dev.mysql.com/doc/refman/8.0/en/replication-options-binary-log.html) 或按主键分桶合并回放；源端将大批量变更拆为 `<= 500` 行微事务；控制器在延迟 `> 5 s` 时自动熔断计划切流。
+1. **排空耗时呈 `6` 倍放大**：洪峰每秒净积压 `6,000` 条，平峰每秒仅净消化 `1,000` 条。`2 min` 突增（`720,000` 条，洪峰结束时延迟 `90 s`，峰值 `360 s` = `6 min`）需 `12.0 min` 追平；`4 min`（`1,440,000` 条，`180 s`，峰值 `720 s`）需 `24.0 min`；`6 min`（`2,160,000` 条，`270 s`，峰值 `1,080 s`）需 `36.0 min`；`8 min`（`2,880,000` 条，`360 s`，峰值 `1,440 s`）需 `48.0 min`；`10 min` 突增结束时延迟 `450 s`（`7.5 min`），第 `40 min` 见顶 `1,800 s`（`30 min`），`360 万`（`3,600,000`）条积压需整整 `60.0 min`（`60 分钟`）排空。期间强行切流必卡死在阶段二。
+2. **提速与熔断护栏**：源端设置 `binlog_transaction_dependency_tracking = WRITESET`（该变量决定源库写进 Binlog 的依赖信息，8.0 手册已标为弃用），目标端配合 `16~32` 个并行回放线程 [[9]](https://dev.mysql.com/doc/refman/8.0/en/replication-options-binary-log.html) 或按主键分桶合并回放；源端将大批量变更拆为 `<= 500` 行微事务；控制器在延迟 `> 5 s` 时自动熔断计划切流。
 
 ## 第 3 章 · 双向同步防回环与并发写冲突裁决：从 ClusterID 破环、LWW 时钟丢写到 CRDT 代数收敛
 
@@ -168,7 +168,7 @@ CREATE SUBSCRIPTION sub_from_region_a
 
 ### 3.2 物理时钟 LWW（Last-Write-Wins）的静默丢写陷阱
 
-不少团队直接加 `updated_at_us` 列按 LWW（最后写胜出）规则覆盖同键并发写入。如图 5 右上侧所示，LWW 把正确性系于物理时钟同步 [[4]](https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf) [[13]](https://developers.soundcloud.com/blog/roshi-a-crdt-system-for-timestamped-events/)：真实时刻 $`t = 1000\text{ ms}`$ 用户在 Region A 库先写 `v=100, cid=A`，因 A 钟快 `80 ms`（见 [DATA-07](./07-clock-lease-fencing.md)），打出 `ts_A = 1080 ms`；`30 ms` 后用户在时钟准确的 Region B 库后写新值 `v=200, cid=B`（`ts_B = 1030 ms`）。合并时因 `ts_A > ts_B`，早发生的旧写反而把后发生的新值 `v=200` 静默覆盖回 `v=100`。对余额或库存做增量更新风险更大：初始 `100` 元在 A 区 `+50`（`150`）、B 区 `-30`（`70`），LWW 无论选哪边都会静默吞掉另一笔交易。即便用 `chronyc tracking` 把偏斜压进 `< 10 ms` [[21]](https://chrony-project.org/doc/4.5/chronyc.html)，LWW 也仅限用于幂等个人资料与心跳快照 [[13]](https://developers.soundcloud.com/blog/roshi-a-crdt-system-for-timestamped-events/)。
+不少团队直接加 `updated_at_us` 列按 LWW（最后写胜出）规则覆盖同键并发写入。如图 5 右上侧所示，LWW 把正确性系于物理时钟同步 [[4]](https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf) [[13]](https://github.com/soundcloud/roshi#correct-client-timestamps)：真实时刻 $`t = 1000\text{ ms}`$ 用户在 Region A 库先写 `v=100, cid=A`，因 A 钟快 `80 ms`（见 [DATA-07](./07-clock-lease-fencing.md)），打出 `ts_A = 1080 ms`；`30 ms` 后用户在时钟准确的 Region B 库后写新值 `v=200, cid=B`（`ts_B = 1030 ms`）。合并时因 `ts_A > ts_B`，早发生的旧写反而把后发生的新值 `v=200` 静默覆盖回 `v=100`。对余额或库存做增量更新风险更大：初始 `100` 元在 A 区 `+50`（`150`）、B 区 `-30`（`70`），LWW 无论选哪边都会静默吞掉另一笔交易。即便用 `chronyc tracking` 把偏斜压进 `< 10 ms` [[21]](https://chrony-project.org/doc/4.5/chronyc.html)，LWW 也只宜用于幂等个人资料与心跳快照这类覆盖无害的数据。
 
 ### 3.3 无冲突复制数据类型（CRDT）：`PN-Counter` 与 `OR-Set` 的确定性收敛
 
@@ -186,7 +186,7 @@ $$\text{Merge}(C^{(1)}, C^{(2)}): \quad P[k] = \max\bigl(P^{(1)}[k],\, P^{(2)}[k
 
 ![按业务代数属性选型多活冲突合并策略，禁对余额套用 LWW](assets/13-multi-region-data-reconcile/fig-06.svg)
 
-如图 6 所示，架构评审须对照五类机制边界拍板：单元独占单写凭 `uid` 归属表 + `epoch` 零冲突闭环（路由版本号 `8 B`），承接核心订单与支付余额；LWW 增每行 `8 B` 时间戳，限幂等资料快照；`PN-Counter` 占 `2×N` 个 `64-bit` 槽，承接计数统计；`OR-Set` 附唯一 Tag 按 Add-Wins 收敛 [[12]](https://redis.io/docs/latest/operate/rs/databases/active-active/)，承接购物车与集合；Saga / TCC 凭幂等键与状态表异步冲正 [[14]](https://dl.acm.org/doi/10.1145/38713.38742)，承接跨单元转账与全局库存扣减。
+如图 6 所示，架构评审须对照五类机制边界拍板：单元独占单写凭 `uid` 归属表 + `epoch` 零冲突闭环（路由版本号 `8 B`），承接核心订单与支付余额；LWW 增每行 `8 B` 时间戳，限幂等资料快照；`PN-Counter` 占 `2×N` 个 `64-bit` 槽，承接计数统计；`OR-Set` 附唯一 Tag 按 Add-Wins 收敛 [[3]](https://hal.science/inria-00555588/document)，承接购物车与集合；Saga / TCC 凭幂等键与状态表异步冲正 [[14]](https://dl.acm.org/doi/10.1145/38713.38742)，承接跨单元转账与全局库存扣减。
 
 ## 第 4 章 · 跨地域准实时对账与灾难逃逸：延迟复核滤噪、Merkle 树巡检与 `270 秒` 脏切剧本
 
@@ -198,21 +198,21 @@ $$\text{Merge}(C^{(1)}, C^{(2)}): \quad P[k] = \max\bigl(P^{(1)}[k],\, P^{(2)}[k
 
 ![流式准实时对账经 5 秒延迟复核滤除在途复制假阳性](assets/13-multi-region-data-reconcile/fig-07.svg)
 
-如图 7 所示，工业级对账采用「流式双阶段复核 + 低峰树巡检」四步流水线 [[15]](https://docs.percona.com/percona-toolkit/pt-table-checksum.html) [[16]](https://docs.pingcap.com/tidb/stable/sync-diff-inspector-overview/)：
+如图 7 所示，本文的对账设计采用「流式双阶段复核 + 低峰树巡检」四步流水线，其中低峰分块校验参考 pt-table-checksum [[15]](https://docs.percona.com/percona-toolkit/pt-table-checksum.html) 与 sync-diff-inspector [[16]](https://docs.pingcap.com/tidb/stable/sync-diff-inspector-overview/)：
 
 1. **步骤 ① · 双流 CDC 接入（`50k 行/s`，即 `50,000 行/s`）**：同时订阅 A/B 区增量流，按主键哈希路由至同一分片对齐。
 2. **步骤 ② · 行级指纹初筛（`< 1 s`）**：全列按标准类型序列化计算 `XXH64`，滑动窗口求差；一致主键当场销号，疑似不等主键入延迟队列。
-3. **步骤 ③ · 延迟二次复核（`T_wait = 5 s`）**：放入时间轮静默等待 `5 s`（取日常 CDC `p999` 延迟的 `3~5` 倍并支持动态上调）后回查两端重算指纹，精准滤除 `99.9%` 在途差。
+3. **步骤 ③ · 延迟二次复核（`T_wait = 5 s`）**：放入时间轮静默等待 `5 s`（取日常 CDC `p999` 延迟的 `3~5` 倍并支持动态上调）后回查两端重算指纹，按设计目标滤除 `99.9%` 在途差（示意值，未见公开实测）。
 4. **步骤 ④ · Merkle 树巡检（`1 亿行` 表 `< 15 min`）**：若异常写入绕过了 Binlog（如误设 `sql_log_bin = 0`），流式对账无触发信号；每日低峰须跑分块哈希 / Merkle 树快照巡检兜底 [[16]](https://docs.pingcap.com/tidb/stable/sync-diff-inspector-overview/) [[17]](https://cassandra.apache.org/doc/latest/cassandra/managing/operating/repair.html)。
 
 修复护栏：二次复核后仍不平的真差异（容忍阈值 = `0 行`）立即报 `P1` 走审批订正，避免无上限全自动覆盖导致单侧误删污染健康机房。
 
 ### 4.2 百吉字节大表低峰巡检：分块动态切分与 Merkle 树二分下钻
 
-校验 `1 亿行`（约 `40 GiB`）大表无需跨洋拉取明细。参考 `pt-table-checksum` [[15]](https://docs.percona.com/percona-toolkit/pt-table-checksum.html)、`sync-diff-inspector` [[16]](https://docs.pingcap.com/tidb/stable/sync-diff-inspector-overview/) 与 Cassandra Merkle 树 [[17]](https://cassandra.apache.org/doc/latest/cassandra/managing/operating/repair.html)，按主键切分为 `10,000` 个万行 Chunk，两端本地从库并行下推聚合每块 `16 B` 摘要（`COUNT(*)` + `BIT_XOR`）并构建哈希树。全表一致仅交换根哈希，存在漂移则沿分支二分下钻，跨区流量仅 `~160 KiB`，`16` 线程在 `< 15 min` 内即可跑完：
+校验 `1 亿行`（约 `40 GiB`）大表无需跨洋拉取明细。参考 `pt-table-checksum` [[15]](https://docs.percona.com/percona-toolkit/pt-table-checksum.html)、`sync-diff-inspector` [[16]](https://docs.pingcap.com/tidb/stable/sync-diff-inspector-overview/) 与 Cassandra Merkle 树 [[17]](https://cassandra.apache.org/doc/latest/cassandra/managing/operating/repair.html)，按主键切分为 `10,000` 个万行 Chunk，两端本地从库并行下推聚合每块 `16 B` 摘要（`COUNT(*)` + `BIT_XOR`）并构建哈希树。全表一致仅交换根哈希，存在漂移则沿分支二分下钻，即便传全部叶子摘要也仅 `10,000 × 16 B = 160,000 B`（约 `156 KiB`），`16` 线程在 `< 15 min` 内即可跑完：
 
 ```sql
--- 分块下推聚合校验（MySQL 8.0 / PostgreSQL 通用模式，单 Chunk 仅返回 16 B 摘要）
+-- 分块下推聚合校验（MySQL 8.0 写法；PostgreSQL 没有 CONV() 与 UNSIGNED 类型，需改写；单 Chunk 仅返回 16 B 摘要）
 SELECT COUNT(*) AS chunk_cnt,
        BIT_XOR(CAST(CONV(SUBSTR(MD5(CONCAT_WS('#', id, uid, status, amount_cents, version)), 1, 16), 16, 10) AS UNSIGNED)) AS chunk_crc
 FROM orders
@@ -222,7 +222,7 @@ WHERE id >= 10040000 AND id < 10050000;
 ```bash
 # 使用 TiDB sync-diff-inspector 执行跨地域分块哈希巡检并仅导出修复建议 SQL（不自动执行）
 sync_diff_inspector --config=./reconcile_region_ab.toml
-# 输出摘要示例：A total of 1 tables need to be compared, chunk-size = 10000, check-thread-count = 16
+# 输出摘要示例：A total of 1 tables need to be compared（chunk-size = 10000、check-thread-count = 16 写在 reconcile_region_ab.toml 中）
 # 若发现不平，检查 ./output/fix-on-target/*.sql 经人工审批后订正
 ```
 
@@ -236,27 +236,25 @@ sync_diff_inspector --config=./reconcile_region_ab.toml
 
 如图 8 所示，灾难逃逸五泳道剧本按秒级刻度推进（`0`、`60`、`120`、`180`、`240`、`300 s`）：
 
-1. **探测与指挥拍板（`0 ~ 60 s`，`60 s` 拍板逃逸）**：多地域探针确认源机房公网、专线心跳与带外全断，排除光纤瞬时闪断后，指挥官在 `60 s` 拍板逃逸 [[20]](https://docs.aws.amazon.com/r53recovery/latest/dg/what-is-route53-recovery.html)。
+1. **探测与指挥拍板（`0 ~ 60 s`，`60 s` 拍板逃逸）**：多地域探针确认源机房公网、专线心跳与带外全断，排除光纤瞬时闪断后，指挥官在 `60 s` 拍板逃逸（本剧本的示意时限）。
 2. **全局纪元强隔离（`60 ~ 90 s`）**：存活两地域凑齐 `2/3` 控制面多数派，原子递增 `epoch = 43` 封禁旧区路由与反向 CDC 通道，防止孤岛旧主重连写入。
 3. **目标单元脏切晋升（`90 ~ 150 s`，`150 s` 目标可写）**：目标备单元重放完本地已收 Relay Log，跳过 CDC 追平挂载 `epoch = 43` 开启读写。
 4. **网关与 DNS 排空（`120 ~ 270 s`）**：存活机房 L7 网关 `0.5 s` 热切代转，配合权威 DNS `150 s` TTL 排空，至 `270 s`（`270 秒`）全量恢复。
 5. **旧区恢复差异核销（`240 ~ 300 s` 及灾后）**：旧机房恢复后切勿直接重连同步。保持旧主 `super_read_only = ON` 离线提取未传尾部 Binlog 与新主比对补偿 [[18]](https://github.blog/news-insights/company-news/oct21-post-incident-analysis/)，核销完毕再用新主快照重建备库。
 
-## 第 5 章 · 故障与工程复盘：跨区 `43 秒` 分区脑裂、复制延迟断链与 LWW 时钟漂移丢写
+## 第 5 章 · 故障与工程复盘：`43 秒` 断连触发跨区切主分叉、复制延迟断链与 LWW 时钟漂移丢写
 
-> 说明：5.1 与 5.2 为公开事故复盘报告，细节以引用原文为准；5.3 结合 Roshi 工程文档分析的 LWW 时钟偏斜机理构造，场景与数字为示意。
+### 5.1 【公开事故】GitHub 2018 年 10 月 21 日事故：美东机房 `43 秒` 断连触发跨地域切主，MySQL 分叉致 `24 小时 11 分钟` 降级
 
-### 5.1 GitHub 2018 年 10 月 21 日事故：`43 秒` 跨洋网络分区引发双数据中心 MySQL 分叉与 `24 小时` 对账
+2018 年 10 月 21 日 22:52 UTC，GitHub 更换故障 100G 光传输设备的例行维护让美东网络枢纽与美东主数据中心断连 `43 s` [[18]](https://github.blog/news-insights/company-news/oct21-post-incident-analysis/)。分区期间，美西机房与美东公有云的 Orchestrator 节点组成多数派，把各集群主库切到美西；美东主库上有几秒写入尚未复制到美西，网络恢复后应用层立即向美西新主写入，两地各有对方没有的写入，无法安全切回美东。为保住美西已写入 30 多分钟的数据，GitHub 选择向前恢复：暂停 Webhook 投递与 Pages 构建，从远端备份恢复美东集群并等复制追平后切回美东，服务降级共 `24 小时 11 分钟`；美东未复制的写入（最繁忙的一个集群有 954 条）从 MySQL Binlog 中抽出另行分析，复盘发布时人工对账仍在进行 [[18]](https://github.blog/news-insights/company-news/oct21-post-incident-analysis/)。GitHub 的整改之一是调整 Orchestrator 配置，禁止跨地域提升主库 [[18]](https://github.blog/news-insights/company-news/oct21-post-incident-analysis/)；对多活系统而言，跨广域网不宜因秒级断连就直接自动切主，且需常备分叉日志提取与差异核销工具。
 
-2018 年 10 月 21 日，GitHub 美东至美西骨干链路发生持续 `43 s` 的网络分区 [[18]](https://github.blog/news-insights/company-news/oct21-post-incident-analysis/)。Orchestrator 判定美东主库失联后自动将美西备库晋升为新主开放写入；因跨洋异步复制存在数秒延迟，美东旧主残留未传出的已提交 Binlog（Webhook、Issue 与 Pages 构建记录），`43 s` 后网络恢复时两地已发生数据分叉。为避免静默丢弃用户提交，GitHub 主动降级陈旧读达 `24 小时 11 分钟`，从旧主 Binlog 捞出分叉记录编写定制对账脚本合并校验并重搭拓扑才恢复 [[18]](https://github.blog/news-insights/company-news/oct21-post-incident-analysis/)。教训很明确：跨广域网不宜靠几十秒心跳超时直接自动脏切 [[22]](https://blog.cloudflare.com/a-byzantine-failure-in-the-real-world/)，且需常备自动化分叉日志提取与差异核销工具。
+### 5.2 【公开事故】GitLab 2017 年 1 月 31 日数据库故障：写入洪峰拉大复制延迟与 WAL 清理断链
 
-### 5.2 GitLab 2017 年 1 月 31 日数据库故障：写入洪峰拉大复制延迟与 WAL 清理断链
+2017 年 1 月 31 日，GitLab PostgreSQL 主库遭遇垃圾流量与批量删除洪峰导致备库严重滞后，主库提前删除了备库仍需要的 WAL 段（当时 PostgreSQL 9.6 的目录名还是 `pg_xlog`）使同步断链，重搭期间误操作引发 `18 小时` 停机与约 `6 小时` 数据丢失 [[19]](https://about.gitlab.com/blog/postmortem-of-database-outage-of-january-31/)。在跨区逻辑 CDC 下 [[8]](https://www.postgresql.org/docs/16/logical-replication.html)，不设复制槽断网即丢 WAL，设槽不限容则下游僵死会写满主库磁盘；须将 WAL 实时归档对象存储（见 [DATA-05](./05-corruption-backup-pitr.md)）并设置 `max_slot_wal_keep_size` 上限。
 
-2017 年 1 月 31 日，GitLab PostgreSQL 主库遭遇垃圾流量与批量删除洪峰导致备库严重滞后，主库提前回收 `pg_wal` 使同步断链，重搭期间误操作引发 `18 小时` 停机与约 `6 小时` 数据丢失 [[19]](https://about.gitlab.com/blog/postmortem-of-database-outage-of-january-31/)。在跨区逻辑 CDC 下 [[8]](https://www.postgresql.org/docs/16/logical-replication.html)，不设复制槽断网即丢 WAL，设槽不限容则下游僵死会写满主库磁盘；须将 WAL 实时归档对象存储（见 [DATA-05](./05-corruption-backup-pitr.md)）并设置 `max_slot_wal_keep_size` 上限。
+### 5.3 【示意】跨区双写状态存储中的 NTP 时钟漂移与 LWW 静默覆写场景
 
-### 5.3 跨区双写状态存储中的 NTP 时钟漂移与 LWW 静默覆写场景
-
-正如 SoundCloud Roshi 工程文档对 LWW 时钟偏斜边界的剖析 [[13]](https://developers.soundcloud.com/blog/roshi-a-crdt-system-for-timestamped-events/)：在依赖客户端或节点物理时钟裁决的 LWW 双写存储中，一旦单台节点因 `ntpd` 异常使本地时钟超前（例如偏快 `1.2 s`），落入该节点的写入就会在此后 `1.2 s` 窗口内静默覆盖用户在时钟正常节点发起的后续取消关注或删购操作。根治须双管齐下：`chronyd` 控制时钟偏斜 `< 10 ms` 超限摘流 [[21]](https://chrony-project.org/doc/4.5/chronyc.html)，并将集合与计数表迁往基于因果标识或分槽向量的 `OR-Set` / `PN-Counter` [[3]](https://hal.science/inria-00555588/document)。
+SoundCloud Roshi 的 README 写明它假设客户端时间戳正确反映事件先后，时间戳不准会让某个客户端的值要么永远不出现、要么总是覆盖其他值 [[13]](https://github.com/soundcloud/roshi#correct-client-timestamps)。按这一机理构造的示意场景如下：在依赖客户端或节点物理时钟裁决的 LWW 双写存储中，一旦单台节点因 `ntpd` 异常使本地时钟超前（例如偏快 `1.2 s`），落入该节点的写入就会在此后 `1.2 s` 窗口内静默覆盖用户在时钟正常节点发起的后续取消关注或删购操作。根治须双管齐下：`chronyd` 控制时钟偏斜 `< 10 ms` 超限摘流 [[21]](https://chrony-project.org/doc/4.5/chronyc.html)，并将集合与计数表迁往基于因果标识或分槽向量的 `OR-Set` / `PN-Counter` [[3]](https://hal.science/inria-00555588/document)。
 
 ## 第 6 章 · Runbook：异地多活跨区跑偏、CDC 积压、冲突漂移与灾难逃逸 12 步应急清单
 
@@ -266,7 +264,7 @@ sync_diff_inspector --config=./reconcile_region_ab.toml
 
 - [ ] **1. 核查跨地域 SQL 穿回与归属一致性**：查代理指标 `cross_region_sql_total` 及 `performance_schema.threads`。阈值：`跨区 SQL > 0`。动作：对齐网关与存储代理 `uid_hash` 归属表版本号，阻断非本地域 VPC 写连接。
 - [ ] **2. 校验旧主 Fencing 纪元与只读锁**：在备单元执行 `SELECT @@global.super_read_only, @@global.read_only;` 并核对 `_sre_cell_ownership.epoch`。阈值：备库 `read_only = 1` 且无旧 `epoch` 残留写。动作：立即锁死 `super_read_only = ON` 并 `KILL` 旧会话，导出残留 Binlog 对账。
-- [ ] **3. 监控 CDC 延迟并联动切流熔断门禁**：查心跳表 `NOW(3) - heartbeat_src_ts`。阈值：延迟破 `5 s` 护栏。动作：自动熔断计划切流，拆解大事务并开启目标端 `WRITESET`（`16~32` 线程）并行回放。
+- [ ] **3. 监控 CDC 延迟并联动切流熔断门禁**：查心跳表 `NOW(3) - heartbeat_src_ts`。阈值：延迟破 `5 s` 护栏。动作：自动熔断计划切流，拆解大事务，源端设 `WRITESET` 依赖跟踪，目标端开 `16~32` 个并行回放线程。
 - [ ] **4. 复算洪峰积压排空耗时**：执行 `python3 tools/arith.py repl_lag <peak_tps> <apply_tps> <burst_min> <post_tps>`。阈值：排空耗时 `> 维护窗口`。动作：推迟非紧急切流，限流非核心批处理写入以扩大净追赶带宽。
 - [ ] **5. 守护 PG 逻辑复制槽磁盘水位**：查 `pg_replication_slots` 中 `pg_wal_lsn_diff`。阈值：滞留 WAL `> 32 GiB` 或盘满 `> 80%`。动作：锁死 `max_slot_wal_keep_size`；消费僵死超 `15 min` 时确认归档后删槽保主库。
 - [ ] **6. 截断双向 CDC 乒乓回环**：核对双区抽取 QPS 与业务 TPS 比值。阈值：回放事务再次进入反向抽取流。动作：核查 ClusterID 过滤规则（MySQL `_cdc_tx_origin` / PG `origin = none`）。
@@ -288,7 +286,7 @@ sync_diff_inspector --config=./reconcile_region_ab.toml
 
 [1] AWS Well-Architected Framework. Reducing Scope of Impact with Cell-Based Architecture (2023) [https://docs.aws.amazon.com/wellarchitected/latest/reducing-scope-of-impact-with-cell-based-architecture/reducing-scope-of-impact-with-cell-based-architecture.html](https://docs.aws.amazon.com/wellarchitected/latest/reducing-scope-of-impact-with-cell-based-architecture/reducing-scope-of-impact-with-cell-based-architecture.html)
 
-[2] James C. Corbett, Jeffrey Dean et al. Spanner: Google's Globally-Distributed Database (USENIX OSDI, 2012) [https://research.google/pubs/spanner-googles-globally-distributed-database/](https://research.google/pubs/spanner-googles-globally-distributed-database/)
+[2] James C. Corbett, Jeffrey Dean et al. Spanner: Google's Globally-Distributed Database (ACM Transactions on Computer Systems 31, 2013；初版发表于 USENIX OSDI 2012) [https://research.google/pubs/spanner-googles-globally-distributed-database/](https://research.google/pubs/spanner-googles-globally-distributed-database/)
 
 [3] Marc Shapiro, Nuno Preguiça, Carlos Baquero & Marek Zawirski. A Comprehensive Study of Convergent and Commutative Replicated Data Types (INRIA Research Report RR-7506, 2011) [https://hal.science/inria-00555588/document](https://hal.science/inria-00555588/document)
 
@@ -310,7 +308,7 @@ sync_diff_inspector --config=./reconcile_region_ab.toml
 
 [12] Redis Documentation. Active-Active Geo-Distribution (2024) [https://redis.io/docs/latest/operate/rs/databases/active-active/](https://redis.io/docs/latest/operate/rs/databases/active-active/)
 
-[13] Peter Bourgon. Roshi: A CRDT System for Timestamped Events (SoundCloud Developers Blog, 2014) [https://developers.soundcloud.com/blog/roshi-a-crdt-system-for-timestamped-events/](https://developers.soundcloud.com/blog/roshi-a-crdt-system-for-timestamped-events/)
+[13] SoundCloud. Roshi README: Correct client timestamps (GitHub) [https://github.com/soundcloud/roshi#correct-client-timestamps](https://github.com/soundcloud/roshi#correct-client-timestamps)
 
 [14] Hector Garcia-Molina & Kenneth Salem. Sagas (ACM SIGMOD, 1987) [https://dl.acm.org/doi/10.1145/38713.38742](https://dl.acm.org/doi/10.1145/38713.38742)
 
@@ -324,11 +322,11 @@ sync_diff_inspector --config=./reconcile_region_ab.toml
 
 [19] GitLab Team. Postmortem of Database Outage of January 31 (GitLab Blog, 2017) [https://about.gitlab.com/blog/postmortem-of-database-outage-of-january-31/](https://about.gitlab.com/blog/postmortem-of-database-outage-of-january-31/)
 
-[20] AWS Route 53 Documentation. What Is Amazon Route 53 Application Recovery Controller? (2024) [https://docs.aws.amazon.com/r53recovery/latest/dg/what-is-route53-recovery.html](https://docs.aws.amazon.com/r53recovery/latest/dg/what-is-route53-recovery.html)
+[20] AWS Documentation. What is ARC? - Amazon Application Recovery Controller (ARC) (2024) [https://docs.aws.amazon.com/r53recovery/latest/dg/what-is-route53-recovery.html](https://docs.aws.amazon.com/r53recovery/latest/dg/what-is-route53-recovery.html)
 
 [21] Chrony Project Documentation. chronyc Manual Page (v4.5, 2024) [https://chrony-project.org/doc/4.5/chronyc.html](https://chrony-project.org/doc/4.5/chronyc.html)
 
-[22] Chris Snook. A Byzantine Failure in the Real World (Cloudflare Blog, 2020) [https://blog.cloudflare.com/a-byzantine-failure-in-the-real-world/](https://blog.cloudflare.com/a-byzantine-failure-in-the-real-world/)
+[22] Tom Lianza & Chris Snook. A Byzantine Failure in the Real World (Cloudflare Blog, 2020-11-27) [https://blog.cloudflare.com/a-byzantine-failure-in-the-real-world/](https://blog.cloudflare.com/a-byzantine-failure-in-the-real-world/)
 
 ---
 

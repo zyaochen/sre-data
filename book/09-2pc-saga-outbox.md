@@ -8,11 +8,11 @@
 
 ## 导读 · 先给结论
 
-- **XA / 2PC 把单行吞吐压低 `20` 倍，协调者崩溃 `1800 s` 即可攒出 `2.15 GiB` 死元组**。两阶段提交 [[1]](https://doi.org/10.1007/3-540-08755-9_9) 与 X/Open XA [[2]](https://pubs.opengroup.org/onlinepubs/009680699/toc.pdf) 在 `PREPARE` 与 `COMMIT` 间存在同步阻塞窗：本地短事务刷盘 `2.0 ms`（单热行上限 `500.0 TPS`），跨服务 2PC 持锁 `40.0–45.0 ms` 时单热行降至 `25.0 TPS`；协调者失联 `1800 s`，孤立 Prepared 事务 [[6]](https://www.postgresql.org/docs/17/sql-prepare-transaction.html) 将热行锁在 `0 TPS`，并在 `5000 TPS` 实例堆积 `9,000,000` 死元组（`2.15 GiB`）。
+- **XA / 2PC 把单行吞吐压低 `20` 倍，协调者崩溃 `1800 s` 即可攒出 `2.15 GiB` 死元组**。两阶段提交 [[1]](https://doi.org/10.1007/3-540-08755-9_9) 与 X/Open XA [[2]](https://pubs.opengroup.org/onlinepubs/009680699/toc.pdf) 在 `PREPARE` 与 `COMMIT` 间存在同步阻塞窗：本地短事务刷盘 `2.0 ms`（单热行上限 `500.0 TPS`），跨服务 2PC 持锁 `40.0 ms` 时单热行降至 `25.0 TPS`（`45.0 ms` 全程持锁则为 `22.2 TPS`）；协调者失联 `1800 s`，孤立 Prepared 事务 [[6]](https://www.postgresql.org/docs/17/sql-prepare-transaction.html) 将热行锁在 `0 TPS`，并在 `5000 TPS` 实例堆积 `9,000,000` 死元组（`2.15 GiB`）。
 - **`2000 QPS`、`100` 连接池下，持锁从 `4.00 ms` 拉长至 `49.5 ms` 令总延迟上升 `23.3` 倍**。按 Little 定律 [[8]](https://doi.org/10.1287/opre.9.3.383) 与 Erlang-C 复算，`4.00 ms` 短事务仅占 `8.0%` 池容量（`8%`）；跨网抖动至 `49.5 ms`（利用率 `99.0%`）时排队升至 `43.70 ms`、总响应达 `93.20 ms`，触及 `50 ms` 即 `100%` 占满连接池。
-- **应用层双写存在丢单盲区，Transactional Outbox 借同库 WAL 将其收敛为单写**。业务表与 `outbox_events` 在同一 `4.00 ms` 本地事务共享单次 WAL 刷盘（`RPO = 0`）[[9]](https://microservices.io/patterns/data/transactional-outbox.html)，由 Debezium 尾随解析日志（`< 50 ms`）配 Kafka `acks=all` 与消费端 `event_id` 唯一键判重 [[10]](https://debezium.io/documentation/reference/stable/transformations/outbox-event-router.html)，实现端到端精确一次收敛。
-- **4 跳以上交易选持久化编排式 Saga，补齐 `PENDING` 语义锁与 TCC 空回滚墓碑**。事件编舞超 `3` 跳易成事件环路；状态机编排 [[13]](https://microservices.io/patterns/data/saga.html) 显式隔离中间态，TCC 则靠 `CANCELLED` 墓碑行拦截 `500 ms` 超时后 `680 ms` 晚到的乱序 `Try` 悬挂包 [[15]](https://seata.apache.org/docs/dev/mode/tcc-mode/)。
-- **写接口 `24 h` 幂等键与 `T+0`（`120 s` 窗口）+ `T+1`（`100%` 覆盖）对账是最后兜底**。按 `(tenant_id, idempotency_key)` 与 `SHA-256` 指纹分流并发（`409`）、篡改（`422`）与快照重放（`200`）[[17]](https://stripe.com/blog/idempotency)，叠加流批对账与差错自动冻结（容忍度 `0` 单）[[21]](https://shopify.engineering/building-resilient-payment-systems)，闭合异常缺口。
+- **应用层双写存在丢单盲区，Transactional Outbox 借同库 WAL 将其收敛为单写**。业务表与 `outbox_events` 在同一 `4.00 ms` 本地事务共享单次 WAL 刷盘（`RPO = 0`）[[9]](https://microservices.io/patterns/data/transactional-outbox.html)，由 Debezium 尾随解析日志（目标 `< 50 ms`）配 Kafka `acks=all` 与消费端 `event_id` 唯一键判重 [[10]](https://debezium.io/documentation/reference/stable/transformations/outbox-event-router.html)，实现端到端精确一次收敛。
+- **4 跳以上交易选持久化编排式 Saga，补齐 `PENDING` 语义锁与 TCC 空回滚墓碑**。事件编舞超 `3` 跳易成事件环路；状态机编排 [[13]](https://microservices.io/patterns/data/saga.html) 显式隔离中间态，TCC 则靠 `CANCELLED` 墓碑行拦截 `500 ms` 超时后 `680 ms` 晚到的乱序 `Try` 悬挂包 [[15]](https://seata.apache.org/blog/seata-tcc-fence/)。
+- **写接口 `24 h` 幂等键与 `T+0`（`120 s` 窗口）+ `T+1`（`100%` 覆盖）对账是最后兜底**。按 `(tenant_id, idempotency_key)` 与 `SHA-256` 指纹分流并发（`409`）、篡改（`422`）与快照重放（`200`）[[16]](https://brandur.org/idempotency-keys) [[18]](https://datatracker.ietf.org/doc/html/draft-ietf-httpapi-idempotency-key-header)，叠加流批对账 [[21]](https://shopify.engineering/building-resilient-payment-systems) 与差错自动冻结（容忍度 `0` 单，本文建议），闭合异常缺口。
 
 本文对应全书四个数据维度中的持久与事务（跨服务原子性拆解、WAL 同库发件、语义锁隔离与幂等状态机，衔接 [DATA-01](./01-btree-lsm-wal.md)、[DATA-02](./02-mvcc-locks-isolation.md)）与复制与共识（2PC 阻塞边界与多数派状态机协调对比，衔接 [DATA-06](./06-raft-paxos-quorum.md)、[DATA-07](./07-clock-lease-fencing.md)），同时受吞吐与放大（连接池排队过载与 CDC 槽位积压放大，见 [DATA-04](./04-pool-slowquery-overload.md)、[DATA-16](./16-kafka-pulsar-log-stream.md)）约束，并为分片与恢复层的分布式 SQL 两阶段提交优化与异地多活跨区对账打底（见 [DATA-12](./12-newsql-distributed-sql.md)、[DATA-13](./13-multi-region-data-reconcile.md)）。
 
@@ -42,10 +42,10 @@
 若 `TM` 在收齐 `VOTE_COMMIT` 后、广播裁决前崩溃失联，所有 Prepared 参与者全部进入孤立悬挂（`In-Doubt`）窗口 [[5]](https://dataintensive.net/) [[6]](https://www.postgresql.org/docs/17/sql-prepare-transaction.html)。Prepared 事务已与会话解耦，TCP 断开后行锁与快照水位继续持有，引发三重后果：
 
 - **热行吞吐归零（`0 TPS`）**：库存或主账户行排他锁被 `xid_01` 持有，后续同键更新全部阻塞在锁队列。
-- **钉住 `xmin` 引发全库膨胀**：PostgreSQL 未决 Prepared 事务卡住全局 `OldestXmin` [[6]](https://www.postgresql.org/docs/17/sql-prepare-transaction.html)，整实例所有表的死元组均无法被 `autovacuum` 回收（见 [DATA-02](./02-mvcc-locks-isolation.md)、[DATA-03](./03-compaction-gc-stall.md)）。
-- **阻塞 MDL 与复制**：MySQL 未决 `XA PREPARE` 同样持续占锁并阻塞在线 DDL 元数据锁与备份一致性位点 [[7]](https://dev.mysql.com/doc/refman/8.0/en/xa.html)。
+- **钉住 `xmin` 引发全库膨胀**：PostgreSQL 未决 Prepared 事务会卡住所在数据库的回收水位 [[6]](https://www.postgresql.org/docs/17/sql-prepare-transaction.html)，该库所有表（以及实例共享的系统表）里比它新的死元组都无法被 `autovacuum` 回收（见 [DATA-02](./02-mvcc-locks-isolation.md)、[DATA-03](./03-compaction-gc-stall.md)）。
+- **MySQL 同样悬挂**：MySQL 未决 `XA PREPARE` 事务要等显式 `XA COMMIT` 或 `XA ROLLBACK` 才结束（8.0.29 起默认 `xa_detach_on_prepare = ON`，与会话分离，可由任意连接收尾），悬挂期间同样持续占锁 [[7]](https://dev.mysql.com/doc/refman/8.0/en/xa.html)。
 
-### 1.2 2PC 三笔硬算术：热行上限跌 `20` 倍、死元组膨胀与连接池排队陡升
+### 1.2 【示意】2PC 三笔硬算术：热行上限跌 `20` 倍、死元组膨胀与连接池排队陡升
 
 用 `tools/arith.py` 对核心订单库做三组定量复算：
 
@@ -61,7 +61,7 @@ serial 25.0 TPS, group(x1) 25.0 TPS, WAL 0.01 MiB/s
 
 排他行锁拉长至 `40.0 ms` 后，单热行上限从 `500.0 TPS` 降至 `25.0 TPS`（降低 `20` 倍；若 `45.0 ms` 全程持锁则仅 `22.2 TPS`）。分布式 NewSQL 需把协调者状态放进 Raft/Paxos 共识组并做并行提交才能规避单点阻塞（见 [DATA-12](./12-newsql-distributed-sql.md)）。
 
-第二组：协调者失联 `1800 s` 的死元组膨胀。设协调者失联 `1800 s`，无关表维持 `5000 TPS` 更新（元组 `256 B`，基线 `50 GiB`）：
+第二组：协调者失联 `1800 s` 的死元组膨胀。设协调者失联 `1800 s`，同一数据库内的无关表维持 `5000 TPS` 更新（元组 `256 B`，基线 `50 GiB`）：
 
 ```bash
 $ python3 tools/arith.py mvcc_bloat 5000 1800 256 50
@@ -138,8 +138,8 @@ COMMIT;
 两行变更共享同一本地事务 ID 与单次 WAL `fsync`（见 [DATA-01](./01-btree-lsm-wal.md)）：刷盘前崩溃则同回滚，刷盘成功则同时持久化（`RPO = 0`）。高吞吐 Outbox 表需注意三条存储引擎约束：
 
 1. **主键用时间有序 `UUIDv7` 替代随机 UUIDv4**：避免随机插入打散 B+Tree 叶子页引发高频分裂与脏页刷盘。
-2. **不用 `UPDATE status='SENT'`，改用按天分区 `DROP PARTITION` 或逻辑日志消息**：`UPDATE` 会在 PG 制造死元组、在 MySQL 带来双倍写放大。生产按 `created_at` 建日分区只做纯追加 `INSERT`，保留 `3–7` 天后直接 `DROP TABLE outbox_events_YYYYMMDD` 秒级回收；或用 PG `pg_logical_emit_message(true, ...)` [[11]](https://www.postgresql.org/docs/17/logicaldecoding-explanation.html) / 同事务 `INSERT+DELETE` 让表体积恒为 `0` 而事件写入 WAL [[10]](https://debezium.io/documentation/reference/stable/transformations/outbox-event-router.html)。
-3. **Payload 控制在 `< 4 KiB`**：避免触发 TOAST / 溢出页与主库 WAL → CDC → Kafka 的 `3–4` 倍级联写放大 [[12]](https://kafka.apache.org/documentation/#semantics)。
+2. **不用 `UPDATE status='SENT'`，改用按天分区 `DROP PARTITION` 或逻辑日志消息**：`UPDATE` 会在 PG 制造死元组、在 MySQL 带来双倍写放大。生产按 `created_at` 建日分区只做纯追加 `INSERT`，保留 `3–7` 天后直接 `DROP TABLE outbox_events_YYYYMMDD` 秒级回收；或用 PG `pg_logical_emit_message(true, ...)` / 同事务 `INSERT+DELETE` 让表体积恒为 `0` 而事件写入 WAL [[10]](https://debezium.io/documentation/reference/stable/transformations/outbox-event-router.html)。
+3. **Payload 尽量控制在约 `2 kB` 以内**：PostgreSQL 行宽超过 `TOAST_TUPLE_THRESHOLD`（通常 `2 kB`）就会触发 TOAST 压缩或行外存储 [[23]](https://www.postgresql.org/docs/17/storage-toast.html)；同一份 Payload 还要依次写进主库 WAL、经 CDC 写入 Kafka，体积越大各环节写入量越大。
 
 ```sql
 -- PostgreSQL 生产级按天分区 Outbox 表结构范式
@@ -172,8 +172,8 @@ CREATE TABLE outbox_events_20261203 PARTITION OF outbox_events
 
 1. **同库原子写入（`4.00 ms`）**：上游服务在单次本地事务内同时更新 `orders` 业务表并写入 `outbox` 事件表。
 2. **单次 WAL 刷盘（`RPO = 0`）**：Redo / WAL 一次 `fsync` 落盘，业务变更与事件记录同事务同生共死。
-3. **CDC 日志捕获（`< 50 ms`）**：Debezium 通过 PostgreSQL 逻辑解码（`pgoutput`）或 MySQL Binlog 流式订阅，直接从 OS 页缓存热读刚刷下的日志段，免轮询零读放大，借助 Outbox Event Router 单消息转换（SMT）提取 `aggregate_id` 与 `payload` [[10]](https://debezium.io/documentation/reference/stable/transformations/outbox-event-router.html)，端到端捕获延迟稳定在 `< 50 ms`。
-4. **分区保序投递（至少一次）**：Debezium 开启幂等 Producer（`enable.idempotence=true`、`acks=all`、`min.insync.replicas=2`）[[12]](https://kafka.apache.org/documentation/#semantics)，以 `aggregate_id`（如 `order_id`）作为 Kafka Partition Key，确保同一订单的 `OrderCreated -> OrderPaid -> OrderCancelled` 严格按 WAL 提交顺序进入同一分区（见 [DATA-16](./16-kafka-pulsar-log-stream.md)）。
+3. **CDC 日志捕获（`< 50 ms`）**：Debezium 通过 PostgreSQL 逻辑解码（`pgoutput`）或 MySQL Binlog 流式订阅，直接从 OS 页缓存热读刚刷下的日志段，免轮询零读放大，借助 Outbox Event Router 单消息转换（SMT）提取 `aggregate_id` 与 `payload` [[10]](https://debezium.io/documentation/reference/stable/transformations/outbox-event-router.html)，捕获延迟目标设为 `< 50 ms`（本文设定的目标值，Debezium 文档没有给出延迟数字）。
+4. **分区保序投递（至少一次）**：Debezium 所在 Kafka Connect 的 Producer 开启幂等（`enable.idempotence=true`、`acks=all`），Topic 配 `min.insync.replicas=2`[[12]](https://kafka.apache.org/documentation/#semantics)，以 `aggregate_id`（如 `order_id`）作为 Kafka Partition Key，确保同一订单的 `OrderCreated -> OrderPaid -> OrderCancelled` 严格按 WAL 提交顺序进入同一分区（见 [DATA-16](./16-kafka-pulsar-log-stream.md)）。
 5. **消费幂等落库（精确一次）**：由于 Debezium 重启或 Kafka Rebalance 会重放位点最后一批消息（投递层语义为“至少一次”），下游消费者必须在同一个本地事务内先向 `inbox_processed_events(event_id PRIMARY KEY)` 执行唯一插入，再更新下游业务表：
 
 ```sql
@@ -214,7 +214,7 @@ WHERE slot_type = 'logical';
 
 ![跨服务协调选型：编排式 Saga 兼顾锁隔离与可观测](assets/09-2pc-saga-outbox/fig-06.svg)
 
-- **① XA / 2PC 两阶段提交**：跨网持锁 `45.0 ms` 将单热行上限压至 `25.0 TPS`（相对本地短事务降低 `20` 倍），协调者挂掉则全局阻塞，仅适合低频同机房遗留异构库迁移。
+- **① XA / 2PC 两阶段提交**：跨网持锁 `40.0 ms` 将单热行上限压至 `25.0 TPS`（若 `45.0 ms` 连接占用全程持锁则为 `22.2 TPS`）（相对本地短事务降低 `20` 倍），协调者挂掉则全局阻塞，仅适合低频同机房遗留异构库迁移。
 - **② 事件编舞（Choreography）**：各服务只管发本地 `4.00 ms` Outbox 事件（热行上限恢复 `500.0 TPS`）并互订下游事件，适合 `2–3` 个松耦合服务的简单通知（如注册后发欢迎信与送积分）。但一旦链路超过 `3` 跳，服务间易演化出环形事件依赖，超时重试与逆向补偿散落在五六个代码仓库中，线上卡单时较难定位停留在哪一步。
 - **③ 状态机编排（Orchestration，核心交易常用）**：由一个持久化的 Saga 编排器（自研状态表引擎或 Temporal 持久化工作流 [[22]](https://temporal.io/blog/compensating-actions-part-of-a-complete-breakfast-with-sagas)）维护全链路单表进度，驱动 `4.00 ms` 本地短事务与失败补偿（热行上限 `500.0 TPS`，热点账户还可做微批合并），适合 `4` 跳以上支付、履约与跨区转账。
 
@@ -222,21 +222,21 @@ Saga 缺失 ACID 中的“I（隔离性）”与三条工程护栏 [[13]](https:
 
 1. **语义锁（`PENDING` 显式中间态）**：$`T_1`$ 先将记录置为 `APPROVAL_PENDING` / `FROZEN_IN_SAGA` 并记录 `saga_id`；并发请求遇到 `PENDING` 标记时立即快返冲突或等待编排器释放。
 2. **交换律更新（Commutative Updates）**：加减款与库存增减一律写成带唯一 `step_id` 的相对增量指令，使正向扣减与逆向补偿即使与合法充值交错仍准确收敛。
-3. **支点事务（Pivot Transaction）排布**：前半段只放可补偿事务（锁券、预占库存），中间放决定成败的支点步（风控扣款），支点通过后只放可重试直至成功的步骤（发通知、开票），规避“支点已过却无法回滚”的困境 [[13]](https://microservices.io/patterns/data/saga.html) [[22]](https://temporal.io/blog/compensating-actions-part-of-a-complete-breakfast-with-sagas)。
+3. **支点事务（Pivot Transaction）排布**：前半段只放可补偿事务（锁券、预占库存），中间放决定成败的支点步（风控扣款），支点通过后只放可重试直至成功的步骤（发通知、开票），规避“支点已过却无法回滚”的困境（可补偿 / 支点 / 可重试三类步骤的划分见 Richardson《Microservices Patterns》第 4 章，[[13]](https://microservices.io/patterns/data/saga.html) 页面指向该章；补偿与正向步骤的排序可参考 [[22]](https://temporal.io/blog/compensating-actions-part-of-a-complete-breakfast-with-sagas)）。
 
 ## 第 4 章 · TCC 网络乱序防线与入口幂等协议：空回滚墓碑、晚到悬挂拦截与五分支状态机
 
-在额度预占、秒杀锁库等强隔离场景，常采用应用层两阶段补偿 TCC（Try-Confirm-Cancel） [[14]](https://dl.acm.org/doi/10.1145/2567948.2579221)：`Try` 预占冻结资源，全成功调 `Confirm` 核销，任一失败调 `Cancel` 解冻。但在包交换网络与 GC 停顿下，TCC 若不建分支控制表，上线易遇空回滚与晚到悬挂故障 [[15]](https://seata.apache.org/docs/dev/mode/tcc-mode/)。
+在额度预占、秒杀锁库等强隔离场景，常采用应用层两阶段补偿 TCC（Try-Confirm-Cancel） [[14]](https://dl.acm.org/doi/10.1145/2567948.2579221)：`Try` 预占冻结资源，全成功调 `Confirm` 核销，任一失败调 `Cancel` 解冻。但在包交换网络与 GC 停顿下，TCC 若不建分支控制表，上线易遇空回滚与晚到悬挂故障 [[15]](https://seata.apache.org/blog/seata-tcc-fence/)。
 
-### 4.1 `500 ms` 超时与 `680 ms` 慢包交错：用 `CANCELLED` 墓碑行闭合防悬挂
+### 4.1 【示意】`500 ms` 超时与 `680 ms` 慢包交错：用 `CANCELLED` 墓碑行闭合防悬挂
 
 复现跨可用区乱序时间线（横轴 `0` 至 `800 ms`，经 `100`、`300`、`500`、`680`、`800 ms` 刻度）：
 
 ![TCC 网络乱序诱发空回滚与晚到悬挂两条致命交错](assets/09-2pc-saga-outbox/fig-07.svg)
 
 1. **`0–500 ms` 等待超时**：`0 ms` 协调器发出 `Try`（超时阈值 `500 ms`）；慢包 `20 ms` 出发后因 Full GC 或重传滞留网络，协调器在 `500 ms` 判败并在 `500–560 ms` 下发 `Cancel`。
-2. **`520–550 ms` 空回滚**：`Cancel` 在 `520 ms` 抢先抵达参与者。此时库内尚无 `Try` 记录：若盲目解冻会凭空多加资金，若直接返回不留痕则会漏放后续慢包。正确动作是在 `tcc_fence_log` 原子插入状态为 `CANCELLED` 的墓碑行（`520–550 ms` 落盘）并返回成功 [[15]](https://seata.apache.org/docs/dev/mode/tcc-mode/)。
-3. **`680–740 ms` 防悬挂守卫**：迟到的慢包 `Try` 在 `680 ms` 抵达。因协调器早已结单，后续不会再发第二次 `Cancel`，一旦放行冻结就会造成资金长期锁住。依靠主键约束，`Try` 在 `680–740 ms` 尝试插入 `TRIED` 行时遇到 `CANCELLED` 墓碑触发冲突，当场回滚并拒绝冻结 [[15]](https://seata.apache.org/docs/dev/mode/tcc-mode/)：
+2. **`520–550 ms` 空回滚**：`Cancel` 在 `520 ms` 抢先抵达参与者。此时库内尚无 `Try` 记录：若盲目解冻会凭空多加资金，若直接返回不留痕则会漏放后续慢包。正确动作是在 `tcc_fence_log` 原子插入状态为 `CANCELLED` 的墓碑行（`520–550 ms` 落盘）并返回成功 [[15]](https://seata.apache.org/blog/seata-tcc-fence/)。
+3. **`680–740 ms` 防悬挂守卫**：迟到的慢包 `Try` 在 `680 ms` 抵达。因协调器早已结单，后续不会再发第二次 `Cancel`，一旦放行冻结就会造成资金长期锁住。依靠主键约束，`Try` 在 `680–740 ms` 尝试插入 `TRIED` 行时遇到 `CANCELLED` 墓碑触发冲突，当场回滚并拒绝冻结 [[15]](https://seata.apache.org/blog/seata-tcc-fence/)：
 
 ```sql
 -- TCC 参与者防空回滚、防晚到悬挂、防重复执行控制表（同业务库）
@@ -266,17 +266,15 @@ ON CONFLICT (xid, branch_id) DO NOTHING;
 
 1. **分支 1 · 首次请求（无记录）**：计算请求关键业务参数的规范化 `SHA-256` 指纹，向 `idempotency_records` 表原子 `INSERT` 状态为 `IN_FLIGHT` 的抢占行（默认保留 `24 h` TTL 窗口），随后推进编排与本地 Outbox 落库。
 2. **分支 2 · 并发重放（状态 = `IN_FLIGHT`，指纹一致）**：移动端弱网连点或网关超时发起的第 2 个并发请求命中 `(tenant_id, idempotency_key)` 唯一约束，且首请求尚未跑完；此时不阻塞等待占用连接池，直接快返 `409 Conflict`（附 `Retry-After: 1`），阻断双线程并发双扣 [[16]](https://brandur.org/idempotency-keys)。
-3. **分支 3 · 参数篡改（记录存在，`SHA-256` 指纹不同）**：客户端缺陷误将上一笔 `100` 元订单的 `Idempotency-Key` 复用到新一笔 `500` 元订单上；服务端比对 `request_hash` 不匹配，立即拒绝执行并返回 `422 Unprocessable`（HTTP `422 Unprocessable Content`）且记入审计告警 [[17]](https://stripe.com/blog/idempotency) [[18]](https://datatracker.ietf.org/doc/html/draft-ietf-httpapi-idempotency-key-header)。
+3. **分支 3 · 参数篡改（记录存在，`SHA-256` 指纹不同）**：客户端缺陷误将上一笔 `100` 元订单的 `Idempotency-Key` 复用到新一笔 `500` 元订单上；服务端比对 `request_hash` 不匹配，立即拒绝执行并返回 `422 Unprocessable`（HTTP `422 Unprocessable Content`）且记入审计告警（`422` 出自 IETF 草案；Brandur 的 Stripe 式参考实现对参数不一致返回 `409` [[16]](https://brandur.org/idempotency-keys)） [[18]](https://datatracker.ietf.org/doc/html/draft-ietf-httpapi-idempotency-key-header)。
 4. **分支 4 · 成功重放（状态 = `COMPLETED`，指纹一致）**：首请求其实早已成功提交，仅响应包在公网丢失；客户端重试命中 `COMPLETED` 行时，服务端零业务副作用，直接反序列化库内保存的原 HTTP 状态码与响应体快照返回 `200 OK`（原快照）。
 5. **分支 5 · 失败重试（状态 = `FAILED_RETRYABLE`）**：首请求在调用外部风控时遇瞬时 `503` 未产生不可逆副作用，异常处理器将其标记为 `FAILED_RETRYABLE`（附 `recovery_point` 断点）；下次重试通过 `CAS`（`UPDATE ... WHERE status = 'FAILED_RETRYABLE'`）安全接管并从断点续跑 [[16]](https://brandur.org/idempotency-keys)；而若 `IN_FLIGHT` 因进程崩溃超过 `60 s` 心跳租约未更新，则由后台恢复协程核查本地事务结果后收敛至 `COMPLETED` 或 `FAILED_RETRYABLE`。
 
 ## 第 5 章 · 流批双路实时对账与三起工程案例复盘
 
-> 说明：5.1 给出的流批对账算例与 SQL 为通用工程范式（参数为示意）；5.2（Stripe 幂等引擎、Airbnb Orpheus 防双付架构与 Uber 金融交易自动审计对账框架）均为公开技术报告，细节以引用原文为准。
-
 即便做齐了 Outbox、Saga、TCC 防悬挂与五分支幂等，线上依然可能出现应用代码算错折扣精度、人工订正脚本写漏分表、存储静默位翻转（见 [DATA-05](./05-corruption-backup-pitr.md)）或三方支付渠道异步通知漏发等绕过协议层的逻辑缺陷。因此，独立于业务交易代码运行的实时对账系统是跨服务一致性的最后一道防线 [[20]](https://web.archive.org/web/20240405143922/https://www.uber.com/blog/automated-audit-framework-for-internet-scale-financial-transactions/) [[21]](https://shopify.engineering/building-resilient-payment-systems)。
 
-### 5.1 `T+0`（`120 s` 飞行窗口）流式核对 + `T+1`（`100%` 覆盖）全量对账算术
+### 5.1 【示意】`T+0`（`120 s` 飞行窗口）流式核对 + `T+1`（`100%` 覆盖）全量对账算术
 
 生产级对账体系常采用流批双路互补架构，对核心资金与库存差错保持容忍度 `0` 单：
 
@@ -290,7 +288,7 @@ $ python3 tools/arith.py bloom 100000000 0.01
 9.59 bits/key, k=7 hashes, 114.3 MiB, actual FP 1.004%
 ```
 
-仅需 `114.3 MiB` 内存位图（每键 `9.59 bits`、`7` 个哈希函数），即可在单机秒级扫完 `1` 亿笔流水的存在性初筛，把需要跨库精确回查的可疑单量压缩 `99%`。
+仅需 `114.3 MiB` 内存位图（每键 `9.59 bits`、`7` 个哈希函数）即可为 `1` 亿笔流水建存在性摘要：判为不存在的键一定缺失，直接进入回查；但约 `1%` 的真实缺失单会被误判为存在而漏过初筛，这部分要靠 `T+1` 全量对账兜底。
 
 ```sql
 -- 小时级分片双端核对 SQL 范式：剔除最近 120 s 飞行窗口后，双向检出漏单、幽灵单与金额偏差
@@ -323,13 +321,13 @@ WHERE pay.order_id IS NULL
    OR ord.amount_cents <> pay.settled_cents;
 ```
 
-对账检出差错后的自动止损原则：一旦核实存在真实金额偏差或幽灵加款（容忍度 `0` 单），自动化处置动作只做冻结隔离（冻结异常账户提现权限、暂停受损发券通道），不应未经风控与双人审批运行“自动补钱 / 自动逆向扣款”脚本，以防从库复制延迟误报假阳性后触发错误的重复赔付 [[19]](https://web.archive.org/web/20230604015610/https://medium.com/airbnb-engineering/avoiding-double-payments-in-a-distributed-payments-system-2981f6b070bb) [[21]](https://shopify.engineering/building-resilient-payment-systems)。
+对账检出差错后的自动止损原则：一旦核实存在真实金额偏差或幽灵加款（容忍度 `0` 单），本文建议自动化处置动作只做冻结隔离（冻结异常账户提现权限、暂停受损发券通道），不运行未经风控与双人审批的“自动补钱 / 自动逆向扣款”脚本，以防从库复制延迟误报假阳性后触发错误的重复赔付；Airbnb 正因从库延迟可能让重试误判为未执行而重复付款，让幂等信息只读写主库，Shopify 则对能自动修复的差错先自动修复并记录异常、修不了的再由开发团队排查 [[19]](https://web.archive.org/web/20201101025931/https://medium.com/airbnb-engineering/avoiding-double-payments-in-a-distributed-payments-system-2981f6b070bb) [[21]](https://shopify.engineering/building-resilient-payment-systems)。
 
-### 5.2 三起工程架构复盘：Stripe、Airbnb 与 Uber
+### 5.2 【公开事故】三起工程架构复盘：Stripe、Airbnb 与 Uber
 
-1. **Stripe 幂等引擎与原子阶段恢复点** [[16]](https://brandur.org/idempotency-keys) [[17]](https://stripe.com/blog/idempotency)：移动端弱网在 `100 ms` 内重发 `POST /v1/charges` 时，若未在调卡组织前于 PostgreSQL 本地抢占 `Idempotency-Key`，双请求会同时穿过校验造成双扣。Stripe 将生命周期切为本地短事务保护的原子阶段，每步更新 `recovery_point` 并将外部 RPC 移出事务锁外，兼顾毫秒级持锁与崩溃断点续跑。
-2. **Airbnb 防双付中间层 Orpheus** [[19]](https://web.archive.org/web/20230604015610/https://medium.com/airbnb-engineering/avoiding-double-payments-in-a-distributed-payments-system-2981f6b070bb)：退改签服务遇 `504` 自动重试曾引发下游重复清算。Airbnb 拆开“RPC 前预检抢锁”与“RPC 后状态落盘”两段本地短事务，区分可重试网络异常与不可重试业务拒绝，并将幂等保留期对齐银行清算账单周期以防双付。
-3. **Uber 互联网级金融交易自动审计对账框架** [[20]](https://web.archive.org/web/20240405143922/https://www.uber.com/blog/automated-audit-framework-for-internet-scale-financial-transactions/)：面对亿级结算流水的异构服务与异步消息链路，Uber 将交易存储建成不可变追加流水表，配合无损 Kafka 审计事件采集与离线 Hive 每日重算双向核对，持续检出丢消息、乱序与精度偏差。
+1. **Stripe 幂等引擎与原子阶段恢复点** [[16]](https://brandur.org/idempotency-keys) [[17]](https://stripe.com/blog/idempotency)：Stripe API 对所有 `POST` 写接口接受 `Idempotency-Key` 请求头，网络出错后用同一个键重试，同一笔扣款只执行一次。原子阶段与 `recovery_point` 出自 Stripe 工程师 Brandur Leach 的 Postgres 参考实现（以演示应用 Rocket Rides 为例，不是 Stripe 内部系统的复盘）：请求生命周期切成由本地 ACID 事务保护的原子阶段，外部调用放在阶段之间，每完成一段记下 `recovery_point`，重试时从断点续跑；同一键的请求仍在执行时返回 `409`。
+2. **Airbnb 防双付中间层 Orpheus** [[19]](https://web.archive.org/web/20201101025931/https://medium.com/airbnb-engineering/avoiding-double-payments-in-a-distributed-payments-system-2981f6b070bb)：用户多次点击或客户端激进重试会让同一笔付款请求多次到达，可能造成竞态与重复付款。Airbnb 的 Orpheus 把请求拆成 Pre-RPC、RPC、Post-RPC 三段，Pre-RPC 与 Post-RPC 各包在一个本地数据库事务里、其中不做网络调用；每个请求先对幂等键行加锁拿到带过期时间的租约；`5XX` 类网络与基础设施异常按可重试处理，校验类 `4XX` 错误按不可重试处理；幂等信息只读写主库，避免从库延迟让重试误判为未执行。
+3. **Uber 互联网级金融交易自动审计对账框架** [[20]](https://web.archive.org/web/20240405143922/https://www.uber.com/blog/automated-audit-framework-for-internet-scale-financial-transactions/)：Uber 的财务计算服务每天处理超过 `10` 亿笔交易记录：交易写入不可变、仅追加的交易存储（自研 Schemaless），每写一笔就向安全、无损的 Kafka 主题发一条审计事件并落到 HDFS / Hive；每日批作业用另一套实现的重算函数复算当日数据，核对 Schemaless 中的交易与重算结果是否一致，及早发现规则库回归。
 
 ## 第 6 章 · Runbook：跨服务锁悬挂、CDC 积压、补偿卡死与对账差错 12 步应急清单
 
@@ -389,21 +387,23 @@ WHERE pay.order_id IS NULL
 
 [14] Guy Pardon & Cesare Pautasso. Atomic Distributed Transactions: a RESTful Design (WWW Companion, 2014) [https://dl.acm.org/doi/10.1145/2567948.2579221](https://dl.acm.org/doi/10.1145/2567948.2579221)
 
-[15] Apache Seata Project. Seata Documentation: TCC Mode (2024) [https://seata.apache.org/docs/dev/mode/tcc-mode/](https://seata.apache.org/docs/dev/mode/tcc-mode/)
+[15] Zhu Jinjun. Alibaba Seata Resolves Idempotence, Dangling, and Empty Rollback Issues in TCC Mode (Apache Seata Blog, 2022-06-25) [https://seata.apache.org/blog/seata-tcc-fence/](https://seata.apache.org/blog/seata-tcc-fence/)
 
 [16] Brandur Leach. Implementing Stripe-like Idempotency Keys in Postgres (2017) [https://brandur.org/idempotency-keys](https://brandur.org/idempotency-keys)
 
-[17] Stripe Engineering. Designing robust and predictable APIs with idempotency (Stripe Blog, 2017) [https://stripe.com/blog/idempotency](https://stripe.com/blog/idempotency)
+[17] Brandur Leach. Designing robust and predictable APIs with idempotency (Stripe Blog, 2017-02-22) [https://stripe.com/blog/idempotency](https://stripe.com/blog/idempotency)
 
-[18] IETF HTTP Working Group. The Idempotency-Key HTTP Header Field (draft-ietf-httpapi-idempotency-key-header, 2024) [https://datatracker.ietf.org/doc/html/draft-ietf-httpapi-idempotency-key-header](https://datatracker.ietf.org/doc/html/draft-ietf-httpapi-idempotency-key-header)
+[18] IETF HTTP Working Group. The Idempotency-Key HTTP Header Field (draft-ietf-httpapi-idempotency-key-header-09, 2026-11-21) [https://datatracker.ietf.org/doc/html/draft-ietf-httpapi-idempotency-key-header](https://datatracker.ietf.org/doc/html/draft-ietf-httpapi-idempotency-key-header)
 
-[19] Airbnb Engineering (Jonny Kong). Avoiding Double Payments in a Distributed Payments System (Airbnb Tech Blog, 2017; Wayback archive) [https://web.archive.org/web/20230604015610/https://medium.com/airbnb-engineering/avoiding-double-payments-in-a-distributed-payments-system-2981f6b070bb](https://web.archive.org/web/20230604015610/https://medium.com/airbnb-engineering/avoiding-double-payments-in-a-distributed-payments-system-2981f6b070bb)
+[19] Jon Chew & Ninad Khisti. Avoiding Double Payments in a Distributed Payments System (Airbnb Tech Blog, 2019-04-16; Wayback archive) [https://web.archive.org/web/20201101025931/https://medium.com/airbnb-engineering/avoiding-double-payments-in-a-distributed-payments-system-2981f6b070bb](https://web.archive.org/web/20201101025931/https://medium.com/airbnb-engineering/avoiding-double-payments-in-a-distributed-payments-system-2981f6b070bb)
 
-[20] Uber Engineering. Automated Audit Framework for Internet-Scale Financial Transactions (Uber Blog, 2021; Wayback archive) [https://web.archive.org/web/20240405143922/https://www.uber.com/blog/automated-audit-framework-for-internet-scale-financial-transactions/](https://web.archive.org/web/20240405143922/https://www.uber.com/blog/automated-audit-framework-for-internet-scale-financial-transactions/)
+[20] Uber Engineering. Automated Audit Framework for Internet-Scale Financial Transactions (Uber Blog, 2023-06-15; Wayback archive) [https://web.archive.org/web/20240405143922/https://www.uber.com/blog/automated-audit-framework-for-internet-scale-financial-transactions/](https://web.archive.org/web/20240405143922/https://www.uber.com/blog/automated-audit-framework-for-internet-scale-financial-transactions/)
 
-[21] Shopify Engineering. Building Resilient Payment Systems (Shopify Engineering Blog, 2021) [https://shopify.engineering/building-resilient-payment-systems](https://shopify.engineering/building-resilient-payment-systems)
+[21] Bart de Water. 10 Tips for Building Resilient Payment Systems (Shopify Engineering Blog, 2022-07-28) [https://shopify.engineering/building-resilient-payment-systems](https://shopify.engineering/building-resilient-payment-systems)
 
-[22] Temporal Technologies. Compensating Actions: Part of a Complete Breakfast with Sagas (Temporal Blog, 2024) [https://temporal.io/blog/compensating-actions-part-of-a-complete-breakfast-with-sagas](https://temporal.io/blog/compensating-actions-part-of-a-complete-breakfast-with-sagas)
+[22] Emily Fortuna (Temporal). Compensating Actions: Part of a Complete Breakfast with Sagas (Temporal Blog, 2023-05-02) [https://temporal.io/blog/compensating-actions-part-of-a-complete-breakfast-with-sagas](https://temporal.io/blog/compensating-actions-part-of-a-complete-breakfast-with-sagas)
+
+[23] PostgreSQL Global Development Group. PostgreSQL 17 Documentation: TOAST (2024) [https://www.postgresql.org/docs/17/storage-toast.html](https://www.postgresql.org/docs/17/storage-toast.html)
 
 ---
 

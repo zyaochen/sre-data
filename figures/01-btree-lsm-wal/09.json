@@ -31,7 +31,7 @@
         "sub": "Flush / Compaction",
         "tone": "base",
         "children": [
-          { "label": "查 L0 文件堆积阈值", "sub": "L0 >= 20 触发减速与停写" },
+          { "label": "查 L0 文件堆积阈值", "sub": "L0 ≥ 20 减速 · ≥ 36 停写" },
           { "label": "配齐 10 bits Bloom", "sub": "省掉 99% 不存在键读盘" }
         ]
       },

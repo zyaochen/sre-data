@@ -8,8 +8,8 @@
 
 ## 导读 · 先给结论
 
-- **偶数节点是容量反模式，`N=4` 比 `N=3` 多花 `33%` 硬件成本，容错停在 `1` 台且理论写可用率反降**。按 `tools/arith.py quorum`（`p = 99.9%`）复算：`N=3, W=2, R=2` 容忍 `1` 台故障，写可用率 `99.999700%`；`N=4, W=3, R=3` 仍只容忍 `1` 台故障（挂 `2` 台即停写），写可用率反跌至 `99.999401%`；升至 `N=5, W=3, R=3` 才容忍 `2` 台故障并达 `99.999999%` [[5]](https://dl.acm.org/doi/10.1145/800215.806583) [[10]](https://etcd.io/docs/v3.5/op-guide/configuration/)。
-- **跨两机房 `2-1` 摆位防不住大机房断电，跨三区 `2-2-1` 的提交延迟由“次近机房”决定**。双机房 `2-1` 在主机房断电后仅剩 `1/3` 无法选主；跨美西（`2 ms`）、美中（`35 ms`）、美东（`70 ms`）按 `2-2-1` 部署 `5` 副本时，美西主节点凑齐本地 `2` 票加美中 `1` 票（`3/5`）即在 `35 ms` 提交，且任一区中断仍保 `3` 票存活 [[13]](https://docs.cockroachlabs.com/docs/stable/multiregion-survival-goals) [[14]](https://research.google/pubs/spanner-googles-globally-distributed-database/)。
+- **偶数节点是容量反模式，`N=4` 比 `N=3` 多花 `33%` 硬件成本，容错停在 `1` 台且理论写可用率反降**。按 `tools/arith.py quorum`（`p = 99.9%`）复算：`N=3, W=2, R=2` 容忍 `1` 台故障，写可用率 `99.999700%`；`N=4, W=3, R=3` 仍只容忍 `1` 台故障（挂 `2` 台即停写），写可用率反跌至 `99.999401%`；升至 `N=5, W=3, R=3` 才容忍 `2` 台故障并达 `99.999999%` [[5]](https://dl.acm.org/doi/10.1145/800215.806583) [[22]](https://etcd.io/docs/v3.5/faq/)。
+- **跨两机房 `2-1` 摆位防不住大机房断电，跨三区 `2-2-1` 的提交延迟由“次近机房”决定**。双机房 `2-1` 在主机房断电后仅剩 `1/3` 无法选主；跨美西（`2 ms`）、美中（`35 ms`）、美东（`70 ms`）按 `2-2-1` 部署 `5` 副本时，美西主节点凑齐本地 `2` 票加美中 `1` 票（`3/5`）即在 `35 ms` 提交，且任一区中断仍保 `3` 票存活 [[13]](https://docs.cockroachlabs.com/docs/stable/multiregion-survival-goals) [[14]](https://cloud.google.com/spanner/docs/instance-configurations)。
 - **复制满多数派不等于已提交，Raft 不允许按副本计数直接提交旧任期日志**。在 Figure 8 序列中 [[3]](https://raft.github.io/raft.pdf)，旧条目 `(index=2, term=2)` 纵使推满 `3/5` 节点，若 `Term 4` 主节点崩溃前未提交本任期条目，持有 `(index=2, term=3)` 的节点仍可赢下 `Term 5` 并覆写全集群。新主上任需先提交一条本任期 `no-op` 空日志以间接锁定历史 [[4]](https://web.stanford.edu/~ouster/cgi-bin/papers/OngaroPhD.pdf)。
 - **裸读 Leader 内存无法保证线性一致，`ReadIndex` 用 `0` 磁盘写与 `1` 次轻量心跳 RTT 换无时钟假设强一致读**。旧主被隔离进少数派窗口期内直读内存会吐脏值 [[7]](https://dl.acm.org/doi/10.1145/78969.78972) [[18]](https://jepsen.io/analyses/etcd-3.4.3)。`ReadIndex` 记录 `commitIndex`、经一轮多数派心跳验主、待 `appliedIndex >= readIndex` 后返回，并支持 `Follower Read` 由从库就近分担读流量 [[9]](https://github.com/etcd-io/raft/blob/main/README.md) [[12]](https://docs.pingcap.com/tidb/stable/follower-read/)。
 - **生产应开启 `Pre-Vote` 与 `CheckQuorum`，不要一次性切入多节点成员配置**。单向断连孤岛若未开 `Pre-Vote` 会把任期空刷至 `104` 并在愈合时逼退 `Term 4` 现主 [[4]](https://web.stanford.edu/~ouster/cgi-bin/papers/OngaroPhD.pdf) [[17]](https://blog.cloudflare.com/a-byzantine-failure-in-the-real-world/)；`3` 扩 `5` 应先以无投票权 `Learner` 追快照，再拆成两次单节点 `ConfChange` 升格，阻断双多数派脑裂 [[3]](https://raft.github.io/raft.pdf) [[11]](https://etcd.io/docs/v3.5/learning/design-learner/)。
@@ -23,7 +23,7 @@
 | 第 1 章 · 法定人数与拓扑算术 | 为什么不建 `4` 节点或双机房共识组？跨三地延迟怎么算？ | 抽屉原理 $`R+W>N`$、二项可用率、`2-2-1` 拓扑 | `arith.py quorum`、Non-Voting 副本 |
 | 第 2 章 · 选主复制与 Figure 8 | 如何保证不裂双主、不丢已提交日志？旧任期日志为何不能直提？ | Term 逻辑时钟、日志匹配归纳、本任期 `no-op` | `raft_term`、`Probe/Replicate/Snapshot` |
 | 第 3 章 · 线性一致读路径 | 直读主节点为何会脏读？如何零刷盘且跨地域低延迟强一致读？ | Linearizability、`ReadIndex` 合并、`Follower Read` | `read_index_failed`、`committed - applied` |
-| 第 4 章 · 分区、Pre-Vote 与扩缩容 | 单向丢包为何引发切主？`3` 扩 `5` 如何防双主？桥接断连怎么破？ | `Pre-Vote`、`CheckQuorum`、`Learner`、主动禅让 | `--enable-prevote`、`member add --learner` |
+| 第 4 章 · 分区、Pre-Vote 与扩缩容 | 单向丢包为何引发切主？`3` 扩 `5` 如何防双主？桥接断连怎么破？ | `Pre-Vote`、`CheckQuorum`、`Learner`、主动禅让 | `--pre-vote`、`member add --learner` |
 | 第 5–6 章 · 案例复盘与 Runbook | 遇 Term 上涨、写挂起或读毛刺时，前 `5` 分钟如何定位止血？ | Cloudflare 部分分区复盘、Jepsen 验证、12 步清单 | `etcdctl endpoint status`、WAL 拆盘与限速 |
 
 ## 第 1 章 · 法定人数算术与跨机房摆位：为什么 `4` 节点比 `3` 节点更脆弱，双机房永远防不住整区断电
@@ -63,15 +63,15 @@ cfg=(5 2 2) -> eventual (overlap=0), fault tol W=3/R=3, write avail 100.000000%,
 ![4 节点集群比 3 节点多花硬件，容错不变且写可用性反降](assets/06-raft-paxos-quorum/fig-02.svg)
 
 1. **`N=3, W=2, R=2`（同城 `3 AZ` 标准共识组）**：`overlap=1`，写/读容错 `1 台 / 1 台`，主导故障项 $`\binom{3}{1} p q^2 \approx 2.997 \times 10^{-6}`$，理论写可用率 `99.999700%`。
-2. **`N=4, W=3, R=3`（偶数反模式）**：`overlap=2`，写/读容错仍为 `1 台 / 1 台`（挂 `2` 台即停写），但任坏 `2` 台的组合数从 $`\binom{3}{2} = 3`$ 翻倍至 $`\binom{4}{2} = 6`$，写可用率跌至 `99.999401%` [[10]](https://etcd.io/docs/v3.5/op-guide/configuration/)。若需第 `4` 节点做异地异步备份或只读分析，应配为无投票权 `Learner` [[11]](https://etcd.io/docs/v3.5/learning/design-learner/)。
-3. **`N=5, W=3, R=3`（跨区核心库）**：`overlap=1`，写/读容错升至 `2 台 / 2 台`，写可用率达 `99.999999%`。其核心运维价值在于变更维护期仍保留容错：滚动重启 `1` 台期间，`3` 节点集群处于零容错运行，而 `5` 节点集群在剩余 `4` 台中仍允许再死 `1` 台而不停写 [[10]](https://etcd.io/docs/v3.5/op-guide/configuration/)。
+2. **`N=4, W=3, R=3`（偶数反模式）**：`overlap=2`，写/读容错仍为 `1 台 / 1 台`（挂 `2` 台即停写），但任坏 `2` 台的组合数从 $`\binom{3}{2} = 3`$ 翻倍至 $`\binom{4}{2} = 6`$，写可用率跌至 `99.999401%` [[22]](https://etcd.io/docs/v3.5/faq/)。若需第 `4` 节点做异地异步备份或只读分析，应配为无投票权 `Learner` [[11]](https://etcd.io/docs/v3.5/learning/design-learner/)。
+3. **`N=5, W=3, R=3`（跨区核心库）**：`overlap=1`，写/读容错升至 `2 台 / 2 台`，写可用率达 `99.999999%`。其核心运维价值在于变更维护期仍保留容错：滚动重启 `1` 台期间，`3` 节点集群处于零容错运行，而 `5` 节点集群在剩余 `4` 台中仍允许再死 `1` 台而不停写 [[22]](https://etcd.io/docs/v3.5/faq/)。
 4. **`N=5, W=4, R=2` 与 `N=5, W=2, R=2`**：前者写可用率 `99.999002%`（容错 `1 台` / `3 台`），适合读多写少配置中心；后者 `overlap=0`（容错 `3 台 / 3 台`，表面可用率 `100.000000%`），丧失强一致，不可用于锁与元数据。从广义理论看，Howard 等人在 Flexible Paxos 中证明共识仅要求选主阶段法定人数 $`Q_1`$ 与日志复制阶段法定人数 $`Q_2`$ 满足跨阶段交集 $`Q_1 + Q_2 > N`$（而不强制复制阶段自身两两相交）[[8]](https://arxiv.org/abs/1608.06696)——这意味着 `N=4` 理论上可配 $`Q_2 = 2, Q_1 = 3`$ 换取 `2` 副本低延迟稳态写入，代价是切主恢复须凑齐 `3/4` 节点；但主流生产 Raft 引擎（`etcd`、`TiKV`、`CockroachDB`）为简化状态机与成员变更证明，统一对选主与复制强制采用对称多数派 $`\lfloor N/2 \rfloor + 1`$ [[9]](https://github.com/etcd-io/raft/blob/main/README.md)，故线上部署仍应坚持 `3` 或 `5` 奇数投票节点。
 
 ### 1.3 物理故障域与跨地域 RTT 定律：双机房 `2-1` 死局与三机房 `2-2-1` 次近区裁决
 
-一旦多副本共处同一机房供电网，共因故障便击穿独立性假设。在双机房 `2-1` 摆位下（`AZ1` 部署 `2` 副本含主，`AZ2` 仅剩 `1` 副本 `< 2`），只要主力 `AZ1` 整区断电，`AZ2` 的 `1/3` 无法凑够多数派而停写；强行单节点拉起会丢失仅落盘在 `AZ1` 的提交（`RPO > 0`）并埋下供电恢复后的分叉隐患。若企业仅有两个主力机房，应在第三处独立故障域部署纯投票见证节点（Witness）[[14]](https://research.google/pubs/spanner-googles-globally-distributed-database/) [[21]](https://zookeeper.apache.org/doc/r3.9.3/zookeeperInternals.html)。
+一旦多副本共处同一机房供电网，共因故障便击穿独立性假设。在双机房 `2-1` 摆位下（`AZ1` 部署 `2` 副本含主，`AZ2` 仅剩 `1` 副本 `< 2`），只要主力 `AZ1` 整区断电，`AZ2` 的 `1/3` 无法凑够多数派而停写；强行单节点拉起会丢失仅落盘在 `AZ1` 的提交（`RPO > 0`）并埋下供电恢复后的分叉隐患。若企业仅有两个主力机房，应在第三处独立故障域部署纯投票见证节点（Witness）[[14]](https://cloud.google.com/spanner/docs/instance-configurations) [[21]](https://zookeeper.apache.org/doc/r3.9.3/zookeeperInternals.html)。
 
-跨地域多活标准方案是 CockroachDB 与 Spanner 采用的三机房 `2-2-1` 五副本拓扑 [[13]](https://docs.cockroachlabs.com/docs/stable/multiregion-survival-goals) [[14]](https://research.google/pubs/spanner-googles-globally-distributed-database/)：
+跨地域多活标准方案是 CockroachDB 与 Spanner 采用的三机房 `2-2-1` 五副本拓扑 [[13]](https://docs.cockroachlabs.com/docs/stable/multiregion-survival-goals) [[14]](https://cloud.google.com/spanner/docs/instance-configurations)：
 
 ![跨 2 机房 2-1 摆位必败于大机房断电，3 机房 2-2-1 靠次近区定延迟](assets/06-raft-paxos-quorum/fig-03.svg)
 
@@ -87,7 +87,7 @@ Multi-Paxos 允许日志槽位带空洞乱序提交，成员变更与快照截�
 
 ### 2.1 FLP 不可能定理、Term 逻辑时钟与完备性投票过滤
 
-FLP 不可能定理指出 [[6]](https://dl.acm.org/doi/10.1145/3149.214121)：纯异步网络只要允许 `1` 个进程崩溃，不存在确定性算法能同时满足安全性（Safety）与活性（Liveness）。Raft 的工程底线是优先守住图 1 右侧的四大安全定理（`Election Safety` 每任期至多 `1` 主、`Leader Append-Only` 只追加不覆写、`Log Matching` 同位置同任期则前缀全同、`State Machine Safety` 同下标必执行相同命令），而靠随机超时（单机房典型 `150–300 ms`，etcd 默认 `[1000 ms, 2000 ms)` [[10]](https://etcd.io/docs/v3.5/op-guide/configuration/)）在网络恢复后恢复活性 [[3]](https://raft.github.io/raft.pdf)。
+FLP 不可能定理指出 [[6]](https://dl.acm.org/doi/10.1145/3149.214121)：纯异步网络只要允许 `1` 个进程崩溃，不存在确定性算法能同时满足安全性（Safety）与活性（Liveness）。Raft 的工程底线是优先守住论文图 3 列出的五条安全性质（`Election Safety` 每任期至多 `1` 主、`Leader Append-Only` 只追加不覆写、`Log Matching` 同位置同任期则前缀全同、`Leader Completeness` 已提交条目必出现在此后所有任期的主节点日志中、`State Machine Safety` 同下标必执行相同命令），而靠随机超时（单机房典型 `150–300 ms`，etcd 默认 `[1000 ms, 2000 ms)` [[10]](https://etcd.io/docs/v3.5/op-guide/configuration/)）在网络恢复后恢复活性 [[3]](https://raft.github.io/raft.pdf)。
 
 每次返回 RPC 前，节点必须按协议不变量将 `currentTerm`、`votedFor` 与 `log[]`（etcd 中合称 `HardState` 与 `Entries`）`fsync` 落盘 [[9]](https://github.com/etcd-io/raft/blob/main/README.md)。`Candidate` 拉票时，投票人对比自身末尾日志 $`(t_v, i_v)`$ 与候选人末尾日志 $`(t_c, i_c)`$，严格按先比任期、同任期再比下标过滤：
 
@@ -95,10 +95,10 @@ $$\text{UpToDate}(t_c, i_c;\; t_v, i_v) \iff (t_c > t_v) \;\lor\; (t_c = t_v \la
 
 ### 2.2 前缀一致性归纳、快速冲突回退与 etcd/raft 三态流控机
 
-`AppendEntries` 每次携带锚点 `(prevLogIndex, prevLogTerm)`：若 `Follower` 在该位置任期不匹配则拒收；若匹配，由数学归纳法保证从头至 `prevLogIndex` 的全部前缀与主节点逐字节一致 [[3]](https://raft.github.io/raft.pdf)，随后截断冲突脏尾部并追加新日志。为避免落后数万条日志时逐条回退耗费数十秒，`etcd-io/raft` 在拒绝包中返回 `ConflictTerm` 与 `ConflictIndex`，`1–2` 个 RTT 即可跨任期对齐分叉点，并用三态自动机管理每个副本的发送窗口 [[4]](https://web.stanford.edu/~ouster/cgi-bin/papers/OngaroPhD.pdf) [[9]](https://github.com/etcd-io/raft/blob/main/README.md)：
+`AppendEntries` 每次携带锚点 `(prevLogIndex, prevLogTerm)`：若 `Follower` 在该位置任期不匹配则拒收；若匹配，由数学归纳法保证从头至 `prevLogIndex` 的全部前缀与主节点逐字节一致 [[3]](https://raft.github.io/raft.pdf)，随后截断冲突脏尾部并追加新日志。为避免落后数万条日志时逐条回退耗费数十秒，`etcd-io/raft` 在拒绝的 `MsgAppResp` 中返回 `RejectHint`（建议回退到的下标）与该下标处的 `LogTerm`，`1–2` 个 RTT 即可跨任期对齐分叉点，并用三态自动机管理每个副本的发送窗口 [[4]](https://web.stanford.edu/~ouster/cgi-bin/papers/OngaroPhD.pdf) [[9]](https://github.com/etcd-io/raft/blob/main/README.md)：
 
 - **`ProgressStateProbe`（探测态）**：初上任或刚遇拒收时每心跳周期仅发 `1` 条探测包，防盲目灌流；
-- **`ProgressStateReplicate`（流水线态）**：探测通过后并发推送最多 `MaxInflightMsgs = 256` 批日志（每批上限 `1 MiB`）跑满跨 AZ 带宽。在 `etcd-io/raft` 的 `Ready -> Advance()` 事件循环中，Leader 将网络广播 `Messages` 与本地 `HardState + Entries` 的 `WAL` `fsync` 并行发起（省去主节点等本地落盘后再发包的串行延迟），而 `Follower` 须先完成本地 `WAL` `fsync` 才可回复 `MsgAppResp`；已达成多数派的 `CommittedEntries` 则交由独立状态机协程异步消费（Apply），避免底层 KV 引擎写入阻塞共识心跳 [[9]](https://github.com/etcd-io/raft/blob/main/README.md)；
+- **`ProgressStateReplicate`（流水线态）**：探测通过后并发推送多条在途复制消息跑满跨 AZ 带宽（etcd 服务端配置 `MaxInflightMsgs = 512`、`MaxSizePerMsg = 1 MiB`；`256` 只是 raft 库 README 示例里的值，示例中单条上限为 `4096` 字节）。在 `etcd-io/raft` 的 `Ready -> Advance()` 事件循环中，Leader 将网络广播 `Messages` 与本地 `HardState + Entries` 的 `WAL` `fsync` 并行发起（省去主节点等本地落盘后再发包的串行延迟），而 `Follower` 须先完成本地 `WAL` `fsync` 才可回复 `MsgAppResp`；已达成多数派的 `CommittedEntries` 则交由独立状态机协程异步消费（Apply），避免底层 KV 引擎写入阻塞共识心跳 [[9]](https://github.com/etcd-io/raft/blob/main/README.md)；
 - **`ProgressStateSnapshot`（快照态）**：当落后节点所需的 `nextIndex` 已被日志压缩回收时，改走 `InstallSnapshot` 推送全量快照，落盘后再回 `Probe` 追增量。若未给数 `GiB` 快照限速，容易打满网卡挤丢心跳。
 
 ### 2.3 Raft Figure 8 幽灵覆写陷阱：为什么不能按副本计数直接提交旧任期日志
@@ -128,13 +128,13 @@ Ongaro 博士论文 §6.4 梳理了三条线性一致读演进路径 [[4]](https
 
 ![ReadIndex 用一次心跳多数派换无时钟假设的线性一致读](assets/06-raft-paxos-quorum/fig-05.svg)
 
-- **① `Log Read`（走日志）**：读请求同写请求追加进 Raft 日志、落盘 `WAL` 并经 `1` 次日志复制 RTT 提交。虽零物理时钟假设，但每次读都触发磁盘写入（写放大高），已被现代引擎淘汰 [[9]](https://github.com/etcd-io/raft/blob/main/README.md)。
-- **② `ReadIndex`（心跳屏障读，etcd / TiKV 默认方案）**：跳过日志落盘（`0` 磁盘写），仅靠 `1` 次轻量心跳 RTT 实现零物理时钟假设的线性一致读 [[4]](https://web.stanford.edu/~ouster/cgi-bin/papers/OngaroPhD.pdf) [[9]](https://github.com/etcd-io/raft/blob/main/README.md)：
+- **① `Log Read`（走日志）**：读请求同写请求追加进 Raft 日志、落盘 `WAL` 并经 `1` 次日志复制 RTT 提交。虽零物理时钟假设，但每次读都触发磁盘写入（写放大高），etcd/raft 改为提供下面两种绕过日志的读路径 [[9]](https://github.com/etcd-io/raft/blob/main/README.md)。
+- **② `ReadIndex`（心跳屏障读，etcd 线性一致读的默认方案；TiKV 主副本默认改用下文的 Lease Read，Follower Read 才走 ReadIndex [[25]](https://tikv.org/blog/lease-read/)）**：跳过日志落盘（`0` 磁盘写），仅靠 `1` 次轻量心跳 RTT 实现零物理时钟假设的线性一致读 [[4]](https://web.stanford.edu/~ouster/cgi-bin/papers/OngaroPhD.pdf) [[9]](https://github.com/etcd-io/raft/blob/main/README.md)：
   1. 若 Leader 在当前 `Term` 尚未提交过日志，先等上任 `no-op` 提交——按 Raft §5.4.2，新主刚当选时虽包含全部已提交条目，但尚无法区分旧任期尾部哪些条目已达多数派，唯有本任期 `no-op` 落盘提交将 `commitIndex` 推过上任起点后，水位才具备确定上界；
   2. 快照记录当前 `commitIndex` 作为本次读取水位 `readIndex`；
   3. 广播携带唯一标识 `rctx` 的轻量心跳 `MsgHeartbeat`，收齐 $`\lfloor N/2 \rfloor + 1`$ 响应即证明记录水位瞬间自己仍是合法主；
   4. 等待本地状态机异步消费追平 `appliedIndex >= readIndex`，再查本地存储返回。
-- **③ `LeaseRead`（租约读）**：在选举超时衍生的物理时间租约内省去网络往返（`0` 磁盘写 + `0` 网络 RTT）直读主内存 [[4]](https://web.stanford.edu/~ouster/cgi-bin/papers/OngaroPhD.pdf) [[20]](https://developer.hashicorp.com/consul/docs/concept/consensus)。但它依赖物理晶振漂移与 JVM/Go GC 停顿有界，一旦超售虚机卡顿或 GC 越界即发生脏读（精确误差算式见 `07` 篇 [DATA-07](./07-clock-lease-fencing.md)）。
+- **③ `LeaseRead`（租约读）**：在选举超时衍生的物理时间租约内省去网络往返（`0` 磁盘写 + `0` 网络 RTT）直读主内存 [[4]](https://web.stanford.edu/~ouster/cgi-bin/papers/OngaroPhD.pdf) [[20]](https://developer.hashicorp.com/consul/docs/concept/consistency)。但它依赖物理晶振漂移与 JVM/Go GC 停顿有界，一旦超售虚机卡顿或 GC 越界即发生脏读（精确误差算式见 `07` 篇 [DATA-07](./07-clock-lease-fencing.md)）。
 
 面对万级读并发，etcd 与 TiKV 通过 `ReadIndex` 批量合并（Batching）让同一心跳 RTT 窗口内到达的数百个读请求共享同一个 `rctx` 与单轮心跳 [[9]](https://github.com/etcd-io/raft/blob/main/README.md) [[12]](https://docs.pingcap.com/tidb/stable/follower-read/)。线上需重点监控第 4 步等待开销：一旦底层 LSM Compaction 停顿（见 [DATA-03](./03-compaction-gc-stall.md)）令 `committed - applied > 5000`，即便心跳仅 `1 ms`，客户端强一致读尾延迟也会升至数百毫秒：
 
@@ -152,7 +152,7 @@ $ etcdctl --endpoints=10.0.1.11:2379,10.0.2.12:2379,10.0.3.13:2379 endpoint stat
 
 ### 3.3 `Follower Read`（从库强一致读）：卸载主库 CPU 与跨地域读 RTT
 
-`ReadIndex` 将“验主取水位”与“扫描数据”解耦，直接支撑了 `Follower Read`（从库线性一致读） [[12]](https://docs.pingcap.com/tidb/stable/follower-read/) [[13]](https://docs.cockroachlabs.com/docs/stable/multiregion-survival-goals)：客户端请求同 AZ 就近 `Follower`，`Follower` 向远端 `Leader` 发轻量 `MsgReadIndex` 拿回 `8 B` 整数 `readIndex`（在 `TiKV` 中若 `Leader` 本地租约仍处于有效窗口内，可直接返回 `commitIndex` 而省去再向各节点广播心跳的开销），在本地等待 `appliedIndex >= readIndex` 后直接扫描本地 RocksDB 返回数 `MiB` 结果。这既把解压与序列化 CPU 均摊到全部副本，又免去了跨美西—美东（RTT `70 ms`）回传大体积业务载荷；对容忍秒级延迟的查询则可显式启用本地 Stale Read [[12]](https://docs.pingcap.com/tidb/stable/follower-read/)。
+`ReadIndex` 将“验主取水位”与“扫描数据”解耦，直接支撑了 `Follower Read`（从库线性一致读） [[12]](https://docs.pingcap.com/tidb/stable/follower-read/)：客户端请求同 AZ 就近 `Follower`，`Follower` 向远端 `Leader` 发轻量 `MsgReadIndex` 拿回 `8 B` 整数 `readIndex`（在 `TiKV` 中若 `Leader` 本地租约仍处于有效窗口内，可直接返回 `commitIndex` 而省去再向各节点广播心跳的开销），在本地等待 `appliedIndex >= readIndex` 后直接扫描本地 RocksDB 返回数 `MiB` 结果。这既把解压与序列化 CPU 均摊到全部副本，又免去了跨美西—美东（RTT `70 ms`）回传大体积业务载荷；对容忍秒级延迟的查询则可显式启用本地 Stale Read [[12]](https://docs.pingcap.com/tidb/stable/follower-read/)。
 
 ## 第 4 章 · 网络分区、Pre-Vote 与成员变更：单向丢包刷高任期、桥接活锁与双多数派脑裂
 
@@ -169,43 +169,41 @@ $ etcdctl --endpoints=10.0.1.11:2379,10.0.2.12:2379,10.0.3.13:2379 endpoint stat
 
 ### 4.2 成员变更陷阱：为什么 `3` 扩 `5` 一次切全集易裂双主，应走 `Learner` + 单步变更
 
-将 `3` 节点扩至 `5` 节点时，若直接广播 `5` 节点全集配置，配置传播时间差内会出现 `S1, S2` 按旧配置凑够 `2/3` 选主、同时 `S3, S4, S5` 按新配置凑够 `3/5` 选主——裂出两个互不相交的多数派造成双主脑裂 [[3]](https://raft.github.io/raft.pdf) [[19]](https://jepsen.io/analyses/mongodb-3-4-0-rc3)：
+将 `3` 节点扩至 `5` 节点时，若直接广播 `5` 节点全集配置，配置传播时间差内会出现 `S1, S2` 按旧配置凑够 `2/3` 选主、同时 `S3, S4, S5` 按新配置凑够 `3/5` 选主——裂出两个互不相交的多数派造成双主脑裂 [[3]](https://raft.github.io/raft.pdf)：
 
 ![成员变更一次切入多节点会裂出两个互不相交的多数派](assets/06-raft-paxos-quorum/fig-07.svg)
 
-安全扩缩容应走联合共识（Joint Consensus $`C_{\text{old,new}}`$）或单步成员变更（每次仅增删 `1` 个投票节点） [[3]](https://raft.github.io/raft.pdf) [[4]](https://web.stanford.edu/~ouster/cgi-bin/papers/OngaroPhD.pdf)：单步从 `3` 扩 `4` 时，旧多数派 `2/3` 与新多数派 `3/4` 加和 $`2 + 3 = 5 > 4`$ 必有交集。同时为防止空盘新节点拉快照期间拖大法定分母，应先以无投票权 `Learner` 加入 `S4`，待日志差距 `< 10 MiB` 后单步 `ConfChange` 升格为 `Voter`，提交落盘后再同理升格第 `5` 节点 `S5` [[11]](https://etcd.io/docs/v3.5/learning/design-learner/)：
+安全扩缩容应走联合共识（Joint Consensus $`C_{\text{old,new}}`$）或单步成员变更（每次仅增删 `1` 个投票节点） [[3]](https://raft.github.io/raft.pdf) [[4]](https://web.stanford.edu/~ouster/cgi-bin/papers/OngaroPhD.pdf)：单步从 `3` 扩 `4` 时，旧多数派 `2/3` 与新多数派 `3/4` 加和 $`2 + 3 = 5 > 4`$ 必有交集。同时为防止空盘新节点拉快照期间拖大法定分母，应先以无投票权 `Learner` 加入 `S4`，待其已匹配的日志下标追到 Leader 的 `90%` 以上（etcd `member promote` 的内置校验，未达标会被拒绝）后单步 `ConfChange` 升格为 `Voter`，提交落盘后再同理升格第 `5` 节点 `S5` [[11]](https://etcd.io/docs/v3.5/learning/design-learner/)：
 
 ```bash
 # 第一步：S4 以无投票权 Learner 加入追赶快照，不影响原 2/3 法定人数
 $ etcdctl member add s4 --peer-urls=https://10.0.4.14:2380 --learner
-# 第二步：核验 S4 的 RAFT APPLIED INDEX 追近 Leader（差距 < 10 MiB）后单步升格 Voter
+# 第二步：S4 匹配下标追到 Leader 的 90% 以上后单步升格 Voter（未达标时 etcd 拒绝 promote）
 $ etcdctl member promote 3a57933972cb5131
 # 第三步：待 4 节点配置提交稳定后，再重复 add --learner 与 promote 扩容 S5
 ```
 
 ### 4.3 不对称部分分区（Partial Partition）与桥接拓扑连环抢主活锁
 
-Alquraan 等人（OSDI 2018）统计 `136` 起云上分区事故指出 [[15]](https://www.usenix.org/conference/osdi18/presentation/alquraan)，非传递性的部分网络分区高频出现：`节点 A`（原主）通 `桥接节点 B`、`桥接节点 B` 通 `节点 C`（挑战者），唯独 `A` 与 `C` 链路全断：
+Alquraan 等人（OSDI 2018）分析了 `25` 个分布式系统中由网络分区引发的 `136` 个故障 [[15]](https://www.usenix.org/conference/osdi18/presentation/alquraan)，其中 `29%` 由非传递性的部分网络分区引发：`节点 A`（原主）通 `桥接节点 B`、`桥接节点 B` 通 `节点 C`（挑战者），唯独 `A` 与 `C` 链路全断：
 
 ![不对称分区 A 通 B、B 通 C、A 断 C 会触发连环抢主活锁](assets/06-raft-paxos-quorum/fig-08.svg)
 
-若无租约拒票护栏，`C` 收不到 `A` 心跳便涨 Term 拉走 `B` 选票凑够 `2/3` 多数派抢主；紧接着沦为从节点的 `A` 也收不到 `C` 心跳，1 秒后超时反抢 `B` 夺回主权——两者围绕 `B` 陷入乒乓抢主活锁，写吞吐下降超 `90%` [[16]](https://doi.org/10.1145/3447851.3458739)。破局靠双保险：一是开启 `Pre-Vote` 租约拒票（`B` 见原主 `A` 心跳存活直接拒投 `C`）；二是若主落在半断连节点上，通过 `Leader Transfer`（`etcdctl move-leader`）主动将主权禅让全连通节点 `B`，使 `B` 同时维持对 `A` 与 `C` 的心跳 [[4]](https://web.stanford.edu/~ouster/cgi-bin/papers/OngaroPhD.pdf) [[16]](https://doi.org/10.1145/3447851.3458739) [[22]](https://www.usenix.org/conference/osdi20/presentation/balakrishnan)。
+若无租约拒票护栏，`C` 收不到 `A` 心跳便涨 Term 拉走 `B` 选票凑够 `2/3` 多数派抢主；紧接着沦为从节点的 `A` 也收不到 `C` 心跳，1 秒后超时反抢 `B` 夺回主权——两者围绕 `B` 陷入乒乓抢主活锁。Jensen 等人在仿真中发现，etcd 的 Follower 侧 `CheckQuorum` 会忽略此类选举请求，部分分区期间并不切主，但发往断连节点的约三分之一请求被显著延迟；反复切主要在间歇性全隔离下才复现 [[16]](https://doi.org/10.1145/3447851.3458739)。破局靠双保险：一是开启 `Pre-Vote` 租约拒票（`B` 见原主 `A` 心跳存活直接拒投 `C`）；二是若主落在半断连节点上，通过 `Leader Transfer`（`etcdctl move-leader`）主动将主权禅让全连通节点 `B`，使 `B` 同时维持对 `A` 与 `C` 的心跳 [[4]](https://web.stanford.edu/~ouster/cgi-bin/papers/OngaroPhD.pdf) [[16]](https://doi.org/10.1145/3447851.3458739)。
 
 ## 第 5 章 · 三起共识分区与慢盘切主故障复盘
 
-> 说明：5.1（2020 年 11 月 2 日 Cloudflare 交换机局部故障与 etcd 选主级联复盘）与 5.2（Jepsen 对 MongoDB 3.2.6–3.4.0-rc3 及 etcd 3.4.3 的一致性测试报告）为公开披露报告，细节以引用原文为准；5.3 按 etcd 与 TiKV 运维文档描述的机制构造，场景与数字为示意。
+### 5.1 【公开事故】Cloudflare 2020 年 11 月 2 日控制面 `6` 小时故障：交换机局部断连诱发的 Raft 选主级联
 
-### 5.1 Cloudflare 2020 年 11 月 2 日控制面 `6` 小时故障：交换机局部断连诱发的 Raft 选主级联
+2020 年 11 月 2 日 `14:43 UTC`，Cloudflare 核心数据中心一台交换机发生持续约 `6` 分钟的局部转发异常，令供数据库集群管理系统做成员发现与协调的 `3` 节点 etcd 集群陷入 `node 1` 与 `node 3` 互不相通、而桥接节点 `node 2` 同时连通两端的非对称部分分区 [[17]](https://blog.cloudflare.com/a-byzantine-failure-in-the-real-world/)。node 1 反复发起选举并投给自己，node 2 则持续投给仍能连通的 node 3，选票打平、始终选不出 node 1 能连通的主，etcd 在交换机恢复前一直只读（复盘没有交代 etcd 版本与 Pre-Vote 配置）；两个数据库集群因 etcd 只读而无法报告主库健康，自动把同步副本提升为新主；集群管理系统的一个缺陷要求提升后重建全部副本，负责 API 与控制台认证的数据库主库失去分担读流量的副本而过载，造成控制面 API 与控制台持续受损约 `6` 小时 `33` 分钟（`21:20 UTC` 首个副本重建完成、性能恢复）[[17]](https://blog.cloudflare.com/a-byzantine-failure-in-the-real-world/)。Jensen 等人用仿真复现后认为，etcd v3.4 起可用但默认关闭的 `Pre-Vote` 很可能避免这次中断，该选项在 v3.5 改为默认开启 [[16]](https://doi.org/10.1145/3447851.3458739)。
 
-2020 年 11 月 2 日 `14:43 UTC`，Cloudflare 核心数据中心一台交换机发生持续约 `6` 分钟的局部转发异常，令承载数据库高可用协调（Stolon）的 `3` 节点 etcd 集群陷入 `node 1` 与 `node 3` 互不相通、而桥接节点 `node 2` 同时连通两端的非对称部分分区 [[17]](https://blog.cloudflare.com/a-byzantine-failure-in-the-real-world/)。因当时运行的 etcd 版本未启用 `--enable-prevote=true`，断连节点不断递增 Term 发起重选并打断现主写入，导致 etcd 在故障窗口内无法写入租约状态；下游 Stolon 协调器误判原 PostgreSQL 主库失联而触发主备切换，并将原只读副本摘除进入耗时的全量基础备份重建，进而压垮认证与控制面数据库，造成控制面 API 与控制台持续受损约 `6` 小时 `33` 分钟（至 `21:20 UTC` 完全恢复），直接推动社区与生产环境默认启用 `Pre-Vote` [[16]](https://doi.org/10.1145/3447851.3458739) [[17]](https://blog.cloudflare.com/a-byzantine-failure-in-the-real-world/)。
+### 5.2 【公开事件·审计报告】Jepsen 对 MongoDB 3.4.0-rc3 共识回滚与 etcd 3.4.3 线性一致读的验证
 
-### 5.2 Jepsen 对 MongoDB 3.2.6–3.4.0-rc3 共识回滚与 etcd v3.4 线性一致读的验证
+Jepsen 在对 MongoDB `3.4.0-rc3` 的一致性测试中（v1 协议缺陷波及 `3.2.11` 与 `3.4.0-rc4` 及更早版本）验证了偏离 Raft 任期比较与本任期提交规则的后果 [[19]](https://jepsen.io/analyses/mongodb-3-4-0-rc3)：旧版 `v0` 复制协议依赖物理时钟生成选举 ID，而引入类 Raft `Term` 的 `v1` 协议在 `3.2.12` / `3.4.0` 修复前仍有沿用 v0 时间戳假设的实现缺陷（主节点只确认自己仍是主而不核对任期、旧主收到心跳即推进提交点、从节点选同步源时忽略任期只比时间戳），导致在隔离主节点并拨快其时钟的故障注入下即便客户端指定 `w: "majority"`，仍有已确认写入在切主后被回滚丢弃 [[19]](https://jepsen.io/analyses/mongodb-3-4-0-rc3)。而在 `etcd v3.4.3` 验证中，Jepsen 在分区、进程暂停、崩溃、时钟偏移与成员变更下只观察到严格可串行化的键值读写，同时指出 etcd 锁即使在无故障的健康集群里也不能保证互斥，受保护的资源应校验以锁键修订号充当的单调 Fencing Token（见 [DATA-07](./07-clock-lease-fencing.md)） [[18]](https://jepsen.io/analyses/etcd-3.4.3)。
 
-Jepsen 在对 MongoDB `3.2.6` 至 `3.4.0-rc3` 的一致性测试中验证了偏离 Raft 任期比较与本任期提交规则的后果 [[19]](https://jepsen.io/analyses/mongodb-3-4-0-rc3)：旧版 `v0` 复制协议依赖物理时钟生成选举 ID，而引入类 Raft `Term` 的 `v1` 协议在 `3.2.12` / `3.4.0` 修复前仍在部分回滚与同步源选择分支里沿用墙上时间戳而非逻辑任期判定日志新旧，导致连环非对称分区下即便客户端指定 `w: "majority"`，仍有已确认写入在切主后被回滚丢弃 [[19]](https://jepsen.io/analyses/mongodb-3-4-0-rc3)。而在 `etcd v3.4.3` 验证中，Jepsen 证实 `ReadIndex` 在分区、进程暂停与时钟跳变下守住了键值读写的线性一致，同时指出分布式锁若不搭配单调修订号校验（Revision Fencing，见 [DATA-07](./07-clock-lease-fencing.md)）仍会因客户端停顿超时而失守 [[18]](https://jepsen.io/analyses/etcd-3.4.3)。
+### 5.3 【示意】WAL `fsync` 抖动与快照网卡打满引发的“伪网络分区”切主风暴
 
-### 5.3 WAL `fsync` 抖动与快照网卡打满引发的“伪网络分区”切主风暴
-
-日常运维中相当比例的“无故频繁切主”实为磁盘或网卡过载制造的伪分区 [[10]](https://etcd.io/docs/v3.5/op-guide/configuration/) [[20]](https://developer.hashicorp.com/consul/docs/concept/consensus)：例如共识节点与日志采集混用慢盘，后台刷脏把 `WAL fsync p99` 拉高至 `> 20 ms` 甚至偶发破秒，卡住主线程发不出心跳引发轮流切主；又如落后节点触发全量 `Snapshot` 重传时未做带宽限速（TiKV 默认限 `100 MB/s`），数 `GiB` 数据流塞满网卡队列挤丢心跳包，把同机其他分片拖入重选风暴 [[12]](https://docs.pingcap.com/tidb/stable/follower-read/) [[22]](https://www.usenix.org/conference/osdi20/presentation/balakrishnan)。
+日常运维中相当比例的“无故频繁切主”实为磁盘或网卡过载制造的伪分区 [[23]](https://etcd.io/docs/v3.5/tuning/)：例如共识节点与日志采集混用慢盘，后台刷脏把 `WAL fsync p99` 拉高至 `> 20 ms` 甚至偶发破秒，卡住主线程发不出心跳引发轮流切主；又如落后节点触发全量 `Snapshot` 重传时未做带宽限速（TiKV 用 `snap-io-max-bytes-per-sec` 限制处理快照的磁盘带宽，默认 `100MiB`），数 `GiB` 数据流塞满网卡队列挤丢心跳包，把同机其他分片拖入重选风暴 [[24]](https://docs.pingcap.com/tidb/stable/tikv-configuration-file/)。
 
 ## 第 6 章 · Runbook：多数派共识选主风暴、提交停滞与一致读异常 12 步应急清单
 
@@ -214,13 +212,13 @@ Jepsen 在对 MongoDB `3.2.6` 至 `3.4.0-rc3` 的一致性测试中验证了偏�
 ![按选主风暴、提交停滞与读路径异常三路收敛 Raft 排障](assets/06-raft-paxos-quorum/fig-09.svg)
 
 - [ ] **1. 10 秒核验主状态与 Term 增速**：跑 `etcdctl endpoint status -w table` 并查 `min(etcd_server_has_leader)` 与 `increase(etcd_server_leader_changes_seen_total[1h])`。阈值：`has_leader == 1` 且 `leader_changes <= 1 次/h`（`> 1 次/h` 告警）。动作：无主转第 5–6 步；`term` 持续上涨频繁切主转第 2–4 步。
-- [ ] **2. 排查 WAL `fsync` 慢盘伪分区**：查 `etcd_disk_wal_fsync_duration_seconds` p99 与 `iostat -xz 1`。阈值：同城 `fsync p99 <= 10 ms`（`> 20 ms` 需拆盘）。动作：迁走混部重 I/O 进程，将 WAL 挂载至独立本地 NVMe 并设 `ionice -c2 -n0` [[10]](https://etcd.io/docs/v3.5/op-guide/configuration/)。
-- [ ] **3. 核查 `PreVote` 与 `CheckQuorum` 开关**：审计启动标志 `--enable-prevote=true` 与 `CheckQuorum`。阈值：生产 `100%` 启用 `PreVote` 与 `CheckQuorum`。动作：遇单向丢包节点愈合刷高 Term 逼退现主时，滚动开启预投票拦截。
-- [ ] **4. 破除 `A-B-C` 桥接部分分区抢主活锁**：各节点双向 `ping -c 20 -i 0.1` 排查非对称断连。阈值：双向丢包率 `== 0%`。动作：执行 `etcdctl move-leader <bridge_B_id>` 主动禅让全连通桥接节点止血，再摘除故障链路 [[17]](https://blog.cloudflare.com/a-byzantine-failure-in-the-real-world/)。
+- [ ] **2. 排查 WAL `fsync` 慢盘伪分区**：查 `etcd_disk_wal_fsync_duration_seconds` p99 与 `iostat -xz 1`。阈值：同城 `fsync p99 <= 10 ms`（`> 20 ms` 需拆盘）。动作：迁走混部重 I/O 进程，将 WAL 挂载至独立本地 NVMe 并设 `ionice -c2 -n0` [[23]](https://etcd.io/docs/v3.5/tuning/)。
+- [ ] **3. 核查 `PreVote` 与 `CheckQuorum` 开关**：审计启动标志 `--pre-vote=true`（v3.5 起默认开启；`CheckQuorum` 在 etcd 服务端固定开启，没有对应启动参数）。阈值：生产 `100%` 启用 `PreVote` 与 `CheckQuorum`。动作：遇单向丢包节点愈合刷高 Term 逼退现主时，滚动开启预投票拦截。
+- [ ] **4. 破除 `A-B-C` 桥接部分分区抢主活锁**：各节点双向 `ping -c 20 -i 0.1` 排查非对称断连。阈值：双向丢包率 `== 0%`。动作：执行 `etcdctl move-leader <bridge_B_id>` 主动禅让全连通桥接节点止血，再摘除故障链路 [[4]](https://web.stanford.edu/~ouster/cgi-bin/papers/OngaroPhD.pdf)。
 - [ ] **5. 复算存活法定人数与机房摆位**：运行 `python3 tools/arith.py quorum <N> <W> <R> 99.9` 核对 `etcdctl member list`。阈值：存活 Voter $`\ge \lfloor N/2 \rfloor + 1`$，不建 `N=4` 或双机房 `2-1` 无见证拓扑（防 `N=3` 挂 `2` 台或 `2-1` 主机房断电停写）。动作：优先拉起磁盘完好的宕机进程恢复多数派。
 - [ ] **6. 疏通在途提案堆积（`proposals_pending`）**：查 `etcd_server_proposals_pending` 与 `proposals_failed_total`。阈值：`proposals_pending < 50`，失败为 `0`。动作：跨区切换（如切至 `35 ms` 次近区）时调优 `MaxInflightMsgs` 并限流超大 Value 写入。
-- [ ] **7. 限速 `Snapshot` 传输保心跳通道**：查 `snapshot_send_inflights_total` 与网卡吞吐。阈值：快照带宽 `<= 30%` 网卡上限（万兆限 `100–200 MB/s`）。动作：限速 `Snapshot` 优先保心跳，开启心跳独立高优队列 [[12]](https://docs.pingcap.com/tidb/stable/follower-read/)。
-- [ ] **8. 执行 `Learner` 预追赶与单步成员变更**：扩容先跑 `etcdctl member add --learner`。阈值：Learner 与主日志差距 `< 10 MiB`。动作：达标后再 `member promote` 单步升 Voter，`3` 扩 `5` 不要跳步并发提交 [[11]](https://etcd.io/docs/v3.5/learning/design-learner/)。
+- [ ] **7. 限速 `Snapshot` 传输保心跳通道**：查 `snapshot_send_inflights_total` 与网卡吞吐。阈值：快照带宽 `<= 30%` 网卡上限（万兆限 `100–200 MB/s`）。动作：限速 `Snapshot` 优先保心跳，开启心跳独立高优队列 [[24]](https://docs.pingcap.com/tidb/stable/tikv-configuration-file/)。
+- [ ] **8. 执行 `Learner` 预追赶与单步成员变更**：扩容先跑 `etcdctl member add --learner`。阈值：Learner 匹配下标达到 Leader 的 `90%`（etcd 内置校验，未达标时 `member promote` 被拒绝）。动作：达标后再 `member promote` 单步升 Voter，`3` 扩 `5` 不要跳步并发提交 [[11]](https://etcd.io/docs/v3.5/learning/design-learner/)。
 - [ ] **9. 排查 `ReadIndex` 尾延迟与状态机 Apply 滞后**：监控 `read_index_failed_total` 与 `committed - applied` 差值。阈值：失败为 `0` 且 `committed - applied <= 5000`（`> 5000` 告警）。动作：差值超限即排查底层 RocksDB Compaction 或 BoltDB 大事务锁（见 [DATA-03](./03-compaction-gc-stall.md)、[DATA-08](./08-etcd-zk-controlplane.md)）。
 - [ ] **10. 拦截 `LeaseRead` 越界风险**：核查 `chronyc tracking` 时钟偏移与 GC STW 暂停。阈值：漂移 + RTT + GC 严格小于租约保护窗。动作：GC/漂移超限应改用 `ReadIndex`，不在超售云主机裸开无界租约读（见 [DATA-07](./07-clock-lease-fencing.md)）。
 - [ ] **11. 启用 `Follower Read` 分担读热点**：监控主从 CPU 偏斜与跨区流量。阈值：主从 CPU 比 `< 1.5x`。动作：开启从库强一致读就近扫盘，非实时报表走显式 `Stale Read` [[12]](https://docs.pingcap.com/tidb/stable/follower-read/)。
@@ -263,23 +261,29 @@ Jepsen 在对 MongoDB `3.2.6` 至 `3.4.0-rc3` 的一致性测试中验证了偏�
 
 [13] Cockroach Labs. CockroachDB Documentation: Multi-Region Survival Goals (2024) [https://docs.cockroachlabs.com/docs/stable/multiregion-survival-goals](https://docs.cockroachlabs.com/docs/stable/multiregion-survival-goals)
 
-[14] James C. Corbett et al. Spanner: Google's Globally-Distributed Database (USENIX OSDI, 2012) [https://research.google/pubs/spanner-googles-globally-distributed-database/](https://research.google/pubs/spanner-googles-globally-distributed-database/)
+[14] Google Cloud. Spanner Documentation: Regional, dual-region, and multi-region configurations (2026) [https://cloud.google.com/spanner/docs/instance-configurations](https://cloud.google.com/spanner/docs/instance-configurations)
 
 [15] Ahmed Alquraan, Hatem Takruri, Mohammed Alfatafta & Samer Al-Kiswany. An Analysis of Network-Partitioning Failures in Cloud Systems (USENIX OSDI, 2018) [https://www.usenix.org/conference/osdi18/presentation/alquraan](https://www.usenix.org/conference/osdi18/presentation/alquraan)
 
 [16] Chris Jensen, Heidi Howard & Richard Mortier. Examining Raft's behaviour during partial network failures (ACM EuroSys HAOC Workshop, 2021) [https://doi.org/10.1145/3447851.3458739](https://doi.org/10.1145/3447851.3458739)
 
-[17] Chris Snook. A Byzantine failure in the real world (Cloudflare Blog, 2020) [https://blog.cloudflare.com/a-byzantine-failure-in-the-real-world/](https://blog.cloudflare.com/a-byzantine-failure-in-the-real-world/)
+[17] Tom Lianza & Chris Snook. A Byzantine failure in the real world (Cloudflare Blog, 2020) [https://blog.cloudflare.com/a-byzantine-failure-in-the-real-world/](https://blog.cloudflare.com/a-byzantine-failure-in-the-real-world/)
 
 [18] Kyle Kingsbury. Jepsen: etcd 3.4.3 (Jepsen Report, 2020) [https://jepsen.io/analyses/etcd-3.4.3](https://jepsen.io/analyses/etcd-3.4.3)
 
 [19] Kyle Kingsbury. Jepsen: MongoDB 3.4.0-rc3 (Jepsen Report, 2017) [https://jepsen.io/analyses/mongodb-3-4-0-rc3](https://jepsen.io/analyses/mongodb-3-4-0-rc3)
 
-[20] HashiCorp. Consul Documentation: Consensus Protocol (2024) [https://developer.hashicorp.com/consul/docs/concept/consensus](https://developer.hashicorp.com/consul/docs/concept/consensus)
+[20] HashiCorp. Consul Documentation: Consistency (2026) [https://developer.hashicorp.com/consul/docs/concept/consistency](https://developer.hashicorp.com/consul/docs/concept/consistency)
 
 [21] Apache ZooKeeper Project. ZooKeeper Internals (r3.9.3 Documentation, 2024) [https://zookeeper.apache.org/doc/r3.9.3/zookeeperInternals.html](https://zookeeper.apache.org/doc/r3.9.3/zookeeperInternals.html)
 
-[22] Mahesh Balakrishnan et al. Virtual Consensus in Delos (USENIX OSDI, 2020) [https://www.usenix.org/conference/osdi20/presentation/balakrishnan](https://www.usenix.org/conference/osdi20/presentation/balakrishnan)
+[22] etcd Authors. etcd v3.5 Documentation: FAQ (CNCF, 2026) [https://etcd.io/docs/v3.5/faq/](https://etcd.io/docs/v3.5/faq/)
+
+[23] etcd Authors. etcd v3.5 Documentation: Tuning (CNCF, 2026) [https://etcd.io/docs/v3.5/tuning/](https://etcd.io/docs/v3.5/tuning/)
+
+[24] PingCAP. TiDB Documentation: TiKV Configuration File (2026) [https://docs.pingcap.com/tidb/stable/tikv-configuration-file/](https://docs.pingcap.com/tidb/stable/tikv-configuration-file/)
+
+[25] Siddon Tang. How TiKV Uses "Lease Read" to Guarantee High Performances, Strong Consistency and Linearizability (TiKV Blog, 2020) [https://tikv.org/blog/lease-read/](https://tikv.org/blog/lease-read/)
 
 ---
 

@@ -36,5 +36,5 @@
 <line x1="607.5" y1="200" x2="607.5" y2="210" stroke="#8F959E" stroke-width="1.5" stroke-dasharray="6 4"/>
 <line x1="607.5" y1="242" x2="607.5" y2="372" stroke="#8F959E" stroke-width="1.5" stroke-dasharray="6 4"/>
 <text x="607.5" y="390" font-size="12" fill="#646A73" text-anchor="middle">1,000 μs 慢查询阈值</text>
-<text x="40" y="434" font-size="12" fill="#646A73" data-role="source">来源：Redis SLOWLOG 实测基准与本文算例（对数轴展示跨 5 个数量级差异）</text>
+<text x="40" y="434" font-size="12" fill="#646A73" data-role="source">来源：本文按机制估算的示意量级，非实测（对数轴展示跨 5 个数量级差异）</text>
 </svg>

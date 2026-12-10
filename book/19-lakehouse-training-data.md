@@ -9,7 +9,7 @@
 ## 导读 · 先给结论
 
 - **列存扫描与多模态随机抽样存在物理布局冲突，Lance 偏移直跳可将 `256 KiB` 样本点查读放大从 `102x` 压回 `1.0x`**。Parquet 靠 `128 MiB` 行组与 `1 MiB` 压缩页换取高压缩率 [[1]](https://parquet.apache.org/docs/file-format/)，但随机点查单张 `256 KiB`（`0.25 MiB`）图像默认需整块拉取解压 `25.6 MiB`（`102x` 放大），对象存储延迟达 `50–200 ms` [[5]](https://lance.org/format/)。顺序预训练宜选 `1 GB` WebDataset TAR [[4]](https://arxiv.org/abs/2001.01858)，动态重采样宜选定长偏移直跳的 Lance（NVMe `< 1 ms`）或本地分块缓存的 MDS [[6]](https://docs.mosaicml.com/projects/streaming/en/stable/)。
-- **Iceberg 靠四级不可变树实现无锁快照隔离，但高频微批会让清单层先于存储容量触顶**。`60 s` 微批在 `8,192` 并发槽位下单日制造约 `1,179 万` 个 `1.5 MiB` 碎文件，堆积 `4,800` 个 Manifest 时 Driver 解析耗时超 `32 s` 甚至 OOM [[7]](https://iceberg.apache.org/spec/) [[8]](https://iceberg.apache.org/docs/latest/maintenance/)。后台须常驻 Binpack 重写至 `512 MiB`，且孤儿文件清理保留期守住 `>= 72 h` 安全窗。
+- **Iceberg 靠四级不可变树实现无锁快照隔离，但高频微批会让清单层先于存储容量触顶**。`60 s` 微批在 `8,192` 并发槽位下单日制造约 `1,179 万` 个 `1.5 MiB` 碎文件（示意参数），堆积 `4,800` 个 Manifest 时 Driver 解析耗时可达数十秒甚至 OOM [[7]](https://iceberg.apache.org/spec/) [[8]](https://iceberg.apache.org/docs/latest/maintenance/)。后台须常驻 Binpack 重写至 `512 MiB`，且孤儿文件清理保留期守住官方默认的 `3 天`（`72 h`）安全窗。
 - **`100 TB` 语料去重效率取决于 MinHash LSH 波段拐点与远端推式 Shuffle 合并**。`128` 维签名下 `b=16, r=8` 将阶跃拐点定在 `0.707`（`s=0.8` 捕获率 `94.7%`，`s=0.4` 误入仅 `1.0%`），误配 `b=32, r=4`（拐点 `0.420`）会使 `s=0.4` 误入率升至 `56.4%` [[13]](http://www.mmds.org/)。`10,000 Map × 10,000 Reduce` 洗牌 `100 TB` 时，Celeborn [[17]](https://celeborn.apache.org/docs/latest/) 推式聚合将 `1 亿` 个 `1.0 MB` 随机块合并为 `10,000` 个 `10 GB` 顺序文件。
 - **可复现续训要求 $`O(1)`$ 算术置换且数据游标随模型权重同目录原子提交**。广义 Feistel 置换以 $`O(1)`$ 内存定位分片与样本 [[20]](https://web.cs.ucdavis.edu/~rogaway/papers/subset.pdf)；`StatefulDataLoader` 隔离预取队列残留并随 DCP 在 `step=42,000` 原子落盘，即使 `DP 128→96` 变轨也能 `< 1 s` 快进衔接第 `42,001` 步，做到 `0` 重复与 `0` 遗漏 [[21]](https://meta-pytorch.org/data/main/torchdata.stateful_dataloader.html) [[22]](https://docs.pytorch.org/docs/stable/distributed.checkpoint.html)。
 
@@ -84,7 +84,7 @@ $$\text{RAF}_{\text{point}} = \frac{B_{\text{read}}}{S_{\text{payload}}}$$
 
 ![Parquet 随机抽样单张 256 KiB 图像触发 102x 读放大](assets/19-lakehouse-training-data/fig-03.svg)
 
-1. **Parquet 默认大页块（`102x` 放大）**：每批 `100` 条图像打入同一页块，随机点查 `1` 条被迫拉取并解压整块 `25.6 MiB`，读放大达 $`25.6 / 0.25 = 102.4\text{x}`$（约 `102x`）[[5]](https://lance.org/format/)，对象存储点查耗时 `50–200 ms`。若 `8` 卡节点每秒需喂入 `1,600` 张图（净流量 `400 MiB/s`），网卡将承受 $`400 \times 102.4 \approx 41.0\text{ GiB/s}`$ 无效带宽而迅速饱和。
+1. **Parquet 默认大页块（`102x` 放大）**：每批 `100` 条图像打入同一页块，随机点查 `1` 条被迫拉取并解压整块 `25.6 MiB`，读放大达 $`25.6 / 0.25 = 102.4\text{x}`$（约 `102x`）[[5]](https://lance.org/format/)，对象存储点查耗时 `50–200 ms`。若 `8` 卡节点每秒需喂入 `1,600` 张图（净流量 `400 MiB/s`），网卡将承受约 $`400 \times 102.4 \approx 40.0\text{ GiB/s}`$ 无效带宽而迅速饱和。
 2. **MDS 未命中本地分片缓存（`64x` 放大）**：MosaicML MDS 按压缩分块（如 `16.0 MiB` Shard）打包；冷随机点查未命中本地 NVMe 缓存时整块拉取 `16.0 MiB`，放大 $`16.0 / 0.25 = 64\text{x}`$ [[6]](https://docs.mosaicml.com/projects/streaming/en/stable/)（顺序流式消费时摊销趋近 `1.0x`）。
 3. **Parquet 调小页尺寸（`16x` 放大）**：收紧页阈值至 `4.0 MiB` 仍有 `16x` 放大；若强压至每行一页，亿行文件的 Page Header 与 `OffsetIndex` 会膨胀至数 `GiB` 占满内存。
 4. **Lance 偏移索引直读（`1.0x` 零放大）**：JPEG/MP4 本属高熵编码，Lance 放弃无效二次压缩，维护定长 `uint64` 偏移数组 $`[\text{offset}[i], \text{offset}[i+1])`$ [[5]](https://lance.org/format/)，精准发起 `256 KiB`（`0.25 MiB`）Range 读，放大压回 `1.0x`，本地 NVMe `< 1 ms`，对象存储仅 `1–2 RTT`。
@@ -109,7 +109,7 @@ batch = ds.take(tbl_ids["_rowid"].to_pylist()[:64], columns=["caption", "image_b
 
 ## 第 2 章 · Apache Iceberg 元数据树与小文件风暴：原子快照隔离、清单膨胀与后台并发合并
 
-当数十条爬虫流、合成数据生成管线、人工标注回流与清洗任务并发向同一个百 `PB` 对象存储桶增删改语料时，传统的“Hive 分区目录 + `LIST` 对象前缀”模式会遭遇两个致命缺陷：第一，跨多个文件与分区的写入不具备原子性，下游训练作业读到写了一半的残缺批次；第二，对象存储按前缀列举百万级文件耗时数分钟且极易撞上请求速率上限 [[9]](https://www.cidrdb.org/cidr2021/papers/cidr2021_paper17.pdf) [[11]](https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance.html)。Apache Iceberg 通过在不可变数据文件之上架设四级元数据树，把目录扫描彻底替换为确定性的快照文件寻址 [[7]](https://iceberg.apache.org/spec/)。
+当数十条爬虫流、合成数据生成管线、人工标注回流与清洗任务并发向同一个百 `PB` 对象存储桶增删改语料时，传统的“Hive 分区目录 + `LIST` 对象前缀”模式会遭遇两个致命缺陷：第一，跨多个文件与分区的写入不具备原子性，下游训练作业读到写了一半的残缺批次；第二，对象存储按前缀列举百万级文件耗时数分钟且极易撞上请求速率上限 [[9]](https://www.cidrdb.org/cidr2021/papers/cidr2021_paper17.pdf) [[11]](https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance.html)。Apache Iceberg 通过在不可变数据文件之上架设四级元数据树，把目录扫描替换为确定性的快照文件寻址 [[7]](https://iceberg.apache.org/spec/)。
 
 ### 2.1 Iceberg 四级元数据树与乐观并发：Catalog CAS 切换、Manifest List 与列级裁剪
 
@@ -132,7 +132,7 @@ Iceberg 消除了目录 `LIST`，却将小文件代价转嫁到了清单层。�
 
 $$N_{\text{files/day}} = 1,440 \times 8,192 = 11,796,480 \approx 1,179\text{ 万个}$$
 
-- 日增 `17.3 TiB` 语料摊至 `1,179 万` 个文件，均值仅 `1.5 MiB`（远低于 `512 MiB` 目标水位）；连续运行 `80 h` 未合并清单时，快照 `s11`（`snap-11.avro`）下堆积 `4,800` 个 Manifest（含大量碎 Position Delete 清单）。
+- 日增 `17.3 TiB` 语料摊至 `1,179 万` 个文件，均值约 `1.54 MiB`（远低于 `512 MiB` 目标水位）；连续运行 `80 h` 未合并清单时，快照 `s11`（`snap-11.avro`）下堆积 `4,800` 个 Manifest（含大量碎 Position Delete 清单）。
 - 下游读取 `s11` 时先遇 Driver 计划停滞与 OOM：反序列化千万条 `DataFile` 统计占去 `14–22 GiB` 堆内存，解析 `4,800` 个清单耗时 `> 32 s` 直至 OOM [[8]](https://iceberg.apache.org/docs/latest/maintenance/)；继而遇 S3 `503 SlowDown`：千卡并发拉取 `1.5 MiB` 碎文件突破单前缀 `5,500 GET/s` 软限 [[11]](https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance.html)，大批返回 HTTP `503`。
 
 值班 SRE 可查隐藏元数据表在 `10 s` 内完成碎片体检 [[10]](https://iceberg.apache.org/docs/latest/spark-procedures/)：
@@ -307,17 +307,15 @@ loader.load_state_dict(state["dl"])
 
 ## 第 5 章 · 典型故障场景复盘：孤儿清理误删、去重倾斜拥塞与续训样本漂移
 
-> 说明：5.1–5.3 按引用文档描述的机制构造，场景与数字为示意。
+### 5.1 【示意】Iceberg 孤儿清理窗口误设为 1 小时物理抹除在途合并文件场景
 
-### 5.1 Iceberg 孤儿清理窗口误设为 1 小时物理抹除在途合并文件场景
+某语料湖团队为压缩对象存储成本，上线每小时调度的 `remove_orphan_files` 并将 `older_than` 设为 `INTERVAL 1 HOUR`（此为示意参数，机制见官方维护文档 [[8]](https://iceberg.apache.org/docs/latest/maintenance/)，官方默认保留 3 天）。当晚重写 `20 TiB` 分区的 `rewrite_data_files` 作业耗时 `2.5` 小时：第 `1` 小时落盘的新 `512 MiB` Parquet 文件尚未随快照提交进 Manifest，在第 `2` 小时被当作“超 `1` 小时无主孤儿”直接 `DELETE`。合并提交后读取端报 `FileNotFoundException`，执行 `rollback_to_snapshot` 回退至 `s10` 才止血（见 [DATA-05](./05-corruption-backup-pitr.md)）。生产 SQL 网关须拦截 `older_than < 72 h` 的清理调用。
 
-某语料湖团队为压缩对象存储成本，上线每小时调度的 `remove_orphan_files` 并将 `older_than` 设为 `INTERVAL 1 HOUR` [[8]](https://iceberg.apache.org/docs/latest/maintenance/)。当晚重写 `20 TiB` 分区的 `rewrite_data_files` 作业耗时 `2.5` 小时：第 `1` 小时落盘的新 `512 MiB` Parquet 文件尚未随快照提交进 Manifest，在第 `2` 小时被当作“超 `1` 小时无主孤儿”直接 `DELETE`。合并提交后读取端报 `FileNotFoundException`，执行 `rollback_to_snapshot` 回退至 `s10` 才止血（见 [DATA-05](./05-corruption-backup-pitr.md)）。生产 SQL 网关须拦截 `older_than < 72 h` 的清理调用。
-
-### 5.2 百 TB 网页近似去重未剥离高频模板页触发拉式 Shuffle 单桶倾斜场景
+### 5.2 【示意】百 TB 网页近似去重未剥离高频模板页触发拉式 Shuffle 单桶倾斜场景
 
 某团队复现 CommonCrawl 百 `TB` 级 MinHash 去重管线时 [[14]](https://aclanthology.org/2022.acl-long.577/) [[15]](https://arxiv.org/abs/2406.17557)，跳过精确去重且误配 `b=32, r=4` 跑在本地拉式 Shuffle 上。数千万份相同拦截页涌入 `0.05%` 长尾 Reducer 触发 OOM，上亿个随机小块拉取占满本地 NVMe 并频报 `FetchFailedException` 级联重算，运行 `18` 小时无有效产出。改为“前置 SHA256 去重 + `b=16, r=8`（拐点 `0.707`）+ Celeborn 推式合并与大桶切分”[[17]](https://celeborn.apache.org/docs/latest/) 后，可在 `3.2` 小时内零重试完成。
 
-### 5.3 千卡预训练高频中断下无状态加载器重复喂入前段语料场景
+### 5.3 【示意】千卡预训练高频中断下无状态加载器重复喂入前段语料场景
 
 万卡训练每数小时即遇硬件重排 [[23]](https://arxiv.org/abs/2407.21783)。某千卡多模态预训练初期采用无状态流式加载器且未隔离预取队列；一周 `11` 次中断叠加一次 `DP 128→96` 缩容后，前段分片被重复喂入 `3` 次以上而中断点附近样本漏训，在 `step=42,000` 诱发梯度与 Loss 尖刺。接入 Feistel $`O(1)`$ 映射与 DCP 原子 `StatefulDataLoader` 游标后，变轨续训即可与无中断基准 Loss 曲线对齐。
 

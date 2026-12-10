@@ -102,7 +102,7 @@ $$d_{\text{eff}} = 2M \cdot s = 32 \times 0.002 = 0.064\text{ 个}$$
 
 ![稀有标量过滤切断 HNSW 边连通性，引发前后置双杀](assets/20-vector-db-kv-store/fig-04.svg)
 
-生产引擎用三类机制重建连通导航：租户子图（Qdrant `is_tenant` 载荷局部边 [[9]](https://qdrant.tech/documentation/search/filtering/) 与 Milvus `partition_key_field` 物理聚簇 [[8]](https://milvus.io/docs/multi_tenancy.md)，使同租户子图局部度数保持 `16–32`）、ACORN 双跳展开（SIGMOD 2024 [[11]](https://arxiv.org/abs/2403.04871)，借道非命中跳板展开二跳邻域将有效度抬回 $`O(M^2 s)`$，在 `s = 0.2%` 稳守 `95%` 召回）以及 `pgvector 0.8.0+` 迭代扫描（`SET hnsw.iterative_scan = 'relaxed_order'` [[13]](https://www.postgresql.org/about/news/pgvector-080-released-2952/)，结果不足 `K` 时沿图自动外扩直至 `max_scan_tuples`）。
+生产引擎用三类机制重建连通导航：租户子图（Qdrant `is_tenant` 载荷局部边 [[9]](https://qdrant.tech/documentation/search/filtering/) 与 Milvus `partition_key_field` 物理聚簇 [[8]](https://milvus.io/docs/multi_tenancy.md)，使同租户子图局部度数保持 `16–32`）、ACORN 双跳展开（SIGMOD 2024 [[11]](https://arxiv.org/abs/2403.04871)，借道非命中跳板展开二跳邻域将有效度抬回 $`O(M^2 s)`$，在低选择率下保持高召回）以及 `pgvector 0.8.0+` 迭代扫描（`SET hnsw.iterative_scan = 'relaxed_order'` [[13]](https://www.postgresql.org/about/news/pgvector-080-released-2952/)，结果不足 `K` 时沿图自动外扩直至 `max_scan_tuples`）。
 
 ### 2.2 流式写入、墓碑膨胀与索引构建停顿：Growing 段积压与 pgvector 落盘抖动
 
@@ -184,7 +184,7 @@ $$V_{\text{hit}} = L_{\text{hit}} \times B_{\text{tok}}, \qquad T_{\text{pull}} 
 按横轴七档选择率（`50%`、`20%`、`10%`、`5%`、`1%`、`0.2%`、`0.05%`）划分三条路由护栏：
 1. **高选择率（`s >= 20%`）**：`50%`、`20%` 处后置过滤为 `98%`、`97%`，朴素前置为 `98%`、`96%`，ACORN / 子图为 `98%`、`98%`；直接走轻量过采样或内联位图即可。
 2. **过渡带（`5% <= s < 20%`）**：`10%`、`5%` 处后置降至 `95%`、`86%`，朴素前置跌至 `91%`、`78%`，ACORN / 子图守住 `97%`、`97%`；未拆子图时须动态放大 `ef_search` 或开 `pgvector` `iterative_scan` [[13]](https://www.postgresql.org/about/news/pgvector-080-released-2952/)。
-3. **低选择率区间（`s <= 1%`）**：`1%`、`0.2%`、`0.05%` 处朴素前置降至 `49%`、`24%`、`11%`，后置降至 `42%`、`8%`、`2%`；而 ACORN / `Partition Key` 子图录得 `96%`、`95%`、`94%`，全区间稳守 `94%+`。此外当满足条件总条数 $`N \cdot s \le 2,000`$ 时，优化器可直接走倒排 ID 精确扫，`< 1 ms` 拿回 `100%` 召回 [[9]](https://qdrant.tech/documentation/search/filtering/)。
+3. **低选择率区间（`s <= 1%`）**：`1%`、`0.2%`、`0.05%` 处朴素前置降至 `49%`、`24%`、`11%`，后置降至 `42%`、`8%`、`2%`；而 ACORN / `Partition Key` 子图录得 `96%`、`94%`、`91%`，全区间稳守 `91%+`。此外当满足条件总条数 $`N \cdot s \le 2,000`$ 时，优化器可直接走倒排 ID 精确扫，`< 1 ms` 拿回 `100%` 召回 [[9]](https://qdrant.tech/documentation/search/filtering/)。
 
 ### 4.2 四类注意力架构单 Token KV 体积与 512 GiB 存储池容量核算
 
@@ -199,7 +199,7 @@ $$B_{\text{tok}}^{\text{MHA/GQA}} = 2 \times L \times n_{\text{kv}} \times d_h \
 1. **MHA 70B（`80 × 64 × 128`，FP16）**：单 Token `2.50 MiB`、单块 `640.0 MiB`，`512 GiB` 池仅存 `819` 块（约 `6` 个 `32K` 会话）。
 2. **GQA 70B（`80 × 8 × 128`，FP16）**：单 Token 缩 `8` 倍至 `320 KiB`、单块 `80.0 MiB`，可存 `6,553` 块 [[19]](https://arxiv.org/abs/2305.13245)。
 3. **GQA 8B / 32B FP8 档（`32 × 8 × 128`，FP16）**：单 Token `128 KiB`、单块 `32.0 MiB`，恰存 `16,384` 块（约 `131` 个 `32K` 会话）。
-4. **MLA 压缩潜向量（`61 × 576` 维，BF16）**：单 Token `68.6 KiB`、单块含块头对齐 `17.16 MiB`，可存高达 `30,547` 块（MHA 70B 的 `37.3` 倍）[[20]](https://arxiv.org/abs/2412.19437)，瓶颈随之转向高频小块目录寻址与聚合读取。
+4. **MLA 压缩潜向量（`61 × 576` 维，BF16）**：单 Token `68.6 KiB`、单块含块头对齐 `17.16 MiB`，可存高达 `30,552` 块（MHA 70B 的 `37.3` 倍）[[20]](https://arxiv.org/abs/2412.19437)，瓶颈随之转向高频小块目录寻址与聚合读取。
 
 ### 4.3 向量检索引擎与推理 KV 存储池六项黄金 SLI
 
@@ -216,12 +216,10 @@ $$B_{\text{tok}}^{\text{MHA/GQA}} = 2 \times L \times n_{\text{kv}} \times d_h \
 
 ## 第 5 章 · 工程案例与故障模式复盘：PostgreSQL 建图溢盘、多租户过滤断连与 KV 倒挂错位
 
-> 说明：本章四例中，Mooncake 突发热点排队与早期拒绝见引用论文报告，其余三例归纳自官方文档、技术指南与开源社区修复记录。
-
-- **PostgreSQL `pgvector` 越过默认 `64 MiB` 构建内存占满主库 IOPS（`2023–2024`）**：多支团队对千万级 `1536` 维表跑 `CREATE INDEX CONCURRENTLY ... USING hnsw` 时漏调默认 `maintenance_work_mem = 64MB`，不到 `20` 万行便溢出落盘随机读写 [[12]](https://github.com/pgvector/pgvector) [[24]](https://supabase.com/docs/guides/ai/vector-indexes/hnsw-indexes)，云盘 IOPS 饱和十余小时拖慢在线事务与复制。止血方案是取消后台进程，转 `halfvec` 半精度并在会话级设 `maintenance_work_mem = '32GB'` 纯内存建完。
-- **SaaS 多租户知识库长尾租户 `Recall@10` 跌破 `10%`（`2023–2024`）**：将数千租户混入单一全局 HNSW 仅靠 `Top-100` 后置截断或朴素前置位图隔离时，占比 `0.05%–0.2%` 的小租户大面积返回空集 [[8]](https://milvus.io/docs/multi_tenancy.md) [[9]](https://qdrant.tech/documentation/search/filtering/) [[11]](https://arxiv.org/abs/2403.04871)；迁至 Milvus `Partition Key` / Qdrant 租户子图及 `pgvector 0.8.0+` `iterative_scan` [[13]](https://www.postgresql.org/about/news/pgvector-080-released-2952/) 后召回恢复至 `95%+`。
-- **Mooncake 突发热点致 KV 排队倒挂与早期拒绝（FAST `2025`）**：线上长文档并发集中拉取同组节点锁页 DRAM 时，网卡与 PCIe 排队使拉取反慢于本地重算 [[17]](https://arxiv.org/abs/2407.00079)；靠负载感知早期拒绝（Early Rejection）即时切回本地 Prefill 并对热块多副本扩散消除排队。
-- **前缀块漏拼父哈希与量化版本致跨会话乱码（vLLM / SGLang 社区修复）**：仅对单块 `256 tokens` 独立算哈希或灰度更新 FP8 缩放因子未刷命名空间时，不同前文误复用错误注意力状态 [[21]](https://docs.vllm.ai/en/stable/design/prefix_caching/)；补齐父块哈希、模型量化规格、`cache_salt` 与块头 CRC32 校验后消除（见 [DATA-05](./05-corruption-backup-pitr.md)）。
+- **【厂商公告】PostgreSQL `pgvector` 越过默认 `64 MiB` 构建内存占满主库 IOPS（`2023–2024`）**：多支团队对千万级 `1536` 维表跑 `CREATE INDEX CONCURRENTLY ... USING hnsw` 时漏调默认 `maintenance_work_mem = 64MB`，不到 `20` 万行便溢出落盘随机读写 [[12]](https://github.com/pgvector/pgvector) [[24]](https://supabase.com/docs/guides/ai/vector-indexes/hnsw-indexes)，云盘 IOPS 饱和十余小时拖慢在线事务与复制。止血方案是取消后台进程，转 `halfvec` 半精度并在会话级设 `maintenance_work_mem = '32GB'` 纯内存建完。
+- **【示意】SaaS 多租户知识库长尾租户 `Recall@10` 跌破 `10%`（`2023–2024`）**：将数千租户混入单一全局 HNSW 仅靠 `Top-100` 后置截断或朴素前置位图隔离时，占比 `0.05%–0.2%` 的小租户大面积返回空集 [[8]](https://milvus.io/docs/multi_tenancy.md) [[9]](https://qdrant.tech/documentation/search/filtering/) [[11]](https://arxiv.org/abs/2403.04871)；迁至 Milvus `Partition Key` / Qdrant 租户子图及 `pgvector 0.8.0+` `iterative_scan` [[13]](https://www.postgresql.org/about/news/pgvector-080-released-2952/) 后召回恢复至 `95%+`。
+- **【公开事故】Mooncake 突发热点致 KV 排队倒挂与早期拒绝（FAST `2025`）**：线上长文档并发集中拉取同组节点锁页 DRAM 时，网卡与 PCIe 排队使拉取反慢于本地重算 [[17]](https://arxiv.org/abs/2407.00079)；靠负载感知早期拒绝（Early Rejection）即时切回本地 Prefill 并对热块多副本扩散消除排队。
+- **【示意】前缀块漏拼父哈希与量化版本致跨会话乱码（vLLM / SGLang 社区修复）**：仅对单块 `256 tokens` 独立算哈希或灰度更新 FP8 缩放因子未刷命名空间时，不同前文误复用错误注意力状态 [[21]](https://docs.vllm.ai/en/stable/design/prefix_caching/)；补齐父块哈希、模型量化规格、`cache_salt` 与块头 CRC32 校验后消除（见 [DATA-05](./05-corruption-backup-pitr.md)）。
 
 ## 第 6 章 · Runbook：向量检索引擎与跨机推理 KV 缓存池 12 步应急清单
 
@@ -254,7 +252,7 @@ $$B_{\text{tok}}^{\text{MHA/GQA}} = 2 \times L \times n_{\text{kv}} \times d_h \
 
 [1] Yu. A. Malkov & D. A. Yashunin. Efficient and Robust Approximate Nearest Neighbor Search Using Hierarchical Navigable Small World Graphs (IEEE TPAMI, Vol. 42, No. 4, 2020) [https://arxiv.org/abs/1603.09320](https://arxiv.org/abs/1603.09320)
 
-[2] Suhas Jayaram Subramanya, Fnu Devvrit, Harsha Vardhan Simhadri, Ravishankar Krishnaswamy & Rohan Kadekodi. DiskANN: Fast Accurate Billion-point Nearest Neighbor Search on a Single Node (NeurIPS, 2019) [https://papers.nips.cc/paper/2019/hash/09853c7fb1d3f8ee67a61b6bf4a7f8e6-Abstract.html](https://papers.nips.cc/paper/2019/hash/09853c7fb1d3f8ee67a61b6bf4a7f8e6-Abstract.html)
+[2] Suhas Jayaram Subramanya, Fnu Devvrit, Harsha Vardhan Simhadri, Ravishankar Krishnawamy & Rohan Kadekodi. DiskANN: Fast Accurate Billion-point Nearest Neighbor Search on a Single Node (NeurIPS 2019) [https://papers.nips.cc/paper/2019/hash/09853c7fb1d3f8ee67a61b6bf4a7f8e6-Abstract.html](https://papers.nips.cc/paper/2019/hash/09853c7fb1d3f8ee67a61b6bf4a7f8e6-Abstract.html)
 
 [3] Jeff Johnson, Matthijs Douze & Hervé Jégou. Billion-Scale Similarity Search with GPUs (IEEE Transactions on Big Data, Vol. 7, No. 3, 2021) [https://arxiv.org/abs/1702.08734](https://arxiv.org/abs/1702.08734)
 
@@ -276,7 +274,7 @@ $$B_{\text{tok}}^{\text{MHA/GQA}} = 2 \times L \times n_{\text{kv}} \times d_h \
 
 [12] pgvector Maintainers. pgvector: Open-Source Vector Similarity Search for Postgres (GitHub, 2025) [https://github.com/pgvector/pgvector](https://github.com/pgvector/pgvector)
 
-[13] Jonathan Katz. pgvector 0.8.0 Released (PostgreSQL News, 2024) [https://www.postgresql.org/about/news/pgvector-080-released-2952/](https://www.postgresql.org/about/news/pgvector-080-released-2952/)
+[13] pgvector Maintainers. pgvector 0.8.0 Released (PostgreSQL News, 2024) [https://www.postgresql.org/about/news/pgvector-080-released-2952/](https://www.postgresql.org/about/news/pgvector-080-released-2952/)
 
 [14] Qi Chen et al. SPANN: Highly-Efficient Billion-Scale Approximate Nearest Neighbor Search (NeurIPS, 2021) [https://arxiv.org/abs/2111.08566](https://arxiv.org/abs/2111.08566)
 
@@ -284,7 +282,7 @@ $$B_{\text{tok}}^{\text{MHA/GQA}} = 2 \times L \times n_{\text{kv}} \times d_h \
 
 [16] Yinmin Zhong et al. DistServe: Disaggregating Prefill and Decoding for Goodput-Optimized Large Language Model Serving (USENIX OSDI, 2024) [https://www.usenix.org/conference/osdi24/presentation/zhong-yinmin](https://www.usenix.org/conference/osdi24/presentation/zhong-yinmin)
 
-[17] Ruoyu Qin et al. Mooncake: A KVCache-centric Disaggregated Architecture for LLM Serving (USENIX FAST, 2025) [https://arxiv.org/abs/2407.00079](https://arxiv.org/abs/2407.00079)
+[17] Ruoyu Qin, Zheming Li, Weiran He, Jialei Cui, Feng Ren, Mingxing Zhang, Yongwei Wu, Weimin Zheng & Xinran Xu. Mooncake: Trading More Storage for Less Computation — A KVCache-centric Architecture for Serving LLM Chatbot (USENIX FAST, 2025) [https://arxiv.org/abs/2407.00079](https://arxiv.org/abs/2407.00079)
 
 [18] Lianmin Zheng et al. SGLang: Efficient Execution of Structured Language Model Programs with RadixAttention (NeurIPS, 2024) [https://arxiv.org/abs/2312.07104](https://arxiv.org/abs/2312.07104)
 
@@ -294,7 +292,7 @@ $$B_{\text{tok}}^{\text{MHA/GQA}} = 2 \times L \times n_{\text{kv}} \times d_h \
 
 [21] vLLM Project. Automatic Prefix Caching Design (vLLM Docs, 2025) [https://docs.vllm.ai/en/stable/design/prefix_caching/](https://docs.vllm.ai/en/stable/design/prefix_caching/)
 
-[22] Yuhan Liu et al. CacheGen: KV Cache Compression and Streaming for Fast Large Language Model Serving (ACM SIGCOMM, 2024) [https://dl.acm.org/doi/10.1145/3651890.3672274](https://dl.acm.org/doi/10.1145/3651890.3672274)
+[22] Yuhan Liu, Hangchen Wu, Hao Li, Kevin Hsieh, Yuhan Liu, Ziyi Liu, Ji-O Li, Ganesh Ananthanarayanan, Michael Stumm, Umar Javed, Peter Steenkiste & Junchen Jiang. CacheGen: KV Cache Compression and Streaming for Fast Large Language Model Serving (ACM SIGCOMM, 2024) [https://dl.acm.org/doi/10.1145/3651890.3672274](https://dl.acm.org/doi/10.1145/3651890.3672274)
 
 [23] NVIDIA AI Dynamo Team. NVIDIA Dynamo Distributed Inference Framework (GitHub, 2025) [https://github.com/ai-dynamo/dynamo](https://github.com/ai-dynamo/dynamo)
 

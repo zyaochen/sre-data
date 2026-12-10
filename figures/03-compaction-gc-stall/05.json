@@ -47,7 +47,7 @@
       "metric": "剩 300 万",
       "lines": [
         "距上限 3,000,000 拒写",
-        "停服跑 Vacuum 救火"
+        "只读仍可用，跑普通 VACUUM 救火"
       ],
       "tone": "risk",
       "emph": true

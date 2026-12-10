@@ -36,8 +36,8 @@
 <text x="1010" y="463.6" font-size="13" fill="#1F2329" text-anchor="end">Watch！</text>
 <polyline points="1020,472 472,472" fill="none" stroke="#8F959E" stroke-width="2"/>
 <polygon points="472,466 462,472 472,478" fill="#8F959E"/>
-<text x="470" y="504.6" font-size="13" fill="#1F2329">全量返回剩余 999 个节点列表（带宽激</text>
-<text x="470" y="524.5" font-size="13" fill="#1F2329">增）</text>
+<text x="470" y="504.6" font-size="13" fill="#1F2329">各自所连服务器全量返回剩余 999 个节点</text>
+<text x="470" y="524.5" font-size="13" fill="#1F2329">列表（读不经 Leader）</text>
 <polyline points="460,533 1008,533" fill="none" stroke="#8F959E" stroke-width="2" stroke-dasharray="6 4"/>
 <polygon points="1008,527 1018,533 1008,539" fill="#8F959E"/>
 <rect x="40" y="549" width="314.6" height="24" rx="12" fill="#F5F6F7" stroke="#DEE0E3" stroke-width="1" data-role="pill"/>

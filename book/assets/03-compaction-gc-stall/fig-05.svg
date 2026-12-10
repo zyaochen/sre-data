@@ -36,7 +36,7 @@
 <text x="452" y="382.3" font-size="18" fill="#1F2329" font-weight="bold">xidStopLimit 停写</text>
 <text x="452" y="419.1" font-size="26" fill="#D83931" font-weight="bold">剩 300 万</text>
 <text x="452" y="451.9" font-size="14" fill="#646A73">距上限 3,000,000 拒写</text>
-<text x="452" y="473.9" font-size="14" fill="#646A73">停服跑 Vacuum 救火</text>
+<text x="452" y="473.9" font-size="14" fill="#646A73">只读仍可用，跑普通 VACUUM 救火</text>
 <polyline points="382,207 416,207" fill="none" stroke="#8F959E" stroke-width="2"/>
 <polygon points="416,201 426,207 416,213" fill="#8F959E"/>
 <polyline points="774,207 808,207" fill="none" stroke="#8F959E" stroke-width="2"/>

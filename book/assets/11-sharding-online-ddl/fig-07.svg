@@ -32,8 +32,8 @@
 <text x="765.6" y="183.5" font-size="18" fill="#1F2329" font-weight="bold">串行仲裁</text>
 <text x="765.6" y="211.5" font-size="18" fill="#1F2329" font-weight="bold">增量冲突</text>
 <text x="765.6" y="241.1" font-size="14" fill="#646A73">同连接串行应用增量</text>
-<text x="765.6" y="263.1" font-size="14" fill="#646A73">REPLACE INTO 覆</text>
-<text x="765.6" y="285.1" font-size="14" fill="#646A73">盖旧值</text>
+<text x="765.6" y="263.1" font-size="14" fill="#646A73">按 UPDATE /</text>
+<text x="765.6" y="285.1" font-size="14" fill="#646A73">DELETE 回放</text>
 <rect x="980.8" y="143.2" width="179.2" height="190" rx="12" fill="#E4FAE1" stroke="#34C724" stroke-width="2" data-role="step"/>
 <circle cx="1136" cy="169.2" r="13" fill="#E4FAE1" stroke="#34C724" stroke-width="2"/>
 <text x="1136" y="173.7" font-size="13" fill="#2EA121" font-weight="bold" text-anchor="middle">5</text>

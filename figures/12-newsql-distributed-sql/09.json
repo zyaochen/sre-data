@@ -31,7 +31,7 @@
         "sub": "扩缩容 / 坏节点下线",
         "tone": "base",
         "children": [
-          { "label": "查并发搬迁 Snapshot", "sub": "收紧 store-balance-rate" },
+          { "label": "查并发搬迁 Snapshot", "sub": "收紧 PD store limit" },
           { "label": "查时钟偏移与 TSO", "sub": "严控时钟漂移 < 100 ms" }
         ]
       },

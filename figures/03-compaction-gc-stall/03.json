@@ -2,7 +2,7 @@
   "type": "timeline",
   "title": "SILK 按前台负载削峰填谷，消除 L0→L1 合并引发的尾延迟尖峰",
   "subtitle": "横轴为 0–60 s 流量周期：0–30 s 业务高峰压低高层合并配额保 p99，30–60 s 波谷全速偿还积压",
-  "source": "来源：Balmau et al. SILK: Preventing Latency Spikes in Log-Structured Merge Key-Value Stores (USENIX ATC 2019)",
+  "source": "示意：机制据 Balmau et al. SILK (USENIX ATC 2019)，带宽与时间数值为示意，非论文实测",
   "axis": { "min": 0, "max": 60, "ticks": [0, 15, 30, 45, 60], "unit": "s" },
   "lanes": [
     {

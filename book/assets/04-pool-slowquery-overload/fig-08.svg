@@ -25,5 +25,5 @@
 <line x1="921.9" y1="140.4" x2="921.9" y2="228.4" stroke="#8F959E" stroke-width="1.5" stroke-dasharray="6 4"/>
 <line x1="921.9" y1="260.4" x2="921.9" y2="306.4" stroke="#8F959E" stroke-width="1.5" stroke-dasharray="6 4"/>
 <text x="921.9" y="324.4" font-size="12" fill="#646A73" text-anchor="middle">核心交易降级保护可用性目标 (99.0%)</text>
-<text x="40" y="396" font-size="12" fill="#646A73" data-role="source">来源：本文第 4 章过载保护四档演进压测算例（示意参数）</text>
+<text x="40" y="396" font-size="12" fill="#646A73" data-role="source">来源：本文第 4 章过载保护四档示意算例（成功率为示意值，非压测结果）</text>
 </svg>

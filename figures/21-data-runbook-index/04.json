@@ -25,7 +25,7 @@
         "label": "复制雪崩与湖仓断流",
         "children": [
           {"label": "复制或消费积压越追越大", "sub": "跌出页缓存 / Rebalance"},
-          {"label": "万卡断流或对象 503 限流", "sub": "前缀 5500 GET/s / 小文件", "tone": "main", "emph": true}
+          {"label": "万卡断流或对象 503 限流", "sub": "前缀 11000 GET/s / 小文件", "tone": "main", "emph": true}
         ]
       }
     ]

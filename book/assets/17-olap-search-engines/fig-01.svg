@@ -31,7 +31,7 @@
 <text x="60" y="390.2" font-size="12" fill="#646A73">后台归并压放大</text>
 <rect x="196" y="344" width="243.5" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
 <text x="317.7" y="367" font-size="14" fill="#1F2329" text-anchor="middle">MergeTree Part</text>
-<text x="317.7" y="387" font-size="12" fill="#646A73" text-anchor="middle">超 300 Parts 拒写</text>
+<text x="317.7" y="387" font-size="12" fill="#646A73" text-anchor="middle">超 3000 Parts 拒写（23.6 前 300）</text>
 <rect x="451.5" y="344" width="243.5" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
 <text x="573.2" y="367" font-size="14" fill="#1F2329" text-anchor="middle">Lucene Segment</text>
 <text x="573.2" y="387" font-size="12" fill="#646A73" text-anchor="middle">Tiered 合并回收删标</text>

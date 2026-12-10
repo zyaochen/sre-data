@@ -15,13 +15,13 @@
   },
   "series": [
     {
-      "name": "近线 SATA 盘 (BER = 10^-14)",
+      "name": "部分桌面 SATA 规格上限 (10^-14)",
       "values": [27.39, 61.71, 85.34, 97.85, 99.95],
       "tone": "risk",
       "labels": true
     },
     {
-      "name": "企业 SAS/NVMe (BER = 10^-15)",
+      "name": "近线企业盘规格上限 (10^-15)",
       "values": [3.15, 9.15, 17.47, 31.89, 53.61],
       "tone": "main",
       "labels": true

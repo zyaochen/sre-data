@@ -4,47 +4,47 @@
 <text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">按 6 个时间断代串联第 4 章 18 例有状态数据故障与风险模式</text>
 <line x1="40" y1="277" x2="1160" y2="277" stroke="#C9CDD4" stroke-width="2"/>
 <line x1="133.3" y1="269" x2="133.3" y2="249" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
-<rect x="40" y="128" width="250.8" height="121" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="milestone"/>
+<rect x="40" y="128" width="272" height="121" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="milestone"/>
 <circle cx="133.3" cy="277" r="7" fill="#BBBFC4" stroke="#FFFFFF" stroke-width="2"/>
 <text x="56" y="156.6" font-size="13" fill="#646A73" font-weight="bold">2013-2015</text>
 <text x="56" y="184.1" font-size="16" fill="#1F2329" font-weight="bold">缓存惊群与回卷冻结</text>
 <text x="56" y="205.6" font-size="13" fill="#646A73">Meta 缓存惊群与 Sentry 回卷</text>
 <text x="56" y="225.6" font-size="13" fill="#646A73">DynamoDB 元数据风暴 4.9 h</text>
 <line x1="320" y1="285" x2="320" y2="305" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
-<rect x="194.6" y="305" width="250.8" height="121" rx="12" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="milestone"/>
+<rect x="184" y="305" width="272" height="121" rx="12" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="milestone"/>
 <circle cx="320" cy="277" r="7" fill="#F54A45" stroke="#FFFFFF" stroke-width="2"/>
-<text x="210.6" y="333.6" font-size="13" fill="#D83931" font-weight="bold">2017-2019</text>
-<text x="210.6" y="361.1" font-size="16" fill="#1F2329" font-weight="bold">误删失守与回卷停写</text>
-<text x="210.6" y="382.6" font-size="13" fill="#646A73">GitLab 误删库停服 18.0 h</text>
-<text x="210.6" y="402.6" font-size="13" fill="#646A73">S3 4.3 h、fsyncgate 与 Mandrill</text>
+<text x="200" y="333.6" font-size="13" fill="#D83931" font-weight="bold">2017-2019</text>
+<text x="200" y="361.1" font-size="16" fill="#1F2329" font-weight="bold">误删失守与回卷停写</text>
+<text x="200" y="382.6" font-size="13" fill="#646A73">GitLab 误删库停服 18.0 h</text>
+<text x="200" y="402.6" font-size="13" fill="#646A73">S3 4.3 h、fsyncgate 与 Mandrill</text>
 <line x1="506.7" y1="269" x2="506.7" y2="249" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
-<rect x="381.3" y="128" width="250.8" height="121" rx="12" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="milestone"/>
+<rect x="370.7" y="128" width="272" height="121" rx="12" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="milestone"/>
 <circle cx="506.7" cy="277" r="7" fill="#F54A45" stroke="#FFFFFF" stroke-width="2"/>
-<text x="397.3" y="156.6" font-size="13" fill="#D83931" font-weight="bold">2018-2020</text>
-<text x="397.3" y="184.1" font-size="16" fill="#1F2329" font-weight="bold">跨区脑裂与偏瘫分区</text>
-<text x="397.3" y="205.6" font-size="13" fill="#646A73">GitHub 43 s 分区对账 24.2 h</text>
-<text x="397.3" y="225.6" font-size="13" fill="#646A73">Cloudflare 偏瘫分区 6.6 h</text>
+<text x="386.7" y="156.6" font-size="13" fill="#D83931" font-weight="bold">2018-2020</text>
+<text x="386.7" y="184.1" font-size="16" fill="#1F2329" font-weight="bold">跨区脑裂与偏瘫分区</text>
+<text x="386.7" y="205.6" font-size="13" fill="#646A73">GitHub 43 s 分区对账 24.2 h</text>
+<text x="386.7" y="225.6" font-size="13" fill="#646A73">Cloudflare 偏瘫分区 6.6 h</text>
 <line x1="693.3" y1="285" x2="693.3" y2="305" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
-<rect x="567.9" y="305" width="250.8" height="121" rx="12" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="milestone"/>
+<rect x="557.3" y="305" width="272" height="121" rx="12" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="milestone"/>
 <circle cx="693.3" cy="277" r="7" fill="#FF8800" stroke="#FFFFFF" stroke-width="2"/>
-<text x="583.9" y="333.6" font-size="13" fill="#D46B08" font-weight="bold">2020-2022</text>
-<text x="583.9" y="361.1" font-size="16" fill="#1F2329" font-weight="bold">连接坍塌与驱逐毛刺</text>
-<text x="583.9" y="382.6" font-size="13" fill="#646A73">GitHub/Slack 连接池过载</text>
-<text x="583.9" y="402.6" font-size="13" fill="#646A73">GitLab 驱逐毛刺与 Discord GC</text>
+<text x="573.3" y="333.6" font-size="13" fill="#D46B08" font-weight="bold">2020-2022</text>
+<text x="573.3" y="361.1" font-size="16" fill="#1F2329" font-weight="bold">连接坍塌与驱逐毛刺</text>
+<text x="573.3" y="382.6" font-size="13" fill="#646A73">GitHub 连接池过载与 Slack 扩容放大</text>
+<text x="573.3" y="402.6" font-size="13" fill="#646A73">GitLab 驱逐毛刺与 Discord GC</text>
 <line x1="880" y1="269" x2="880" y2="249" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
-<rect x="754.6" y="128" width="250.8" height="121" rx="12" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="milestone"/>
+<rect x="744" y="128" width="272" height="121" rx="12" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="milestone"/>
 <circle cx="880" cy="277" r="7" fill="#FF8800" stroke="#FFFFFF" stroke-width="2"/>
-<text x="770.6" y="156.6" font-size="13" fill="#D46B08" font-weight="bold">2022-2023</text>
-<text x="770.6" y="184.1" font-size="16" fill="#1F2329" font-weight="bold">级联误删与依赖雪崩</text>
-<text x="770.6" y="205.6" font-size="13" fill="#646A73">Atlassian 误删恢复 14 天</text>
-<text x="770.6" y="225.6" font-size="13" fill="#646A73">Figma 分片锁与 Kafka 断电级联</text>
+<text x="760" y="156.6" font-size="13" fill="#D46B08" font-weight="bold">2022-2023</text>
+<text x="760" y="184.1" font-size="16" fill="#1F2329" font-weight="bold">级联误删与依赖雪崩</text>
+<text x="760" y="205.6" font-size="13" fill="#646A73">Atlassian 误删恢复 14 天</text>
+<text x="760" y="225.6" font-size="13" fill="#646A73">Figma 水平分片与 Kafka 断电级联</text>
 <line x1="1066.7" y1="285" x2="1066.7" y2="305" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
-<rect x="909.2" y="305" width="250.8" height="121" rx="12" fill="#E1EAFF" stroke="#3370FF" stroke-width="2" data-role="milestone"/>
+<rect x="888" y="305" width="272" height="121" rx="12" fill="#E1EAFF" stroke="#3370FF" stroke-width="2" data-role="milestone"/>
 <circle cx="1066.7" cy="277" r="13" fill="#E1EAFF" stroke="#82A7FC" stroke-width="1"/>
 <circle cx="1066.7" cy="277" r="7" fill="#3370FF" stroke="#FFFFFF" stroke-width="2"/>
-<text x="925.2" y="333.6" font-size="13" fill="#245BDB" font-weight="bold">2024</text>
-<text x="925.2" y="361.1" font-size="16" fill="#1F2329" font-weight="bold">超大集群控制面过载</text>
-<text x="925.2" y="382.6" font-size="13" fill="#646A73">OpenAI K8s/etcd 控制面过载</text>
-<text x="925.2" y="402.6" font-size="13" fill="#646A73">HNSW 落盘与对象前缀限流</text>
+<text x="904" y="333.6" font-size="13" fill="#245BDB" font-weight="bold">2024</text>
+<text x="904" y="361.1" font-size="16" fill="#1F2329" font-weight="bold">超大集群控制面过载</text>
+<text x="904" y="382.6" font-size="13" fill="#646A73">OpenAI K8s API 过载致 DNS 失效</text>
+<text x="904" y="402.6" font-size="13" fill="#646A73">HNSW 落盘与对象前缀限流</text>
 <text x="40" y="466" font-size="12" fill="#646A73" data-role="source">来源：2013–2024 年公开事故复盘、Jepsen 报告与工程文档整理</text>
 </svg>

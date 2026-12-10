@@ -5,38 +5,38 @@
 <rect x="40" y="134.4" width="1120" height="212" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="table"/>
 <rect x="41" y="135.4" width="1118" height="43" rx="11" fill="#F5F6F7"/>
 <rect x="41" y="166.4" width="1118" height="12" fill="#F5F6F7"/>
-<rect x="877" y="135.4" width="282" height="210" rx="11" fill="#F0FBEF"/>
-<rect x="877" y="135.4" width="11" height="11" fill="#F0FBEF"/>
-<rect x="877" y="334.4" width="11" height="11" fill="#F0FBEF"/>
-<rect x="877" y="135.4" width="282" height="43" rx="11" fill="#E4FAE1"/>
-<rect x="877" y="135.4" width="11" height="11" fill="#E4FAE1"/>
-<rect x="877" y="167.4" width="11" height="11" fill="#E4FAE1"/>
+<rect x="907.5" y="135.4" width="251.5" height="210" rx="11" fill="#F0FBEF"/>
+<rect x="907.5" y="135.4" width="11" height="11" fill="#F0FBEF"/>
+<rect x="907.5" y="334.4" width="11" height="11" fill="#F0FBEF"/>
+<rect x="907.5" y="135.4" width="251.5" height="43" rx="11" fill="#E4FAE1"/>
+<rect x="907.5" y="135.4" width="11" height="11" fill="#E4FAE1"/>
+<rect x="907.5" y="167.4" width="11" height="11" fill="#E4FAE1"/>
 <rect x="1148" y="167.4" width="11" height="11" fill="#E4FAE1"/>
 <line x1="40" y1="178.4" x2="1160" y2="178.4" stroke="#DEE0E3" stroke-width="1"/>
 <line x1="41" y1="220.4" x2="1159" y2="220.4" stroke="#EFF0F1" stroke-width="1"/>
 <line x1="41" y1="262.4" x2="1159" y2="262.4" stroke="#EFF0F1" stroke-width="1"/>
 <line x1="41" y1="304.4" x2="1159" y2="304.4" stroke="#EFF0F1" stroke-width="1"/>
-<line x1="877" y1="135.4" x2="877" y2="345.4" stroke="#8EE085" stroke-width="1"/>
+<line x1="907.5" y1="135.4" x2="907.5" y2="345.4" stroke="#8EE085" stroke-width="1"/>
 <rect x="40" y="134.4" width="1120" height="212" rx="12" fill="none" stroke="#DEE0E3" stroke-width="1"/>
 <text x="58" y="161.4" font-size="14" fill="#1F2329" font-weight="bold">评估维度</text>
-<text x="293.9" y="161.4" font-size="14" fill="#1F2329" font-weight="bold">Buffered I/O</text>
-<text x="578.7" y="161.4" font-size="14" fill="#1F2329" font-weight="bold">mmap 内存映射</text>
-<text x="895" y="161.4" font-size="14" fill="#2EA121" font-weight="bold">O_DIRECT + 自管缓冲池</text>
+<text x="263.4" y="161.4" font-size="14" fill="#1F2329" font-weight="bold">Buffered I/O</text>
+<text x="517.7" y="161.4" font-size="14" fill="#1F2329" font-weight="bold">mmap 内存映射</text>
+<text x="925.5" y="161.4" font-size="14" fill="#2EA121" font-weight="bold">O_DIRECT + 自管缓冲池</text>
 <text x="58" y="204.3" font-size="14" fill="#1F2329">内存双重缓存</text>
-<text x="293.9" y="204.3" font-size="14" fill="#D83931" font-weight="bold">2x 重复驻留</text>
-<text x="578.7" y="204.3" font-size="14" fill="#1F2329">共享页表无拷贝</text>
-<text x="895" y="204.3" font-size="14" fill="#2EA121" font-weight="bold">0 内核数据页缓存</text>
+<text x="263.4" y="204.3" font-size="14" fill="#D83931" font-weight="bold">2x 重复驻留</text>
+<text x="517.7" y="204.3" font-size="14" fill="#1F2329">共享页表无拷贝</text>
+<text x="925.5" y="204.3" font-size="14" fill="#2EA121" font-weight="bold">0 内核数据页缓存</text>
 <text x="58" y="246.3" font-size="14" fill="#1F2329">WAL 先行落盘契约</text>
-<text x="293.9" y="246.3" font-size="14" fill="#1F2329">依赖引擎显式 fsync</text>
-<text x="578.7" y="246.3" font-size="14" fill="#D83931" font-weight="bold">OS 随时偷刷脏页破契约</text>
-<text x="895" y="246.3" font-size="14" fill="#2EA121" font-weight="bold">引擎按 LSN 严控刷脏</text>
+<text x="263.4" y="246.3" font-size="14" fill="#1F2329">依赖引擎显式 fsync</text>
+<text x="517.7" y="246.3" font-size="14" fill="#D83931" font-weight="bold">OS 随时偷刷脏页破契约</text>
+<text x="925.5" y="246.3" font-size="14" fill="#2EA121" font-weight="bold">引擎按 LSN 严控刷脏</text>
 <text x="58" y="288.3" font-size="14" fill="#1F2329">介质 I/O 报错处理</text>
-<text x="293.9" y="288.3" font-size="14" fill="#D83931" font-weight="bold">旧内核重调 fsync 吞 EIO</text>
-<text x="578.7" y="288.3" font-size="14" fill="#D83931" font-weight="bold">缺页抛 SIGBUS 杀进程</text>
-<text x="895" y="288.3" font-size="14" fill="#2EA121" font-weight="bold">读写调用即时返回错误码</text>
+<text x="263.4" y="288.3" font-size="14" fill="#D83931" font-weight="bold">旧内核重调 fsync 吞 EIO</text>
+<text x="517.7" y="288.3" font-size="14" fill="#D83931" font-weight="bold">缺页抛 SIGBUS 杀进程</text>
+<text x="925.5" y="288.3" font-size="14" fill="#2EA121" font-weight="bold">读写调用即时返回错误码</text>
 <text x="58" y="330.3" font-size="14" fill="#1F2329">超内存随机读吞吐</text>
-<text x="293.9" y="330.3" font-size="14" fill="#1F2329">受 dirty_ratio 回写阻塞</text>
-<text x="578.7" y="330.3" font-size="14" fill="#D83931" font-weight="bold">TLB Shootdown 跌至 1/10</text>
-<text x="895" y="330.3" font-size="14" fill="#2EA121" font-weight="bold">异步队列稳定可预期</text>
+<text x="263.4" y="330.3" font-size="14" fill="#1F2329">受 dirty_ratio 回写阻塞</text>
+<text x="517.7" y="330.3" font-size="14" fill="#D83931" font-weight="bold">TLB Shootdown 比 O_DIRECT 差 2–20 倍</text>
+<text x="925.5" y="330.3" font-size="14" fill="#2EA121" font-weight="bold">异步队列稳定可预期</text>
 <text x="40" y="396" font-size="12" fill="#646A73" data-role="source">来源：Crotty, Leis &amp; Pavlo（CIDR 2022）与 Linux VFS 文档</text>
 </svg>
