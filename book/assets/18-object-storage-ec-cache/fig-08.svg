@@ -13,24 +13,25 @@
 <line x1="376" y1="310" x2="376" y2="330" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
 <rect x="226" y="330" width="300" height="146" rx="12" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="milestone"/>
 <circle cx="376" cy="302" r="7" fill="#F54A45" stroke="#FFFFFF" stroke-width="2"/>
-<text x="242" y="358.6" font-size="13" fill="#D83931" font-weight="bold">09:40 PST</text>
-<text x="242" y="386.1" font-size="16" fill="#1F2329" font-weight="bold">索引容量跌破服务水线</text>
-<text x="242" y="407.6" font-size="13" fill="#646A73">元数据路由全面失灵，读写返回 5xx</text>
-<text x="242" y="427.6" font-size="13" fill="#646A73">状态大盘自身依赖 S3 图标而无法更新</text>
+<text x="242" y="358.6" font-size="13" fill="#D83931" font-weight="bold">11:37 PST</text>
+<text x="242" y="386.1" font-size="16" fill="#1F2329" font-weight="bold">状态大盘恢复更新</text>
+<text x="242" y="407.6" font-size="13" fill="#646A73">残存索引容量过载，读写返回错误</text>
+<text x="242" y="427.6" font-size="13" fill="#646A73">SHD 因图标托管在本区 S3 此前无法更新</text>
 <line x1="600" y1="294" x2="600" y2="274" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
 <rect x="450" y="128" width="300" height="146" rx="12" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="milestone"/>
 <circle cx="600" cy="302" r="7" fill="#FF8800" stroke="#FFFFFF" stroke-width="2"/>
-<text x="466" y="156.6" font-size="13" fill="#D46B08" font-weight="bold">11:15 PST</text>
-<text x="466" y="184.1" font-size="16" fill="#1F2329" font-weight="bold">全子系统冷重启遇安全校验墙</text>
-<text x="466" y="205.6" font-size="13" fill="#646A73">数据增长已远超上次全量重启规模</text>
-<text x="466" y="225.6" font-size="13" fill="#646A73">启动强制校验元数据完整性耗时漫长</text>
+<text x="466" y="156.6" font-size="13" fill="#D46B08" font-weight="bold">12:26 PST</text>
+<text x="466" y="184.1" font-size="16" fill="#1F2329" font-weight="bold">索引开始服务部分请求</text>
+<text x="466" y="205.6" font-size="13" fill="#646A73">冷重启的安全校验耗时超出预期</text>
+<text x="466" y="225.6" font-size="13" fill="#646A73">索引扩容至可服务部分</text>
+<text x="466" y="245.6" font-size="13" fill="#646A73">GET/LIST/DELETE</text>
 <line x1="824" y1="310" x2="824" y2="330" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
 <rect x="674" y="330" width="300" height="146" rx="12" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="milestone"/>
 <circle cx="824" cy="302" r="7" fill="#3370FF" stroke="#FFFFFF" stroke-width="2"/>
 <text x="690" y="358.6" font-size="13" fill="#245BDB" font-weight="bold">13:18 PST</text>
-<text x="690" y="386.1" font-size="16" fill="#1F2329" font-weight="bold">优先恢复读取与删除</text>
-<text x="690" y="407.6" font-size="13" fill="#646A73">关闭部分后台重平衡腾出索引算力</text>
-<text x="690" y="427.6" font-size="13" fill="#646A73">GET / LIST / DELETE 率先进恢复态</text>
+<text x="690" y="386.1" font-size="16" fill="#1F2329" font-weight="bold">索引子系统完全恢复</text>
+<text x="690" y="407.6" font-size="13" fill="#646A73">重启校验完成后索引容量全部上线</text>
+<text x="690" y="427.6" font-size="13" fill="#646A73">GET / LIST / DELETE 恢复正常</text>
 <line x1="1048" y1="294" x2="1048" y2="274" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
 <rect x="860" y="128" width="300" height="146" rx="12" fill="#E4FAE1" stroke="#34C724" stroke-width="2" data-role="milestone"/>
 <circle cx="1048" cy="302" r="13" fill="#E4FAE1" stroke="#8EE085" stroke-width="1"/>

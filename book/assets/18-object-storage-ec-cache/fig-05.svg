@@ -36,5 +36,5 @@
 <text x="805" y="251.5" font-size="12" fill="#646A73" text-anchor="middle">503 SlowDown</text>
 <text x="340.5" y="321" font-size="12" fill="#646A73" text-anchor="middle">哈希打散路径</text>
 <text x="805" y="336.5" font-size="12" fill="#646A73" text-anchor="middle">每桶仅 16 PUT/s</text>
-<text x="40" y="418" font-size="12" fill="#646A73" data-role="source">来源：AWS S3 Performance Guidelines（3,500 PUT/s &amp; 5,500 GET/s per prefix）</text>
+<text x="40" y="418" font-size="12" fill="#646A73" data-role="source">来源：AWS S3 Performance Guidelines（3,500 PUT/s &amp; 11,000 GET/s per prefix）</text>
 </svg>

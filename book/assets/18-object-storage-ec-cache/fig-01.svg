@@ -28,7 +28,7 @@
 <text x="60" y="390.2" font-size="12" fill="#646A73">按前缀分区</text>
 <rect x="226.2" y="344" width="233.4" height="56" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="layer-chip"/>
 <text x="342.9" y="367" font-size="14" fill="#1F2329" text-anchor="middle">单前缀速率阈值</text>
-<text x="342.9" y="387" font-size="12" fill="#646A73" text-anchor="middle">3,500 PUT/s · 5,500 GET/s</text>
+<text x="342.9" y="387" font-size="12" fill="#646A73" text-anchor="middle">3,500 PUT/s · 11,000 GET/s</text>
 <rect x="471.6" y="344" width="233.4" height="56" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="layer-chip"/>
 <text x="588.3" y="367" font-size="14" fill="#1F2329" text-anchor="middle">超限保护响应</text>
 <text x="588.3" y="387" font-size="12" fill="#646A73" text-anchor="middle">HTTP 503 SlowDown 退避</text>

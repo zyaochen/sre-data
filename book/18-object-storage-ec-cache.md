@@ -10,8 +10,8 @@
 
 - **对象存储用控制面与数据面物理解耦打破「低成本海量容量」与「写后读强一致」的冲突**。底层数据块采用追加写不可变条带（`RS(8+4)` 或 `RS(12+4)`，冗余仅 `1.33x–1.50x`），上层对象键到条带清单的映射沉入按字典序范围分片的 Raft 强一致键值引擎（如 AWS S3 ShardStore [[1]](https://www.allthingsdistributed.com/2023/07/building-and-operating-a-pretty-big-storage-system.html) [[2]](https://dl.acm.org/doi/10.1145/3477132.3483540)），靠 `CompleteMultipartUpload` 单点切换版本指针实现写后读强一致 [[6]](https://aws.amazon.com/s3/consistency/)。
 - **标准纠删码 `RS(8+4)` 将空间冗余从 `3.00x` 压至 `1.50x`，但单盘故障会引发 `8` 倍跨机架修复读放大**。单块 `16 TB` 硬盘故障若要求 `4` 小时内全速重建，`RS(8+4)` 须跨机架读取 `128.0 TB` 存活块，拉起 `71.11 Gbps` 重建流；将修复窗口放宽至 `24` 小时可将跨架带宽压回 `11.85 Gbps`（低于 `25 Gbps` 机架后台限速线），持久性依然高达约 `15.8` 个 `9`；百 `PB` 温冷池则可借局部重建码 `LRC(12,2,2)` 将单盘修复读取减半 [[4]](https://www.usenix.org/conference/atc12/technical-sessions/presentation/huang)。
-- **字典序元数据分区决定了单前缀存在吞吐上限（`3,500 PUT/s` · `5,500 GET/s`），`2` 位十六进制盐值即可扩出百倍并发**。`4,096` 张 GPU 齐写 `ckpt/step_1000/rank_*` 会占满单一元数据分区返回 `HTTP 503 SlowDown` [[7]](https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance.html)；首层注入 `00..ff` 共 `256` 桶哈希前缀后，聚合上限跃升至 `896,000 PUT/s`（每桶仅 `16 PUT/s`），配合节点内内存聚合大文件与 `8–16 MiB` 分段并发传输可消除限流抖动 [[8]](https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpuoverview.html) [[20]](https://docs.pytorch.org/docs/stable/distributed.checkpoint.html)。
-- **AI 多轮训练靠本地 NVMe 块缓存吸收重复读，但缓存池小于数据集（如 `14.0 TiB` 塞进 `10.0 TiB`）会触发 LRU 循环驱逐使命中率归零**。JuiceFS 将文件切为 `64 MiB` Chunk 与 `4 MiB` 对齐缓存块 [[15]](https://juicefs.com/docs/community/architecture/)，训练前执行 `juicefs warmup -p 32` 预热可消除首轮冷抖动 [[16]](https://juicefs.com/docs/community/guide/cache/)；当数据集超出单机盘容量时，应组建分布式一致性哈希共享缓存池（总有效容量 `>= 1.2x` 数据集）或启用静态分片锁驻 [[18]](https://documentation.alluxio.io/os-en)，并为 FUSE 容器预留 `>= 8–16 GiB` 内存防止 OOM 断挂。
+- **字典序元数据分区决定了单前缀存在吞吐上限（`3,500 PUT/s` · `11,000 GET/s`），`2` 位十六进制盐值即可扩出百倍并发**。`4,096` 张 GPU 齐写 `ckpt/step_1000/rank_*` 会占满单一元数据分区返回 `HTTP 503 SlowDown` [[7]](https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance.html)；首层注入 `00..ff` 共 `256` 桶哈希前缀后，聚合上限跃升至 `896,000 PUT/s`（每桶仅 `16 PUT/s`），配合节点内内存聚合大文件与 `8–16 MiB` 分段并发传输可消除限流抖动 [[8]](https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpuoverview.html) [[20]](https://docs.pytorch.org/docs/stable/distributed.checkpoint.html)。
+- **AI 多轮训练靠本地 NVMe 块缓存吸收重复读，但缓存池小于数据集（如 `14.0 TiB` 塞进 `10.0 TiB`）会触发 LRU 循环驱逐使命中率归零**。JuiceFS 将文件切为 `64 MiB` Chunk 与 `4 MiB` 对齐缓存块 [[15]](https://juicefs.com/docs/community/architecture/)，训练前执行 `juicefs warmup -p 32` 预热可消除首轮冷抖动（`-p` 为并发 worker 数，官方默认 `50`，此处按训练带宽收敛取 `32`） [[16]](https://juicefs.com/docs/community/guide/cache/)；当数据集超出单机盘容量时，应组建分布式一致性哈希共享缓存池（总有效容量 `>= 1.2x` 数据集）或启用静态分片锁驻 [[18]](https://documentation.alluxio.io/os-en)，并为 FUSE 容器预留 `>= 8–16 GiB` 内存防止 OOM 断挂。
 - **元数据子系统冷启动全量校验与高并发 `LIST` 扫描是超大规模存储池隐蔽的放大器**。2017 年 AWS S3 US-EAST-1 事故因摘流命令参数手误跌破索引法定容量，重启阶段强制完整性校验将恢复拖长至 `4` 小时 `17` 分钟 [[21]](https://aws.amazon.com/message/41926/)；业务侧应避免用千卡并发 `LIST` 轮询目录，统一改用单键 `_SUCCESS` 标记文件点查。
 
 本文对应全书四个数据维度中的分片与恢复（纠删码跨故障域条带放置、坏盘重建带宽流控、前缀哈希分区打散）与吞吐与放大（`k` 倍修复读放大、小文件元数据膨胀、NVMe 缓存循环驱逐与 FUSE 预读缓冲），同时衔接持久与事务（端到端 `CRC32C` 校验、Multipart 原子指针切换）与复制与共识（ShardStore / TiKV 元数据多数派线性一致读，见 [DATA-06](./06-raft-paxos-quorum.md)）。本文上承列式检索存储的冷热分层（见 [DATA-17](./17-olap-search-engines.md)），并为下一篇 Parquet/Lance/Iceberg 湖仓表格式与训练语料供给（见 [DATA-19](./19-lakehouse-training-data.md)）提供底层字节存储底座。
@@ -85,7 +85,7 @@ overhead 1.33x, repair read 240.0 TB, bandwidth 88.89 Gbps, ~17.4 nines durabili
 - **强求极短修复窗口会自造网络雪崩**。`16 TB` 盘在 `RS(8+4)` 下 `4h` 全速重建需拉满 `71.11 Gbps`；`20 TB` 盘配 `RS(12+4)` 在 `6h` 修复需读取 `240.0 TB`、带宽冲上 `88.89 Gbps`；即便 `RS(6+3)` 全速 `4h` 修复（读取 `96.0 TB`）也达 `53.33 Gbps`，全部击穿单机架后台配额。若整机 `36` 块盘离线立即并发重建，流量更会放大数十倍。
 - **`m=4` 的容错裕度足以「以时间换带宽」**。将 `RS(8+4)` 修复窗从 `4h` 放宽至 `24h` 限速修复（仍读取 `128.0 TB`），跨架带宽从 `71.11 Gbps` 骤降至 `11.85 Gbps`，持久性仍高达 `15.8` 个 `9`，远超 `3` 副本 `4h` 修复的 `11.7` 个 `9`。
 
-大跨度修复读取还会撞上硬盘不可恢复读取错误（URE / 位衰减，见 [DATA-05](./05-corruption-backup-pitr.md)）。按 $`\text{BER} = 10^{-14}`$ 调用 `tools/arith.py bitrot` 复算：
+大跨度修复读取还会撞上硬盘不可恢复读取错误（URE / 位衰减，见 [DATA-05](./05-corruption-backup-pitr.md)）。按厂商规格上限 $`\text{BER} = 10^{-14}`$（即每读 `10^14` bit 至多 1 次 URE，属保守口径而非实测均值）调用 `tools/arith.py bitrot` 复算：
 
 ```bash
 $ python3 tools/arith.py bitrot 128 14
@@ -171,9 +171,9 @@ $ aws s3api put-bucket-lifecycle-configuration \
 
 训练规模扩至 `4,096` 张 GPU 时，首次全局 Checkpoint 常在 `3` 秒内触发大批 `HTTP 503 SlowDown` 阻塞同步屏障。根源在于对象存储元数据索引同样受制于字典序范围分片（Range Partitioning）的热点边界（与 [DATA-11](./11-sharding-online-ddl.md)、[DATA-12](./12-newsql-distributed-sql.md) 同源）。
 
-### 3.1 字典序索引分区与单前缀 `3,500 PUT/s` · `5,500 GET/s` 限流边界
+### 3.1 字典序索引分区与单前缀 `3,500 PUT/s` · `11,000 GET/s` 限流边界
 
-为支撑前缀 `LIST`，AWS S3 Index 与 Ceph RGW Bucket Index 均按 `ObjectKey` 字节字典序切分元数据分区。AWS S3 规范明确单前缀突发速率基线为 `3,500 PUT/s`（含 `COPY`/`POST`/`DELETE`）与 `5,500 GET/s`（含 `HEAD`） [[7]](https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance.html)。后台自动分区重切分需数分钟采样搬迁，而万卡 Checkpoint 是典型毫秒级同步脉冲——平时 `30` 分钟零写入，到第 `1,000` 步屏障同秒倾泻请求，迅速占满单分区 Raft 通道并返回 `503 SlowDown`。
+为支撑前缀 `LIST`，AWS S3 Index 与 Ceph RGW Bucket Index 均按 `ObjectKey` 字节字典序切分元数据分区。AWS S3 规范明确单前缀突发速率基线为至少 `3,500 PUT/s`（含 `COPY`/`POST`/`DELETE`）与 `11,000 GET/s`（含 `HEAD`），且会随流量增长自动扩展分区 [[7]](https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance.html)。后台自动分区重切分需数分钟采样搬迁，而万卡 Checkpoint 是典型毫秒级同步脉冲——平时 `30` 分钟零写入，到第 `1,000` 步屏障同秒倾泻请求，迅速占满单分区 Raft 通道并返回 `503 SlowDown`。
 
 ### 3.2 万卡大模型 Checkpoint 并发风暴：`2` 位十六进制前缀散列与异步分片聚合
 
@@ -199,7 +199,7 @@ JuiceFS [[15]](https://juicefs.com/docs/community/architecture/) 在对象存储
 ![JuiceFS 将文件切为 64 MiB Chunk 与 4 MiB Block，借本地 NVMe 扛住重读](assets/18-object-storage-ec-cache/fig-06.svg)
 
 1. **三级切块（Chunk / Slice / Block）** [[15]](https://juicefs.com/docs/community/architecture/)：文件逻辑按 `64 MiB` Chunk 寻址，连续写入生成不可变 Slice 并按 `4 MiB` Block 对齐落入对象存储，兼顾底层大块吞吐与小切片读取零放大。
-2. **微秒级寻址与本地 RAID0 直返**：开训前先跑 `juicefs warmup -p 32` 并发预热消除首轮冷读 [[16]](https://juicefs.com/docs/community/guide/cache/)。训练时 `DataLoader` 调 `read()` 经 FUSE 或 SDK 转发，查 Redis / TiKV 元数据集群解析 Chunk 与 Slice（`< 0.5 ms`），命中本地 NVMe RAID0 缓存目录后以 `3.5–12.0 GB/s` 直返（稳态命中率 `> 98%`）；未命中才发起 `4 MiB` 对齐 `Range GET` 回源并异步回填。
+2. **微秒级寻址与本地 RAID0 直返**：开训前先跑 `juicefs warmup -p 32` 并发预热消除首轮冷读（`-p` 并发数官方默认 `50`，本例取 `32`） [[16]](https://juicefs.com/docs/community/guide/cache/)。训练时 `DataLoader` 调 `read()` 经 FUSE 或 SDK 转发，查 Redis / TiKV 元数据集群解析 Chunk 与 Slice（`< 0.5 ms`），命中本地 NVMe RAID0 缓存目录后以 `3.5–12.0 GB/s` 直返（稳态命中率 `> 98%`）；未命中才发起 `4 MiB` 对齐 `Range GET` 回源并异步回填。
 3. **元数据容量与 FUSE 容器 OOM 护栏**：单机 Redis 仅适于文件数 `< 1` 亿（约 `30–50 GiB` 内存），亿级以上宜用 TiKV（见 [DATA-12](./12-newsql-distributed-sql.md)）。FUSE 挂载容器须预留充足内存（`>= 8–16 GiB`），读场景加 `--read-only`（小文件写场景开 `--writeback`），防止高并发预读缓冲触发 cgroups OOM Kill（见 [`SRE-System`](https://zyaochen.github.io/sre-system/)）报 `Transport endpoint is not connected (ENOTCONN)`。
 
 ### 4.2 LRU 循环扫描颠簸（Cyclic Scan Thrashing）算术与分布式一致性哈希缓存池
@@ -239,24 +239,22 @@ $ juicefs warmup -p 32 /mnt/jfs/datasets/multimodal_14t/ && juicefs stats /mnt/j
 
 ## 第 5 章 · 故障与场景复盘：S3 索引冷启动校验、训练 FUSE OOM 与纠删重建拥塞
 
-> 说明：5.1 为 AWS 公开故障复盘报告，细节以引用原文为准；5.2 与 5.3 按引用文档描述的架构机制构造，场景与数字为示意。
-
-### 5.1 AWS S3 US-EAST-1 索引子系统误摘节点与 `4` 小时 `17` 分钟冷启动复盘（2017）
+### 5.1 【公开事故】AWS S3 US-EAST-1 索引子系统误摘节点与 `4` 小时 `17` 分钟冷启动复盘（2017）
 
 `2017` 年 `2` 月 `28` 日（`2017-03-02` 复盘发布），AWS S3 `US-EAST-1` 发生重大中断 [[21]](https://aws.amazon.com/message/41926/)，时间线如图 8 所示：
 
 ![AWS S3 US-EAST-1 索引子系统误摘超量节点，重启全量校验拖长恢复至 4 小时](assets/18-object-storage-ec-cache/fig-08.svg)
 
 - **`09:37 PST`（命令参数输错）**：排查计费延迟时本意摘除少量慢节点，因参数手误摘掉大批 Index 子系统实例。
-- **`09:40 PST`（跌破容量水线）**：残存索引实例过载，读写返回 `5xx`；官方状态大盘因图标静态托管在本区 S3 上而无法刷新（自依赖反模式，见 [`SRE-RunBook`](https://zyaochen.github.io/sre-runbook/)）。
-- **`11:15 PST`（冷重启触发全量校验）**：Index 子系统全量冷重启，但对象规模较上次重启显著增长，启动阶段元数据完整性校验耗时漫长。
-- **`13:18 PST`–`13:54 PST`（分级恢复，历时 `4h 17m`）**：关闭部分后台重平衡腾出算力后，`13:18 PST` `GET`/`LIST`/`DELETE` 先恢复，`13:54 PST` `PUT` 全面恢复（共 `4` 小时 `17` 分钟）。事后 AWS 锁定单次摘机上限、推进 Cell 微单元隔离并剥离状态页自依赖 [[1]](https://www.allthingsdistributed.com/2023/07/building-and-operating-a-pretty-big-storage-system.html) [[21]](https://aws.amazon.com/message/41926/)。
+- **`11:37 PST`（状态大盘恢复更新）**：残存索引实例过载，读写返回错误；官方状态大盘（SHD）因图标托管在本区 S3 上至 `11:37 PST` 才能更新（自依赖反模式，见 [`SRE-RunBook`](https://zyaochen.github.io/sre-runbook/)）。
+- **（冷重启触发全量校验）**：Index 子系统全量冷重启，但对象规模较上次重启显著增长，"重启服务并运行验证元数据完整性的必要安全检查耗时超出预期"。
+- **`13:18 PST`–`13:54 PST`（分级恢复）**：`12:26 PST` 索引子系统已开始服务部分 `GET`/`LIST`/`DELETE` 请求，`13:18 PST` 索引子系统完全恢复、`GET`/`LIST`/`DELETE` 正常，`13:54 PST` `PUT` 随 placement 子系统恢复完成（`09:37` 起共 `4` 小时 `17` 分钟）。事后 AWS 改造摘机工具使其缓慢摘除并防跌破法定容量、立即重启索引子系统分区拆分计划，并把 SHD 管理台迁到多区域运行 [[21]](https://aws.amazon.com/message/41926/)。
 
-### 5.2 千卡多模态训练小文件占满元数据内存与 FUSE 守护进程 OOM 断挂场景
+### 5.2 【示意】千卡多模态训练小文件占满元数据内存与 FUSE 守护进程 OOM 断挂场景
 
 典型训练存储踩坑场景如下：某 `1,024` 卡多模态集群将 `2.4` 亿散装小图直存 JuiceFS（单机 `64 GiB` Redis），FUSE Pod 设 `4 GiB` 内存 Limit。开训后 `2.4` 亿 Inode 占满 Redis 报 OOM、元数据 `p99` 升至 `80 ms`；迁至 `6` 节点 TiKV 后，`64` 路 Worker 并发读又占满 FUSE 预读缓冲触发 cgroups OOM Kill，抛出 `Errno 107 (ENOTCONN)`。将小文件归档为 `512 MiB` WebDataset / Lance 大包（见 [DATA-19](./19-lakehouse-training-data.md)）并将 FUSE 内存提至 `16 GiB` 即可消除该类断挂。
 
-### 5.3 Ceph RGW 对象池机架断电叠加全速 Backfill 挤占在线训练吞吐场景
+### 5.3 【示意】Ceph RGW 对象池机架断电叠加全速 Backfill 挤占在线训练吞吐场景
 
 另一类典型重建拥塞场景：某 `40 PB` Ceph `RS(8+4)` 集群误配 `osd_max_backfills = 8` 与 `mon_osd_down_out_interval = 180 s`。单机架 PDU 断电 `6` 分钟，第 `3` 分钟整架 `288` 块 `16 TB` 盘被标 `out`，全网拉起 `8` 倍纠删跨架重建突破 `400 Gbps`（单架远超 `25 Gbps` 后台配额），训练读带宽下降 `85%`。应急置 `norebalance` + `nobackfill` 止血，供电恢复后 `4` 分钟增量日志追平，随后固化 `osd_max_backfills = 1` 与 `mClock` `high_client_ops`。
 
@@ -267,7 +265,7 @@ $ juicefs warmup -p 32 /mnt/jfs/datasets/multimodal_14t/ && juicefs stats /mnt/j
 ![对象存储与缓存异常按前缀限流、重建拥塞、元数据热点、缓存颠簸四路收敛](assets/18-object-storage-ec-cache/fig-09.svg)
 
 - [ ] **1. 60 秒定界故障层**：查网关状态码（`503 SlowDown` / `500`）与本地挂载日志（`Errno 107`）。阈值：`503 > 0.1%` 转 2–4 步；网关慢无 `503` 转 5–6 步；挂载慢或断连转 7–11 步。动作：先定界，禁盲目重启活跃 FUSE 进程。
-- [ ] **2. 排查单前缀速率超限**：聚合访问日志 Top 10 前缀 QPS。阈值：单前缀写 `< 3,500 PUT/s`（`3500 PUT/s`）、读 `< 5,500 GET/s`。动作：开启 `AWS_RETRY_MODE=adaptive`，键首层加 `2` 位十六进制盐值（`00..ff`） 打散 `256` 分区。
+- [ ] **2. 排查单前缀速率超限**：聚合访问日志 Top 10 前缀 QPS。阈值：单前缀写 `< 3,500 PUT/s`（`3500 PUT/s`）、读 `< 11,000 GET/s`。动作：开启 `AWS_RETRY_MODE=adaptive`，键首层加 `2` 位十六进制盐值（`00..ff`） 打散 `256` 分区。
 - [ ] **3. 斩断高频 `LIST` 扫目录**：查 `ListObjectsV2` QPS。阈值：训练期 `< 50 req/s`。动作：改由 `Rank 0` 写单键 `_SUCCESS` 清单文件，Worker 单键 `HEAD/GET` 点查。
 - [ ] **4. 聚合小张量与校正分段尺寸**：审计 Checkpoint 单对象与分片大小。阈值：单文件 `>= 1 GiB`，Multipart 单片 `8–16 MiB`。动作：启用 `torch.distributed.checkpoint` 宿主机内存聚合并异步上传。
 - [ ] **5. 压降纠删码跨架重建带宽**：跑 `ceph -s` 核查 `recovery io` 与 ToR 上联。阈值：单机架修复流 `< 25 Gbps`（修复窗 `12–24h`）。动作：设 `osd_mclock_profile high_client_ops`、`osd_max_backfills 1`；维护前先置 `noout`。
