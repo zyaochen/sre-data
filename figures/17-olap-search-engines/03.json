@@ -1,7 +1,7 @@
 {
   "type": "flow",
-  "title": "高频微批写入击穿 300 Parts 水线，触发慢写节流至拒绝",
-  "subtitle": "单分片每写一批生成独立 Part，产速超过后台归并速率时依次跨过 150 延迟线与 300 拒写线",
+  "title": "高频微批写入击穿 Parts 拒写水线，触发慢写节流至拒绝",
+  "subtitle": "单分区每写一批生成独立 Part，产速超过后台归并速率时依次跨过延迟线（默认 1000，23.6 前 150）与拒写线（默认 3000，23.6 前 300）",
   "direction": "right",
   "per_row": 3,
   "numbered": true,
@@ -25,18 +25,18 @@
       "tone": "base"
     },
     {
-      "title": "跨过 150 节流线",
+      "title": "跨过节流线",
       "lines": [
-        "parts_to_delay_insert=150",
+        "parts_to_delay_insert（默认 1000）",
         "插入被人为注入指数级休眠"
       ],
       "metric": "最高延迟 1 s",
       "tone": "contrast"
     },
     {
-      "title": "触碰 300 拒写墙",
+      "title": "触碰拒写墙",
       "lines": [
-        "parts_to_throw_insert=300",
+        "parts_to_throw_insert（默认 3000）",
         "抛出 Too many parts 异常"
       ],
       "metric": "Code: 252",
@@ -64,7 +64,7 @@
   ],
   "callout": {
     "label": "排障红线",
-    "text": "严禁盲目把 parts_to_throw_insert 调至数千，数千碎 Part 会让 SELECT 打开上万文件句柄并耗尽目录元数据内存",
+    "text": "不要在默认 3000 之上继续盲目调大 parts_to_throw_insert：阈值越高，SELECT 性能越可能下降，合并问题也越晚暴露",
     "tone": "main"
   },
   "source": "来源：ClickHouse MergeTree Settings 文档与 Cloudflare 日志入库实践"

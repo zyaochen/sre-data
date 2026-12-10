@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 534" width="1200" height="534">
 <rect x="0" y="0" width="1200" height="534" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
-<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">四级冷热分层把 90 天以上历史数据单位成本压降 80%</text>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">四级冷热分层按时间把历史数据下沉到更便宜的介质</text>
 <text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">结合 Elasticsearch ILM 与 ClickHouse Storage Policy，按时间窗口自动下沉数据并收敛段结构</text>
 <rect x="40" y="128" width="1120" height="46" rx="8" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1" data-role="callout"/>
 <rect x="40" y="128" width="4" height="46" rx="2" fill="#FF8800"/>
 <text x="60" y="155.9" font-size="14" fill="#D46B08" font-weight="bold">避坑要点：</text>
-<text x="148" y="155.9" font-size="14" fill="#1F2329">ClickHouse 多副本挂载对象存储避免启用旧式 zero-copy 共享锁元数据，23.8+ 推荐优先采用原生 S3-backed MergeTree 独立元数据模式</text>
+<text x="148" y="155.9" font-size="14" fill="#1F2329">ClickHouse 多副本挂载对象存储不要启用旧式 zero-copy 复制（官方称未达生产可用，22.8 起默认关闭），各副本各自保存数据与元数据</text>
 <rect x="40" y="198" width="1120" height="272" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="table"/>
 <rect x="41" y="199" width="1118" height="43" rx="11" fill="#F5F6F7"/>
 <rect x="41" y="230" width="1118" height="12" fill="#F5F6F7"/>

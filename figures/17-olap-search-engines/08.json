@@ -1,6 +1,6 @@
 {
   "type": "table",
-  "title": "四级冷热分层把 90 天以上历史数据单位成本压降 80%",
+  "title": "四级冷热分层按时间把历史数据下沉到更便宜的介质",
   "subtitle": "结合 Elasticsearch ILM 与 ClickHouse Storage Policy，按时间窗口自动下沉数据并收敛段结构",
   "columns": ["存储层级", "典型窗口", "底层存储介质", "段与副本收敛动作", "查询 p99 量级"],
   "rows": [
@@ -13,7 +13,7 @@
   "tone": "main",
   "callout": {
     "label": "避坑要点",
-    "text": "ClickHouse 多副本挂载对象存储避免启用旧式 zero-copy 共享锁元数据，23.8+ 推荐优先采用原生 S3-backed MergeTree 独立元数据模式",
+    "text": "ClickHouse 多副本挂载对象存储不要启用旧式 zero-copy 复制（官方称未达生产可用，22.8 起默认关闭），各副本各自保存数据与元数据",
     "tone": "contrast"
   },
   "source": "来源：Elastic ILM Searchable Snapshots 与 ClickHouse Tiered Storage 文档"

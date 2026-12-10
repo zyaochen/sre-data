@@ -1,48 +1,49 @@
-<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 638" width="1200" height="638">
-<rect x="0" y="0" width="1200" height="638" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 660" width="1200" height="660">
+<rect x="0" y="0" width="1200" height="660" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
 <text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">JVM 堆跨过 31 GiB 指针压缩失效，可用对象空间在 32 GiB 处倒挂</text>
-<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">31 GiB 以内启用 32 位 Compressed OOPs；跨过 32 GiB 退回 64 位原生指针，直至 38 GiB 才追平有效容量</text>
-<rect x="40" y="128" width="1120" height="46" rx="8" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1" data-role="callout"/>
-<rect x="40" y="128" width="4" height="46" rx="2" fill="#3370FF"/>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">阈值以下启用 32 位 Compressed OOPs；跨过约 32 GiB 退回 64 位指针。曲线按引用开销约 18% 线性估算（示意），Elastic 旧版指南估计需 40–50 GB 才追平</text>
+<rect x="40" y="128" width="1120" height="68" rx="8" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1" data-role="callout"/>
+<rect x="40" y="128" width="4" height="68" rx="2" fill="#3370FF"/>
 <text x="60" y="155.9" font-size="14" fill="#245BDB" font-weight="bold">配置铁律：</text>
-<text x="148" y="155.9" font-size="14" fill="#1F2329">Elasticsearch 节点 -Xms 与 -Xmx 锁定相等且 ＜= 31 GiB（预留安全裕度常设 30 GiB），剩余物理内存全部留给 OS Page Cache 加速 DocValues</text>
-<text x="40" y="210" font-size="12" fill="#646A73">等效可容纳对象容量（GiB）</text>
-<line x1="72.4" y1="522" x2="1040.4" y2="522" stroke="#C9CDD4" stroke-width="1"/>
-<text x="62.4" y="526" font-size="12" fill="#646A73" text-anchor="end">10</text>
-<line x1="72.4" y1="447" x2="1040.4" y2="447" stroke="#EFF0F1" stroke-width="1"/>
-<text x="62.4" y="451" font-size="12" fill="#646A73" text-anchor="end">20</text>
-<line x1="72.4" y1="372" x2="1040.4" y2="372" stroke="#EFF0F1" stroke-width="1"/>
-<text x="62.4" y="376" font-size="12" fill="#646A73" text-anchor="end">30</text>
-<line x1="72.4" y1="297" x2="1040.4" y2="297" stroke="#EFF0F1" stroke-width="1"/>
-<text x="62.4" y="301" font-size="12" fill="#646A73" text-anchor="end">40</text>
-<line x1="72.4" y1="222" x2="1040.4" y2="222" stroke="#EFF0F1" stroke-width="1"/>
-<text x="62.4" y="226" font-size="12" fill="#646A73" text-anchor="end">50</text>
-<text x="72.4" y="544" font-size="12" fill="#646A73" text-anchor="middle">16 GiB</text>
-<text x="210.7" y="544" font-size="12" fill="#646A73" text-anchor="middle">24 GiB</text>
-<text x="349" y="544" font-size="12" fill="#646A73" text-anchor="middle">30 GiB</text>
-<text x="487.3" y="544" font-size="12" fill="#646A73" text-anchor="middle">31 GiB</text>
-<text x="625.5" y="544" font-size="12" fill="#646A73" text-anchor="middle">32 GiB</text>
-<text x="763.8" y="544" font-size="12" fill="#646A73" text-anchor="middle">36 GiB</text>
-<text x="902.1" y="544" font-size="12" fill="#646A73" text-anchor="middle">38 GiB</text>
-<text x="1040.4" y="544" font-size="12" fill="#646A73" text-anchor="middle">48 GiB</text>
-<text x="556.4" y="568" font-size="12" fill="#646A73" text-anchor="middle">配置的 JVM -Xmx 堆大小</text>
-<polyline points="72.4,477 210.7,417 349,372 487.3,364.5 625.5,400.5 763.8,375.8 902.1,363.8 1040.4,302.2" fill="none" stroke="#3370FF" stroke-width="2.5"/>
-<circle cx="72.4" cy="477" r="4" fill="#FFFFFF" stroke="#3370FF" stroke-width="2" data-role="series-point"/>
-<text x="80.4" y="497" font-size="12" fill="#245BDB" font-weight="bold">16GiB</text>
-<circle cx="210.7" cy="417" r="4" fill="#FFFFFF" stroke="#3370FF" stroke-width="2" data-role="series-point"/>
-<text x="218.7" y="437" font-size="12" fill="#245BDB" font-weight="bold">24GiB</text>
-<circle cx="349" cy="372" r="4" fill="#FFFFFF" stroke="#3370FF" stroke-width="2" data-role="series-point"/>
-<text x="349" y="360" font-size="12" fill="#245BDB" font-weight="bold" text-anchor="middle">30GiB</text>
-<circle cx="487.3" cy="364.5" r="4" fill="#FFFFFF" stroke="#3370FF" stroke-width="2" data-role="series-point"/>
-<text x="487.3" y="352.5" font-size="12" fill="#245BDB" font-weight="bold" text-anchor="middle">31GiB</text>
-<circle cx="625.5" cy="400.5" r="4" fill="#FFFFFF" stroke="#3370FF" stroke-width="2" data-role="series-point"/>
-<text x="625.5" y="422.5" font-size="12" fill="#245BDB" font-weight="bold" text-anchor="middle">26.2GiB</text>
-<circle cx="763.8" cy="375.8" r="4" fill="#FFFFFF" stroke="#3370FF" stroke-width="2" data-role="series-point"/>
-<text x="763.8" y="363.8" font-size="12" fill="#245BDB" font-weight="bold" text-anchor="middle">29.5GiB</text>
-<circle cx="902.1" cy="363.8" r="4" fill="#FFFFFF" stroke="#3370FF" stroke-width="2" data-role="series-point"/>
-<text x="902.1" y="385.8" font-size="12" fill="#245BDB" font-weight="bold" text-anchor="middle">31.1GiB</text>
-<circle cx="1040.4" cy="302.2" r="4" fill="#FFFFFF" stroke="#3370FF" stroke-width="2" data-role="series-point"/>
-<text x="1052.4" y="303.2" font-size="13" fill="#245BDB" font-weight="bold">等效对象容量</text>
-<text x="1052.4" y="319.2" font-size="12" fill="#245BDB">39.3GiB</text>
-<text x="40" y="614" font-size="12" fill="#646A73" data-role="source">来源：OpenJDK Compressed OOPs 规范与 Elastic Heap Sizing 文档</text>
+<text x="148" y="155.9" font-size="14" fill="#1F2329">Elasticsearch 节点 -Xms 与 -Xmx 锁定相等，且低于压缩指针阈值（官方：多数系统 26 GB 安全，部分系统可到 30 GB），堆不超过物理内存</text>
+<text x="148" y="177.9" font-size="14" fill="#1F2329">50%，其余留给 OS Page Cache</text>
+<text x="40" y="232" font-size="12" fill="#646A73">等效可容纳对象容量（GiB）</text>
+<line x1="72.4" y1="544" x2="1040.4" y2="544" stroke="#C9CDD4" stroke-width="1"/>
+<text x="62.4" y="548" font-size="12" fill="#646A73" text-anchor="end">10</text>
+<line x1="72.4" y1="469" x2="1040.4" y2="469" stroke="#EFF0F1" stroke-width="1"/>
+<text x="62.4" y="473" font-size="12" fill="#646A73" text-anchor="end">20</text>
+<line x1="72.4" y1="394" x2="1040.4" y2="394" stroke="#EFF0F1" stroke-width="1"/>
+<text x="62.4" y="398" font-size="12" fill="#646A73" text-anchor="end">30</text>
+<line x1="72.4" y1="319" x2="1040.4" y2="319" stroke="#EFF0F1" stroke-width="1"/>
+<text x="62.4" y="323" font-size="12" fill="#646A73" text-anchor="end">40</text>
+<line x1="72.4" y1="244" x2="1040.4" y2="244" stroke="#EFF0F1" stroke-width="1"/>
+<text x="62.4" y="248" font-size="12" fill="#646A73" text-anchor="end">50</text>
+<text x="72.4" y="566" font-size="12" fill="#646A73" text-anchor="middle">16 GiB</text>
+<text x="210.7" y="566" font-size="12" fill="#646A73" text-anchor="middle">24 GiB</text>
+<text x="349" y="566" font-size="12" fill="#646A73" text-anchor="middle">30 GiB</text>
+<text x="487.3" y="566" font-size="12" fill="#646A73" text-anchor="middle">31 GiB</text>
+<text x="625.5" y="566" font-size="12" fill="#646A73" text-anchor="middle">32 GiB</text>
+<text x="763.8" y="566" font-size="12" fill="#646A73" text-anchor="middle">36 GiB</text>
+<text x="902.1" y="566" font-size="12" fill="#646A73" text-anchor="middle">38 GiB</text>
+<text x="1040.4" y="566" font-size="12" fill="#646A73" text-anchor="middle">48 GiB</text>
+<text x="556.4" y="590" font-size="12" fill="#646A73" text-anchor="middle">配置的 JVM -Xmx 堆大小</text>
+<polyline points="72.4,499 210.7,439 349,394 487.3,386.5 625.5,422.5 763.8,397.8 902.1,385.8 1040.4,324.2" fill="none" stroke="#3370FF" stroke-width="2.5"/>
+<circle cx="72.4" cy="499" r="4" fill="#FFFFFF" stroke="#3370FF" stroke-width="2" data-role="series-point"/>
+<text x="80.4" y="519" font-size="12" fill="#245BDB" font-weight="bold">16GiB</text>
+<circle cx="210.7" cy="439" r="4" fill="#FFFFFF" stroke="#3370FF" stroke-width="2" data-role="series-point"/>
+<text x="218.7" y="459" font-size="12" fill="#245BDB" font-weight="bold">24GiB</text>
+<circle cx="349" cy="394" r="4" fill="#FFFFFF" stroke="#3370FF" stroke-width="2" data-role="series-point"/>
+<text x="349" y="382" font-size="12" fill="#245BDB" font-weight="bold" text-anchor="middle">30GiB</text>
+<circle cx="487.3" cy="386.5" r="4" fill="#FFFFFF" stroke="#3370FF" stroke-width="2" data-role="series-point"/>
+<text x="487.3" y="374.5" font-size="12" fill="#245BDB" font-weight="bold" text-anchor="middle">31GiB</text>
+<circle cx="625.5" cy="422.5" r="4" fill="#FFFFFF" stroke="#3370FF" stroke-width="2" data-role="series-point"/>
+<text x="625.5" y="444.5" font-size="12" fill="#245BDB" font-weight="bold" text-anchor="middle">26.2GiB</text>
+<circle cx="763.8" cy="397.8" r="4" fill="#FFFFFF" stroke="#3370FF" stroke-width="2" data-role="series-point"/>
+<text x="763.8" y="385.8" font-size="12" fill="#245BDB" font-weight="bold" text-anchor="middle">29.5GiB</text>
+<circle cx="902.1" cy="385.8" r="4" fill="#FFFFFF" stroke="#3370FF" stroke-width="2" data-role="series-point"/>
+<text x="902.1" y="407.8" font-size="12" fill="#245BDB" font-weight="bold" text-anchor="middle">31.1GiB</text>
+<circle cx="1040.4" cy="324.2" r="4" fill="#FFFFFF" stroke="#3370FF" stroke-width="2" data-role="series-point"/>
+<text x="1052.4" y="325.2" font-size="13" fill="#245BDB" font-weight="bold">等效对象容量</text>
+<text x="1052.4" y="341.2" font-size="12" fill="#245BDB">39.3GiB</text>
+<text x="40" y="636" font-size="12" fill="#646A73" data-role="source">来源：OpenJDK Compressed OOPs 规范与 Elastic Heap Sizing 文档</text>
 </svg>
