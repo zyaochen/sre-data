@@ -15,7 +15,7 @@
   },
   "series": [
     {
-      "name": "ACORN / Partition Key 子图",
+      "name": "ACORN / Partition Key 子图（示意）",
       "values": [98, 98, 97, 97, 96, 95, 94],
       "tone": "good",
       "labels": true
