@@ -1,6 +1,6 @@
 # DATA-19｜AI 数据底座｜数据湖仓与训练语料供给：Parquet/Lance 列式布局、Iceberg 小文件合并、百 TB Shuffle 与样本可复现
 
-> **一句话**：千卡 GPU 集群算力跌破 `40%` MFU 往往卡在上游语料湖与加载管线——用 Parquet 随机抽样多模态图像触发 `102x` 读放大、Flink `60 s` 微批日积 `1,179 万` 碎文件占满 Iceberg 清单层、`100 TB` MinHash 去重触发 `1 亿` 个 `1.0 MB` 本地随机 Shuffle 小块风暴，以及故障重启后预取游标错位导致重复喂入旧样本诱发 Loss 尖刺。
+> **一句话**：千卡 GPU 集群算力跌破 `40%` MFU 往往卡在上游语料湖与加载管线——用 Parquet 随机抽样多模态图像触发 `102x` 读放大、Flink `60 s` 微批日积约 `1,180 万` 碎文件占满 Iceberg 清单层、`100 TB` MinHash 去重触发 `1 亿` 个 `1.0 MB` 本地随机 Shuffle 小块风暴，以及故障重启后预取游标错位导致重复喂入旧样本诱发 Loss 尖刺。
 >
 > 🎯 **这篇文档解决什么问题**：大模型预训练与多模态后训练常触发四类数据面故障——拿面向全扫的 Parquet 做图文动态重采样，单取 `256 KiB` 图像被迫整页拉取解压 `25.6 MiB`，网卡占满而样本断流；流式入湖以 `60 s` 间隔提交 `1.5 MiB` 碎文件，堆积 `4,800` 个 Manifest 令 Driver 计划超 `32 s` OOM 并触发对象存储 `503 SlowDown`；`100 TB` 语料 LSH 去重时，传统拉式 Shuffle 切出 `1 亿` 随机小块引发寻道拥塞与重算死循环；训练在 `step=42,000` 重启或从 `DP 128→96` 缩容时，无状态 DataLoader 漏算预取残留破坏样本确定性。本篇拆解列存布局、Iceberg 快照合并、推式 Shuffle 与有状态游标协议，给出全链路算术与止血规程。
 >
@@ -8,10 +8,10 @@
 
 ## 导读 · 先给结论
 
-- **列存扫描与多模态随机抽样存在物理布局冲突，Lance 偏移直跳可将 `256 KiB` 样本点查读放大从 `102x` 压回 `1.0x`**。Parquet 靠 `128 MiB` 行组与 `1 MiB` 压缩页换取高压缩率 [[1]](https://parquet.apache.org/docs/file-format/)，但随机点查单张 `256 KiB`（`0.25 MiB`）图像默认需整块拉取解压 `25.6 MiB`（`102x` 放大），对象存储延迟达 `50–200 ms` [[5]](https://lance.org/format/)。顺序预训练宜选 `1 GB` WebDataset TAR [[4]](https://arxiv.org/abs/2001.01858)，动态重采样宜选定长偏移直跳的 Lance（NVMe `< 1 ms`）或本地分块缓存的 MDS [[6]](https://docs.mosaicml.com/projects/streaming/en/stable/)。
-- **Iceberg 靠四级不可变树实现无锁快照隔离，但高频微批会让清单层先于存储容量触顶**。`60 s` 微批在 `8,192` 并发槽位下单日制造约 `1,179 万` 个 `1.5 MiB` 碎文件（示意参数），堆积 `4,800` 个 Manifest 时 Driver 解析耗时可达数十秒甚至 OOM [[7]](https://iceberg.apache.org/spec/) [[8]](https://iceberg.apache.org/docs/latest/maintenance/)。后台须常驻 Binpack 重写至 `512 MiB`，且孤儿文件清理保留期守住官方默认的 `3 天`（`72 h`）安全窗。
-- **`100 TB` 语料去重效率取决于 MinHash LSH 波段拐点与远端推式 Shuffle 合并**。`128` 维签名下 `b=16, r=8` 将阶跃拐点定在 `0.707`（`s=0.8` 捕获率 `94.7%`，`s=0.4` 误入仅 `1.0%`），误配 `b=32, r=4`（拐点 `0.420`）会使 `s=0.4` 误入率升至 `56.4%` [[13]](http://www.mmds.org/)。`10,000 Map × 10,000 Reduce` 洗牌 `100 TB` 时，Celeborn [[17]](https://celeborn.apache.org/docs/latest/) 推式聚合将 `1 亿` 个 `1.0 MB` 随机块合并为 `10,000` 个 `10 GB` 顺序文件。
-- **可复现续训要求 $`O(1)`$ 算术置换且数据游标随模型权重同目录原子提交**。广义 Feistel 置换以 $`O(1)`$ 内存定位分片与样本 [[20]](https://web.cs.ucdavis.edu/~rogaway/papers/subset.pdf)；`StatefulDataLoader` 隔离预取队列残留并随 DCP 在 `step=42,000` 原子落盘，即使 `DP 128→96` 变轨也能 `< 1 s` 快进衔接第 `42,001` 步，做到 `0` 重复与 `0` 遗漏 [[21]](https://meta-pytorch.org/data/main/torchdata.stateful_dataloader.html) [[22]](https://docs.pytorch.org/docs/stable/distributed.checkpoint.html)。
+- **列存扫描与多模态随机抽样存在物理布局冲突，Lance 偏移直跳可将 `256 KiB` 样本点查读放大从 `102x` 压回 `1.0x`**。Parquet 靠粗粒度行组（Spark/parquet-java 默认 `128 MiB`，规范推荐 `512 MB–1 GB`）与 `1 MiB` 默认数据页换取高压缩率 [[1]](https://parquet.apache.org/docs/file-format/)，但在第 1.2 节示意算例下，随机点查单张 `256 KiB`（`0.25 MiB`）图像被迫整页拉取解压 `25.6 MiB`（`102x` 放大），对象存储延迟常达数十至数百毫秒。顺序预训练宜选 `1 GB` WebDataset TAR [[4]](https://arxiv.org/abs/2001.01858)，动态重采样宜选无行组、按偏移直跳的 Lance [[5]](https://lance.org/format/file/) 或本地分块缓存的 MDS [[6]](https://docs.mosaicml.com/projects/streaming/en/stable/)。
+- **Iceberg 靠四级不可变树实现无锁快照隔离，但高频微批会让清单层先于存储容量触顶**。`60 s` 微批在 `8,192` 并发槽位下单日制造约 `1,180 万` 个约 `1.54 MiB` 碎文件（示意参数），堆积 `4,800` 个 Manifest 时 Driver 解析耗时可达数十秒甚至 OOM [[7]](https://iceberg.apache.org/spec/) [[8]](https://iceberg.apache.org/docs/latest/maintenance/)。后台须常驻 Binpack 重写至 `512 MiB`，且孤儿文件清理保留期守住官方默认的 `3 天`（`72 h`）安全窗。
+- **`100 TB` 语料去重效率取决于 MinHash LSH 波段拐点与远端推式 Shuffle 合并**。`128` 维签名下 `b=16, r=8` 将阶跃拐点定在 `0.707`（`s=0.8` 捕获率 `94.7%`，`s=0.4` 误入仅 `1.0%`），误配 `b=32, r=4`（拐点 `0.420`）会使 `s=0.4` 误入率升至 `56.4%` [[13]](http://www.mmds.org/)。`10,000 Map × 10,000 Reduce` 洗牌 `100 TB` 时，Celeborn [[17]](https://celeborn.apache.org/docs/latest/developers/overview/) 推式聚合将 `1 亿` 个 `1.0 MB` 随机块合并为 `10,000` 个 `10 GB` 顺序文件。
+- **可复现续训要求 $`O(1)`$ 算术置换且数据游标随模型权重同目录原子提交**。广义 Feistel 置换以 $`O(1)`$ 内存定位分片与样本 [[20]](https://web.cs.ucdavis.edu/~rogaway/papers/subset.pdf)；`StatefulDataLoader` 聚合单 Rank 多进程 Worker 游标并隔离预取残留 [[21]](https://meta-pytorch.org/data/main/torchdata.stateful_dataloader.html)，配合支持按全局样本偏移重分片的数据集（如 `StreamingDataset` 或 Feistel 索引集）并将游标随权重写入同一 DCP 目录 [[22]](https://docs.pytorch.org/docs/stable/distributed.checkpoint.html)，可在 `DP 128→96` 变轨时快进衔接第 `42,001` 步，做到 `0` 重复与 `0` 遗漏。
 
 本文对应全书四个数据维度中的吞吐与放大（列存点查读放大、小文件清单放大、Shuffle 随机 I/O 放大）与持久与事务（`metadata.json` CAS 提交、快照隔离、权重与游标协同快照），联动分片与恢复（倾斜桶拆分、变轨重分片、`72 h` 安全回收）与复制与共识（Shuffle 双副本与目录锁，见 [DATA-06](./06-raft-paxos-quorum.md)、[DATA-08](./08-etcd-zk-controlplane.md)），上承 [DATA-18](./18-object-storage-ec-cache.md)，下启 [DATA-20](./20-vector-db-kv-store.md)。
 
@@ -33,10 +33,10 @@
 
 Apache Parquet [[1]](https://parquet.apache.org/docs/file-format/) 源自 Google Dremel 列式嵌套存储模型 [[2]](https://research.google/pubs/dremel-interactive-analysis-of-web-scale-datasets/)，采用“水平切行组、垂直切列块、块内分页压缩、尾部集中写 Footer”的四层物理布局：
 
-1. **Row Group（行组，标配 `128 MiB`–`512 MiB`）**：水平切分的批量并行扫描单元。
+1. **Row Group（行组，常见 `128 MiB`–`512 MiB`，Parquet 配置指南推荐 `512 MB–1 GB`）**：水平切分的批量并行扫描单元。
 2. **Column Chunk（列块）**：同列数据在行组内连续存放。宽表含 `32` 列时，过滤只读 `quality_score` 与 `lang` 两列仅需发起 HTTP `Range` 拉取对应列块，跳过 `95%+` 无关字节。
 3. **Page（数据页，默认 `1 MiB`）**：列块内的最小压缩与校验单元，用 Dremel Repetition / Definition Level 表示任意嵌套结构并配字典与 RLE 编码。压缩作用于整页，无法不解压整页而单取第 `k` 行。
-4. **Footer 与 Page Index**：尾部存放 `FileMetaData`（Schema、偏移、列级 `min`/`max`）与魔数 `PAR1`；1.11+ 外置页级 `ColumnIndex`/`OffsetIndex`，并支持按列块写入 Split Block Bloom Filter 加速高基数 `doc_id` 等值裁剪 [[3]](https://parquet.apache.org/docs/file-format/bloomfilter/)。
+4. **Footer 与 Page Index**：尾部存放 `FileMetaData`（Schema、偏移、列级 `min`/`max`）与魔数 `PAR1`；`parquet-mr` 1.11+ 外置页级 `ColumnIndex`/`OffsetIndex`，1.12+ 支持按列块写入 Split Block Bloom Filter 加速高基数 `doc_id` 等值裁剪 [[3]](https://parquet.apache.org/docs/file-format/bloomfilter/)。
 
 高基数哈希串无法靠 `min`/`max` 裁剪。若单 `128 MiB` 行组含 `1,000,000` 条唯一文档、目标误判率 `1%`（`0.01`），用 `tools/arith.py bloom` 复算单行组与 `1 亿` 键开销：
 
@@ -68,13 +68,13 @@ for idx in range(rg0.num_columns):
 
 ### 1.2 多模态随机抽样的读放大陷阱：单张 256 KiB 图像为何在 Parquet 触发 102x 读放大
 
-进入多模态大模型训练（如图文对对比学习、视觉指令微调或视频帧抽样）后，训练引擎常需根据实时域损失动态调整数据配比，或按全局随机排列下标 `idx` 点查单条样本 `(caption, image_bytes)`。此时，Parquet、WebDataset TAR 与现代 AI 列存 Lance / MDS 在物理 I/O 路径上呈现出数量级差异 [[4]](https://arxiv.org/abs/2001.01858) [[5]](https://lance.org/format/) [[6]](https://docs.mosaicml.com/projects/streaming/en/stable/)：
+进入多模态大模型训练（如图文对对比学习、视觉指令微调或视频帧抽样）后，训练引擎常需根据实时域损失动态调整数据配比，或按全局随机排列下标 `idx` 点查单条样本 `(caption, image_bytes)`。此时，Parquet、WebDataset TAR 与面向 AI 训练的 Lance / MDS 在物理 I/O 路径上呈现出数量级差异 [[4]](https://arxiv.org/abs/2001.01858) [[5]](https://lance.org/format/file/) [[6]](https://docs.mosaicml.com/projects/streaming/en/stable/)：
 
 ![多模态随机点查下，Lance 将读放大从百倍压回 1.0x](assets/19-lakehouse-training-data/fig-02.svg)
 
 为什么 Parquet 在随机读取二进制大列（BLOB，如 `256 KiB` 的 JPEG 图像或音频片段）时会发生严重退化？根源在于其变长字节编码与粗粒度压缩页耦合：
 1. **无行号到字节偏移的 $`O(1)`$ 映射**：Parquet 页头只记录本页起始行号（通过 `OffsetIndex`），页内变长 `BYTE_ARRAY` 按 `4 B 长度前缀 + 原始字节` 紧挨排列并整体做 Zstd/Snappy 块压缩。要取页内第 `73` 行图像，必须把整张压缩页从对象存储拉回内存，从头流式解压并逐行累加长度跳过前 `72` 行。
-2. **大值撑大单页批次**：Arrow / Spark Parquet Writer 按固定行数批次（默认每 `1,000` 或 `100` 行检查一次页大小阈值）刷写数据页 [[1]](https://parquet.apache.org/docs/file-format/) [[5]](https://lance.org/format/)。当单行 `image_bytes` 平均为 `256 KiB`（`0.25 MiB`）时，写入器攒够 `100` 行才做一次页边界切分，单张物理数据页（叠加同批次文本与索引元数据）实际落盘体积高达 `25.6 MiB`。
+2. **大值撑大单页批次**：Parquet 写入器按行批检查页大小阈值——`parquet-java`（Spark）默认在 `100` 至 `10,000` 行之间动态调整检查间隔（下限 `100` 行），Arrow C++ 默认写批大小为 `1,024` 行。以单行 `image_bytes` 平均 `256 KiB`（`0.25 MiB`）的算例计，写入器攒够 `100` 行才切分一次页边界时，单张物理数据页（`25.0 MiB` 图像叠加同批次文本与索引元数据）落盘体积可达 `25.6 MiB`。
 
 我们可以建立多模态单样本随机点查的物理读放大系数（Read Amplification Factor, RAF）算式：设有效样本净载荷为 $`S_{\text{payload}}`$，定位并解码该样本需从存储介质实际读取的物理字节数为 $`B_{\text{read}}`$，则：
 
@@ -84,10 +84,10 @@ $$\text{RAF}_{\text{point}} = \frac{B_{\text{read}}}{S_{\text{payload}}}$$
 
 ![Parquet 随机抽样单张 256 KiB 图像触发 102x 读放大](assets/19-lakehouse-training-data/fig-03.svg)
 
-1. **Parquet 默认大页块（`102x` 放大）**：每批 `100` 条图像打入同一页块，随机点查 `1` 条被迫拉取并解压整块 `25.6 MiB`，读放大达 $`25.6 / 0.25 = 102.4\text{x}`$（约 `102x`）[[5]](https://lance.org/format/)，对象存储点查耗时 `50–200 ms`。若 `8` 卡节点每秒需喂入 `1,600` 张图（净流量 `400 MiB/s`），网卡将承受约 $`400 \times 102.4 \approx 40.0\text{ GiB/s}`$ 无效带宽而迅速饱和。
+1. **Parquet 默认大页块（`102x` 放大，示意算例）**：每批 `100` 条图像打入同一页块，随机点查 `1` 条被迫拉取并解压整块 `25.6 MiB`，读放大达 $`25.6 / 0.25 = 102.4\text{x}`$（约 `102x`），对象存储点查耗时常达 `50–200 ms`。若 `8` 卡节点每秒需喂入 `1,600` 张图（净流量 `400 MiB/s`），网卡将承受约 $`400 \times 102.4 \approx 40.0\text{ GiB/s}`$ 无效带宽而迅速饱和。
 2. **MDS 未命中本地分片缓存（`64x` 放大）**：MosaicML MDS 按压缩分块（如 `16.0 MiB` Shard）打包；冷随机点查未命中本地 NVMe 缓存时整块拉取 `16.0 MiB`，放大 $`16.0 / 0.25 = 64\text{x}`$ [[6]](https://docs.mosaicml.com/projects/streaming/en/stable/)（顺序流式消费时摊销趋近 `1.0x`）。
 3. **Parquet 调小页尺寸（`16x` 放大）**：收紧页阈值至 `4.0 MiB` 仍有 `16x` 放大；若强压至每行一页，亿行文件的 Page Header 与 `OffsetIndex` 会膨胀至数 `GiB` 占满内存。
-4. **Lance 偏移索引直读（`1.0x` 零放大）**：JPEG/MP4 本属高熵编码，Lance 放弃无效二次压缩，维护定长 `uint64` 偏移数组 $`[\text{offset}[i], \text{offset}[i+1])`$ [[5]](https://lance.org/format/)，精准发起 `256 KiB`（`0.25 MiB`）Range 读，放大压回 `1.0x`，本地 NVMe `< 1 ms`，对象存储仅 `1–2 RTT`。
+4. **Lance 偏移索引直读（`1.0x` 零放大）**：JPEG/MP4 本属高熵编码，Lance 避免对大对象做无效整页二次压缩，按 `uint64` 偏移与长度定位载荷（文件层记录 `buffer_offsets`，Blob v2 记录 `[position, position + size)`）[[5]](https://lance.org/format/file/)，精准发起 `256 KiB`（`0.25 MiB`）Range 读，放大压回 `1.0x`，本地 NVMe `< 1 ms`，对象存储仅 `1–2 RTT`。
 
 ### 1.3 WebDataset、MosaicML MDS 与 Lance 选型边界：固定顺序预训练 vs 动态重采样与课程学习
 
@@ -95,16 +95,16 @@ $$\text{RAF}_{\text{point}} = \frac{B_{\text{read}}}{S_{\text{payload}}}$$
 - **原始入湖与纯文本清洗 → Parquet（`128 MiB`–`512 MiB` 行组 + Zstd）**：文本压缩率 `4x–8x`，Spark/Ray/DuckDB 原生列裁剪最高效。
 - **固定配比流式预训练 → WebDataset（`1 GB` POSIX TAR 分片）** [[4]](https://arxiv.org/abs/2001.01858)：将图文同名文件紧邻打入 `1 GB` 连续 TAR 包，Worker 顺序流读取并在内存窗口局部打乱，顺序吞吐满载，但不支持列过滤与跨片随机寻址。
 - **多源动态配比流式训练 → MosaicML MDS** [[6]](https://docs.mosaicml.com/projects/streaming/en/stable/)：靠紧凑 `index.json` 支持按步调整混合权重与本地 NVMe 环形缓存淘汰。
-- **多模态过滤、重采样与课程学习 → Lance** [[5]](https://lance.org/format/)：标量列先过滤行号，再延迟物化（Late Materialization）精准拉取图像列：
+- **多模态过滤、重采样与课程学习 → Lance** [[5]](https://lance.org/format/file/)：标量列先过滤行号，再延迟物化（Late Materialization）精准拉取图像列：
 
 ```python
 import lance
 
 ds = lance.dataset("s3://lake-prod/multimodal/laion_curated.lance")
-# 1) 仅扫描标量列过滤出高质量样本行号，零图像字节读取
-tbl_ids = ds.to_table(columns=["_rowid"], filter="aesthetic_score >= 6.2 AND width >= 1024")
-# 2) 按随机抽样后的行号精准 1.0x Range 拉取对应图像载荷
-batch = ds.take(tbl_ids["_rowid"].to_pylist()[:64], columns=["caption", "image_bytes"])
+# 1) 仅扫描标量列过滤出高质量样本的 _rowid，零图像字节读取
+tbl_ids = ds.to_table(columns=[], filter="aesthetic_score >= 6.2 AND width >= 1024", with_row_id=True)
+# 2) 按抽样后的 _rowid 精准 1.0x Range 拉取对应图像载荷（注意用 take_row_ids 而非按位置取行的 take）
+batch = ds.take_row_ids(tbl_ids["_rowid"].to_pylist()[:64], columns=["caption", "image_bytes"])
 ```
 
 ## 第 2 章 · Apache Iceberg 元数据树与小文件风暴：原子快照隔离、清单膨胀与后台并发合并
@@ -121,7 +121,7 @@ Iceberg Table Spec v2 [[7]](https://iceberg.apache.org/spec/) 将表的每次变
 
 该结构带来两项训练级保障：一是零 `LIST` 确定性寻址，绕开对象存储目录枚举；二是快照时间旅行，训练启动固定 `VERSION AS OF <snapshot_id>`（如快照 `s10`），持续数周读取字节级恒定视图。
 
-### 2.2 流式微批小文件算术：日增 1,179 万碎文件与 4,800 个 Manifest 如何让 Driver 计划超 32 s OOM
+### 2.2 流式微批小文件算术：日增约 1,180 万碎文件与 4,800 个 Manifest 如何让 Driver 计划超 32 s OOM
 
 Iceberg 消除了目录 `LIST`，却将小文件代价转嫁到了清单层。典型诱因是 Flink 实时入湖把 Checkpoint 设为 `60 s` 高频提交：
 
@@ -130,12 +130,12 @@ Iceberg 消除了目录 `LIST`，却将小文件代价转嫁到了清单层。�
 复算膨胀速率（示意参数）：
 - `256` 个 Flink Subtask 写入 `32` 个业务哈希桶且上游未按分区键预洗牌，每轮微批并发打开 $`256 \times 32 = 8,192`$ 个写入槽；单日 $`86,400 / 60 = 1,440`$ 个微批共落盘碎文件：
 
-$$N_{\text{files/day}} = 1,440 \times 8,192 = 11,796,480 \approx 1,179\text{ 万个}$$
+$$N_{\text{files/day}} = 1,440 \times 8,192 = 11,796,480 \approx 1,180\text{ 万个}$$
 
-- 日增 `17.3 TiB` 语料摊至 `1,179 万` 个文件，均值约 `1.54 MiB`（远低于 `512 MiB` 目标水位）；连续运行 `80 h` 未合并清单时，快照 `s11`（`snap-11.avro`）下堆积 `4,800` 个 Manifest（含大量碎 Position Delete 清单）。
-- 下游读取 `s11` 时先遇 Driver 计划停滞与 OOM：反序列化千万条 `DataFile` 统计占去 `14–22 GiB` 堆内存，解析 `4,800` 个清单耗时 `> 32 s` 直至 OOM [[8]](https://iceberg.apache.org/docs/latest/maintenance/)；继而遇 S3 `503 SlowDown`：千卡并发拉取 `1.5 MiB` 碎文件突破单前缀 `5,500 GET/s` 软限 [[11]](https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance.html)，大批返回 HTTP `503`。
+- 日增 `17.3 TiB` 语料摊至约 `1,180 万` 个文件，均值约 `1.54 MiB`（远低于 `512 MiB` 目标水位）；连续运行 `80 h` 未合并清单时，快照 `s11`（`snap-11.avro`）下堆积 `4,800` 个 Manifest（含大量碎 Position Delete 清单）。
+- 下游读取 `s11` 时先遇 Driver 计划停滞与 OOM：在示意负载下，反序列化千万条 `DataFile` 统计可占去 `14–22 GiB` 堆内存，解析 `4,800` 个清单耗时可达数十秒直至 OOM（清单聚合维护机制见 [[8]](https://iceberg.apache.org/docs/latest/maintenance/)）；继而遇 S3 `503 SlowDown`：千卡并发拉取 `1.5 MiB` 碎文件瞬间冲高单前缀请求率、超出自动扩展前的初始承载水位（AWS S3 现行文档为每分区前缀至少 `11,000 GET/HEAD/s` 且自动扩展 [[11]](https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance.html)），扩展完成前大批返回 HTTP `503`。
 
-值班 SRE 可查隐藏元数据表在 `10 s` 内完成碎片体检 [[10]](https://iceberg.apache.org/docs/latest/spark-procedures/)：
+值班 SRE 可查 Iceberg 的 Spark 隐藏元数据表（`.manifests` 与 `.files`，见 Iceberg Spark Queries 文档）快速完成碎片体检：
 
 ```sql
 -- 1) 检查当前快照活跃 Manifest 清单数量（健康线 < 200，告警线 > 1,000）
@@ -197,12 +197,12 @@ CALL prod_catalog.system.remove_orphan_files(
 
 ## 第 3 章 · 百 TB 级分布式语料清洗与 Shuffle：MinHash LSH 近似去重、Celeborn 推式聚合与流式背压
 
-原始网页语料（如 CommonCrawl）中含有高达 `30%–70%` 的近似重复文本（转载新闻、爬虫镜像站、导航栏变体）[[14]](https://aclanthology.org/2022.acl-long.577/) [[15]](https://arxiv.org/abs/2406.17557)。直接喂入预训练不仅白烧算力，还会显著放大模型逐字背诵（Memorization）风险并压低评测泛化分 [[14]](https://aclanthology.org/2022.acl-long.577/)。而在 `100 TB` 规模上对百亿文档做全局近似去重，本质上是一场针对高基数分桶倾斜与跨万核网络/磁盘 Shuffle 放大的硬仗。
+原始网页语料（如 CommonCrawl）中含有大量近似重复文本（转载新闻、爬虫镜像站、导航栏变体）：ACL 2022 测得 C4 与 RealNews 的近似重复样本分别占 `3.04%` 与 `13.63%` [[14]](https://aclanthology.org/2022.acl-long.577/)，而 FineWeb 对 `96` 份 CommonCrawl 快照按单份做 MinHash 去重将基础过滤后的约 `36 T` token 压至 `20 T`（全局跨快照去重在最旧快照上可删去高达 `90%`）[[15]](https://arxiv.org/abs/2406.17557)。直接喂入预训练不仅白烧算力，还会显著放大模型逐字背诵（Memorization）风险并压低评测泛化分 [[14]](https://aclanthology.org/2022.acl-long.577/)。而在 `100 TB` 规模上对百亿文档做全局近似去重，本质上是一场针对高基数分桶倾斜与跨万核网络/磁盘 Shuffle 放大的硬仗。
 
 ### 3.1 MinHash LSH 近似去重算术：128 维签名波段划分与召回阶跃拐点
 
 两两计算百亿文档 `5-gram` Jaccard 相似度具 $`O(N^2)`$ 复杂度，物理上不可行。标准管线（如 FineWeb [[15]](https://arxiv.org/abs/2406.17557)）用 Broder MinHash [[12]](https://ieeexplore.ieee.org/document/666900) 结合 LSH [[13]](http://www.mmds.org/) 压至近线性：
-1. 对每篇文档 `5-gram` 集合用 $`K = 128`$ 个独立哈希取最小值，压成定长 `128` 维签名；单维相等概率严格等于真实 Jaccard 相似度 $`s`$。
+1. 对每篇文档 `5-gram` 集合用 $`K`$ 个独立哈希取最小值（下文算例取常见的 $`K = 128`$；FineWeb 实际采用 `112` 个哈希、`14` 桶 × `8` 行 [[15]](https://arxiv.org/abs/2406.17557)），压成定长签名；单维相等概率等于真实 Jaccard 相似度 $`s`$。
 2. 将 `128` 维切为 $`b`$ 个波段（Bands）、每波段 $`r`$ 行（$`b \times r = 128`$），以 `(band_id, band_hash)` 做 Shuffle Key；只要任一波段内 $`r`$ 行全相等，即落入同一候选桶裁剪。
 
 设真实 Jaccard 相似度为 $`s \in [0, 1]`$，单波段全等概率为 $`s^r`$，进入同一候选桶概率遵循 S 型阶跃曲线 [[13]](http://www.mmds.org/)：
@@ -237,7 +237,7 @@ $ python3 tools/arith.py shard_hotspot 10000 1000000 0.0 10000000
 mean 100.0 QPS/shard, hottest 142.9 QPS/shard (1.43x skew)
 ```
 
-单一热桶高达均值 `1,855.23x`。治本须前置 URL + SHA256 精确去重并开启 Spark AQE 倾斜拆分 [[24]](https://spark.apache.org/docs/latest/sql-performance-tuning.html)，同时切换至 LinkedIn Magnet [[16]](https://www.vldb.org/pvldb/vol13/p3382-shen.pdf)、Meta Riffle [[18]](https://www.cs.princeton.edu/~mfreed/docs/riffle-eurosys18.pdf) / Cosco [[25]](https://web.archive.org/web/20230315022637/https://www.databricks.com/session/cosco-an-efficient-facebook-scale-shuffle-service) 或 Apache Celeborn [[17]](https://celeborn.apache.org/docs/latest/) 等远端合并/推式 Shuffle 服务——Mapper 按分区攒批网络推送至 Celeborn Worker 服务端实时合并追加，将 `1 亿` 个 `1.0 MB` 碎片收敛为 `10,000` 个顺序文件（每分区 `10 GB` 追加写），超限自动触发 Partition Split 且支持双副本免重算。
+单一热桶高达均值 `1,855.23x`。治本须前置 URL + SHA256 精确去重并开启 Spark AQE 倾斜拆分 [[24]](https://spark.apache.org/docs/latest/sql-performance-tuning.html)，同时切换至 LinkedIn Magnet [[16]](https://www.vldb.org/pvldb/vol13/p3382-shen.pdf)、Meta Riffle [[18]](https://www.cs.princeton.edu/~mfreed/docs/riffle-eurosys18.pdf) / Cosco [[25]](https://web.archive.org/web/20230315022637/https://www.databricks.com/session/cosco-an-efficient-facebook-scale-shuffle-service) 或 Apache Celeborn [[17]](https://celeborn.apache.org/docs/latest/developers/overview/) 等远端合并/推式 Shuffle 服务——Mapper 按分区攒批网络推送至 Celeborn Worker 服务端实时合并追加，将 `1 亿` 个 `1.0 MB` 碎片收敛为 `10,000` 个顺序文件（每分区 `10 GB` 追加写），超限自动触发 Partition Split 且支持双副本免重算。
 
 ### 3.3 异构 CPU/GPU 流式清洗背压：Ray Data 内存硬限与算子解耦
 
@@ -245,7 +245,7 @@ mean 100.0 QPS/shard, hottest 142.9 QPS/shard (1.43x skew)
 
 ## 第 4 章 · 样本级确定性可复现与断点续训：Feistel O(1) 置换、预取隔离与原子游标
 
-万卡预训练中硬件中断属常态（Llama 3 在 `16,384` 张 H100 上 `54` 天经历 `419` 次意外中断，约每 `3` 小时恢复一次 [[23]](https://arxiv.org/abs/2407.21783)）。重启时加载器若不能秒级对准下一批次，必引发前段过拟合 Loss 尖刺或尾部高价值语料漏训。
+万卡预训练中硬件中断属常态（Llama 3 在 `16,384` 张 H100 上 `54` 天经历 `419` 次意外中断，约每 `3` 小时恢复一次 [[23]](https://arxiv.org/abs/2407.21783)）。重启时加载器若不能快速对准下一批次，易引发前段样本重复导致的 Loss 尖刺或尾部高价值语料漏训。
 
 ### 4.1 十亿样本 O(1) 全局洗牌：为什么抛弃 `randperm` 改用广义 Feistel 网络
 
@@ -277,7 +277,7 @@ def feistel_permute(idx: int, n: int, seed: int, epoch: int, rounds: int = 4) ->
             return x
 ```
 
-Feistel 结构在 $`[0, 2^{2k})`$ 上为严格双射，循环行走限制在 $`[0, N)`$ 上仍保持 `100%` 无碰撞双射——内存恒为 `O(1)`，微秒级即可快进到第 `42,000` 步。大文件块场景（MDS / Lance）采用“两级置换”：先用 Feistel 置换分片块号保顺序吞吐，再在内存确定性窗口内置换样本 [[6]](https://docs.mosaicml.com/projects/streaming/en/stable/) [[23]](https://arxiv.org/abs/2407.21783)。
+Feistel 结构在 $`[0, 2^{2k})`$ 上为严格双射，循环行走限制在 $`[0, N)`$ 上仍保持 `100%` 无碰撞双射——内存恒为 `O(1)`，微秒级即可快进到第 `42,000` 步。大文件块场景（如 MosaicML StreamingDataset [[6]](https://docs.mosaicml.com/projects/streaming/en/stable/)）常采用两级洗牌：先打乱分片顺序并划分到逻辑节点桶（Canonical Nodes）保顺序吞吐，再在桶内做局部样本洗牌；需要极低内存开销的全局映射时，可将外层置换替换为 Feistel 算法。
 
 ### 4.2 多进程异步预取隔离与 DCP 原子协同快照：在 `step=42,000` 续训零重零漏
 
@@ -286,8 +286,8 @@ Feistel 结构在 $`[0, 2^{2k})`$ 上为严格双射，循环行走限制在 $`[
 ![有状态加载器随权重原子落盘游标，续训零重训零漏训](assets/19-lakehouse-training-data/fig-08.svg)
 
 1. **确定性置换与预取隔离**：Worker 按 `seed + epoch` 与 Feistel $`O(1)`$ 块映射异步拉取，IPC 队列残留批次不计入已提交游标，仅统计主循环实际消费步数。
-2. **DCP 权重与游标同目录原子快照**：在 `step=42,000` 将模型分片、优化器与 `dataloader.state_dict()` 写入同一 `torch.distributed.checkpoint`（DCP）目录并原子重命名生效 [[22]](https://docs.pytorch.org/docs/stable/distributed.checkpoint.html)，避免权重与游标步数撕裂。
-3. **支持弹性变轨（`DP 128→96`）与 `< 1 s` 快进**：坏机缩容使并行度从 `DP 128→96` 变轨时，直接读取全局已消费样本数 $`S_{\text{done}} = 42,000 \times B_{\text{global}}`$ 重算各 Rank 下标，快进耗时 `< 1 s`，严格衔接第 `42,001` 步，实现 `0` 重复样本 / `0` 遗漏：
+2. **DCP 权重与游标同目录原子提交**：在 `step=42,000` 将模型分片、优化器与数据游标写入同一 `torch.distributed.checkpoint`（DCP）目录，由 DCP 在收尾阶段将临时 `.metadata.tmp` 原子重命名为 `.metadata` 提交生效 [[22]](https://docs.pytorch.org/docs/stable/distributed.checkpoint.html)，避免权重与游标步数撕裂。
+3. **配合全局偏移实现弹性变轨（`DP 128→96`）**：`StatefulDataLoader` 自身只聚合单 Rank 多 Worker 状态、不负责跨 Rank 重分片 [[21]](https://meta-pytorch.org/data/main/torchdata.stateful_dataloader.html)；要在 `DP 128→96` 缩容时直接衔接，须持久化全局已消费样本数 $`S_{\text{done}} = 42,000 \times B_{\text{global}}`$（或使用支持弹性重分片的 `StreamingDataset`），恢复时由各 Rank 按新并行度重算下标并快进衔接第 `42,001` 步，实现 `0` 重复样本 / `0` 遗漏：
 
 ```python
 import torch.distributed.checkpoint as dcp
@@ -295,14 +295,15 @@ from torchdata.stateful_dataloader import StatefulDataLoader
 
 loader = StatefulDataLoader(dataset, batch_size=micro_bs, num_workers=8, prefetch_factor=4)
 
-# 保存点 (step = 42,000)：模型/优化器分片与 DataLoader 精确消费游标写入同一原子快照目录
-state = {"model": model.state_dict(), "optim": optim.state_dict(), "dl": loader.state_dict(), "step": 42000}
+# 保存点 (step = 42,000)：按 Rank 区分 DataLoader 键名防 DCP 跨 Rank 去重，同时记录全局已消费样本数供变轨重算
+dl_key = f"dl_rank_{rank}"
+state = {"model": model.state_dict(), "optim": optim.state_dict(), dl_key: loader.state_dict(), "step": 42000, "samples_done": 42000 * global_bs}
 dcp.save(state, checkpoint_id="s3://ckpt-prod/run-09/step-00042000")
 
-# 崩溃恢复：一键加载权重与游标，下一轮迭代严格从第 42,001 步开始
+# 崩溃恢复：同拓扑直接按 Rank 恢复游标；若 DP 变轨则按 samples_done 重算各 Rank 起始下标
 dcp.load(state, checkpoint_id="s3://ckpt-prod/run-09/step-00042000")
 model.load_state_dict(state["model"])
-loader.load_state_dict(state["dl"])
+loader.load_state_dict(state[dl_key])
 ```
 
 ## 第 5 章 · 典型故障场景复盘：孤儿清理误删、去重倾斜拥塞与续训样本漂移
@@ -313,7 +314,7 @@ loader.load_state_dict(state["dl"])
 
 ### 5.2 【示意】百 TB 网页近似去重未剥离高频模板页触发拉式 Shuffle 单桶倾斜场景
 
-某团队复现 CommonCrawl 百 `TB` 级 MinHash 去重管线时 [[14]](https://aclanthology.org/2022.acl-long.577/) [[15]](https://arxiv.org/abs/2406.17557)，跳过精确去重且误配 `b=32, r=4` 跑在本地拉式 Shuffle 上。数千万份相同拦截页涌入 `0.05%` 长尾 Reducer 触发 OOM，上亿个随机小块拉取占满本地 NVMe 并频报 `FetchFailedException` 级联重算，运行 `18` 小时无有效产出。改为“前置 SHA256 去重 + `b=16, r=8`（拐点 `0.707`）+ Celeborn 推式合并与大桶切分”[[17]](https://celeborn.apache.org/docs/latest/) 后，可在 `3.2` 小时内零重试完成。
+某团队复现 CommonCrawl 百 `TB` 级 MinHash 去重管线时 [[14]](https://aclanthology.org/2022.acl-long.577/) [[15]](https://arxiv.org/abs/2406.17557)，跳过精确去重且误配 `b=32, r=4` 跑在本地拉式 Shuffle 上。数千万份相同拦截页涌入 `0.05%` 长尾 Reducer 触发 OOM，上亿个随机小块拉取占满本地 NVMe 并频报 `FetchFailedException` 级联重算，运行 `18` 小时无有效产出。改为“前置 SHA256 去重 + `b=16, r=8`（拐点 `0.707`）+ Celeborn 推式合并与大桶切分”[[17]](https://celeborn.apache.org/docs/latest/developers/overview/) 后，可在 `3.2` 小时内零重试完成。
 
 ### 5.3 【示意】千卡预训练高频中断下无状态加载器重复喂入前段语料场景
 
@@ -336,7 +337,7 @@ loader.load_state_dict(state["dl"])
 - [ ] **9. 切换百 TB 洗牌至远端推式 Shuffle（Celeborn）**：检查大规模清洗作业 Shuffle Stage 的平均块大小与 `FetchFailedException` 次数。阈值：杜绝单块 `< 2 MB` 的亿级本地盘随机拉取，Stage 重算次数 `= 0`。动作：启用 Apache Celeborn 推式合并（开启大分区自动 `Partition Split`）与 Spark AQE `coalescePartitions` / `skewJoin`。
 - [ ] **10. 收紧异构流式清洗内存硬限与背压**：在 Ray Data 混排管线监控 `ray memory --stats-only` 的 Plasma 对象存储使用率。阈值：对象存储占用率 `< 80%`，零磁盘 Spill 抖动。动作：锁定 `DataContext.target_max_block_size = 128 MiB` 并配置消费端 GPU Actor 并发配比，让流式背压在源头限速读取。
 - [ ] **11. 替换全量内存下标数组为 $`O(1)`$ 确定性置换**：检查训练节点主存 RSS 是否在每个 Epoch 切换时阶跃上升。阈值：洗牌索引结构单进程内存开销 `< 10 MiB`（避免对亿级样本调 `torch.randperm`）。动作：改用基于 `(seed, epoch)` 的广义 Feistel $`O(1)`$ 双射置换算术定位样本。
-- [ ] **12. 验证权重与数据游标同目录原子续训对齐**：每次上线新训练框架前注入一次强制重启与变轨（如 `DP 128→96`）混沌演练，打印恢复前最后 `3` 步与恢复后前 `3` 步的全局 `sample_id` 列表。阈值：恢复快进耗时 `< 1 s`，崩溃点（如 `step=42,000` 与 `42,001`）前后样本集合交集为 `0` 且并集与不中断基准 `100%` 一致。动作：强制接入 `StatefulDataLoader` 并将 `dl.state_dict()` 纳入 DCP 同一原子 Checkpoint 目录提交。
+- [ ] **12. 验证权重与数据游标同目录原子续训对齐**：每次上线新训练框架前注入一次强制重启与变轨（如 `DP 128→96`）混沌演练，打印恢复前最后 `3` 步与恢复后前 `3` 步的全局 `sample_id` 列表。阈值：恢复快进耗时 `< 1 s`，崩溃点（如 `step=42,000` 与 `42,001`）前后样本集合交集为 `0` 且并集与不中断基准 `100%` 一致。动作：接入 `StatefulDataLoader`（跨 Rank 按 `dl_rank_<rank>` 区分键名防 DCP 去重，弹性变轨场景同时持久化全局已消费样本数并配合支持重分片的数据集）纳入 DCP 同一 Checkpoint 目录提交。
 
 ## 延伸阅读
 
@@ -353,9 +354,9 @@ loader.load_state_dict(state["dl"])
 
 [3] Apache Parquet Documentation. Parquet Bloom Filter Specification (2024) [https://parquet.apache.org/docs/file-format/bloomfilter/](https://parquet.apache.org/docs/file-format/bloomfilter/)
 
-[4] Alexey Aizman, Gavin Maltby & Thomas Breuel. High Performance I/O For Large Scale Deep Learning (IEEE Big Data, 2019) [https://arxiv.org/abs/2001.01858](https://arxiv.org/abs/2001.01858)
+[4] Alex Aizman, Gavin Maltby & Thomas Breuel. High Performance I/O For Large Scale Deep Learning (IEEE Big Data, 2019) [https://arxiv.org/abs/2001.01858](https://arxiv.org/abs/2001.01858)
 
-[5] Lance Project. Lance File Format Specification (2024) [https://lance.org/format/](https://lance.org/format/)
+[5] Lance Project. Lance File Format Specification (2024) [https://lance.org/format/file/](https://lance.org/format/file/)
 
 [6] MosaicML Documentation. StreamingDataset Documentation (2024) [https://docs.mosaicml.com/projects/streaming/en/stable/](https://docs.mosaicml.com/projects/streaming/en/stable/)
 
@@ -379,7 +380,7 @@ loader.load_state_dict(state["dl"])
 
 [16] Min Shen, Ye Zhou & Chandni Singh. Magnet: Push-Based Shuffle Service for Large-Scale Data Processing (PVLDB, Vol. 13, No. 12, 2020) [https://www.vldb.org/pvldb/vol13/p3382-shen.pdf](https://www.vldb.org/pvldb/vol13/p3382-shen.pdf)
 
-[17] Apache Celeborn Documentation. Apache Celeborn Overview (2024) [https://celeborn.apache.org/docs/latest/](https://celeborn.apache.org/docs/latest/)
+[17] Apache Celeborn Documentation. Apache Celeborn Overview (2024) [https://celeborn.apache.org/docs/latest/developers/overview/](https://celeborn.apache.org/docs/latest/developers/overview/)
 
 [18] Haoyu Zhang, Brian Cho, Ergin Seyfe, Avery Ching & Michael J. Freedman. Riffle: Optimized Shuffle Service for Large-Scale Data Analytics (ACM EuroSys, 2018) [https://www.cs.princeton.edu/~mfreed/docs/riffle-eurosys18.pdf](https://www.cs.princeton.edu/~mfreed/docs/riffle-eurosys18.pdf)
 
