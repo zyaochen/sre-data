@@ -245,7 +245,7 @@ LOAD MYSQL QUERY RULES TO RUNTIME;
 
 ### 5.3 【公开事故】Cloudflare 2023 年 11 月控制面故障：灾备拉起惊群重试与入口限流止血
 
-Cloudflare 在 2023 年 11 月 2 日俄勒冈 `PDX-04` 数据中心掉电引发的控制面与分析服务复盘中，记录了恢复阶段典型的重试惊群反馈环 [[22]](https://blog.cloudflare.com/post-mortem-on-cloudflare-control-plane-and-analytics-outage/)：`11:44 UTC` 核心机房掉电导致未接入高可用集群的组件中断后，团队于 `13:43 UTC` 在灾备站点拉起首批控制面服务；此时此前一直失败的 API 调用形成惊群（Thundering Herd，机制见 [[15]](https://dl.acm.org/doi/10.1145/3458336.3465286)），压垮了刚拉起的服务；团队加上速率限制（Rate Limiting）把请求量压住，到 `17:57 UTC` 迁到灾备站点的服务趋于稳定 [[22]](https://blog.cloudflare.com/post-mortem-on-cloudflare-control-plane-and-analytics-outage/)。
+Cloudflare `2023-11-02` `PDX-04` 掉电事故的完整经过见 [DATA-16 §5.2](./16-kafka-pulsar-log-stream.md)；从过载治理视角看，该次恢复阶段在灾备站点刚拉起控制面时遭遇积压失败调用形成的重试惊群（Thundering Herd [[15]](https://dl.acm.org/doi/10.1145/3458336.3465286)），最终是在入口加上速率限制把请求量压住后，迁往灾备站点的服务才趋于稳定 [[22]](https://blog.cloudflare.com/post-mortem-on-cloudflare-control-plane-and-analytics-outage/)。
 
 ## 第 6 章 · Runbook：连接池耗尽、计划跳变与过载保护 12 步应急清单
 

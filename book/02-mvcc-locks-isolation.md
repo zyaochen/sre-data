@@ -215,7 +215,7 @@ Cahill 等人（`TODS 2009`）证明：快照隔离之上的任何不可串行�
 
 ### 5.3 【公开事故】案例三：Sentry PostgreSQL XID 回卷停写（2015）
 
-`2015` 年 7 月 Sentry 公开复盘《Transaction ID Wraparound in Postgres》[[22]](https://blog.sentry.io/transaction-id-wraparound-in-postgres/)：Sentry 写入密集、关系表极大，此前 `autovacuum_freeze_max_age` 设得过高、只用默认 `3` 个 autovacuum worker 且清理延迟过大，最终触发 PostgreSQL 拒绝新写入的防回卷保护 [[10]](https://www.postgresql.org/docs/17/routine-vacuuming.html)，服务只读。团队让在跑的 autovacuum 跑完，仍有一张记录事件映射的超大表没清完、数据库依旧不接受写入；近 `3` 小时后决定截断这张表，`5` 分钟后恢复。AWS RDS PostgreSQL 博文 [[23]](https://aws.amazon.com/blogs/database/understanding-autovacuum-in-amazon-rds-for-postgresql-environments/) 补充了另一类会让 autovacuum 跳过死元组的诱因：长事务与 `idle in transaction` 会话持有旧快照，应纳入监控。
+Sentry `2015-07` PostgreSQL XID 回卷停写与截断大表恢复的完整经过见 [DATA-03 §5.1](./03-compaction-gc-stall.md) [[22]](https://blog.sentry.io/transaction-id-wraparound-in-postgres/) [[10]](https://www.postgresql.org/docs/17/routine-vacuuming.html)。从 MVCC 与隔离视角补充：除清理并发不足外，AWS RDS PostgreSQL 博文 [[23]](https://aws.amazon.com/blogs/database/understanding-autovacuum-in-amazon-rds-for-postgresql-environments/) 指出，长事务与 `idle in transaction` 会话持有旧快照同样会阻断 `autovacuum` 回收死元组与推进冻结边界，须与事务年龄一并纳入监控。
 
 汇总线上四路并发与膨胀症状，值班前 `5` 分钟排障决策树如下：
 
