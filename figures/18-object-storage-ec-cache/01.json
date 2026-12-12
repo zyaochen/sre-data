@@ -35,10 +35,10 @@
     },
     {
       "name": "元数据索引层",
-      "note": "Raft 强一致",
+      "note": "强一致映射",
       "tone": "main",
       "items": [
-        { "label": "键范围分片 KV", "sub": "ShardStore LSM 引擎" },
+        { "label": "键范围分片 KV", "sub": "ObjectKey -> 分片清单映射" },
         { "label": "写后读强一致", "sub": "Complete 原子切换条带指针" }
       ]
     },
@@ -47,7 +47,7 @@
       "note": "不可变追加",
       "tone": "base",
       "items": [
-        { "label": "RS(8+4) / RS(12+4)", "sub": "1.33x–1.50x 冗余跨架打散" },
+        { "label": "RS(8+4) / RS(12+4)", "sub": "1.33x–1.50x 冗余 · 单盘如 ShardStore" },
         { "label": "后台巡检与重建", "sub": "端到端 CRC 校验与限速修复" }
       ]
     }

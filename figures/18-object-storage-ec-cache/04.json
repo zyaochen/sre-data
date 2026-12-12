@@ -1,26 +1,26 @@
 {
   "type": "sequence",
   "title": "大对象先并发写纠删条带，再由 Complete 原子提交强一致元数据",
-  "subtitle": "数据面追加写不可变块、控制面在 ShardStore Raft 组内单点切换版本指针，消除读到半成品与旧列表",
+  "subtitle": "数据面追加写不可变块、控制面在强一致元数据层单点切换版本指针，消除读到半成品与旧列表",
   "actors": [
     { "name": "训练客户端", "sub": "8–16 MiB 分片并发", "tone": "base" },
     { "name": "S3 路由网关", "sub": "前缀鉴权与切条带", "tone": "contrast" },
     { "name": "EC 存储池", "sub": "k+m 跨机架块节点", "tone": "base" },
-    { "name": "元数据 ShardStore", "sub": "Raft 强一致 KV", "tone": "main" }
+    { "name": "强一致元数据层", "sub": "ObjectKey -> 条带映射", "tone": "main" }
   ],
   "sections": [
     { "at": 0, "label": "阶段一：Multipart 数据面并行编码落盘（对外尚不可见）" },
     { "at": 4, "label": "阶段二：元数据原子可见化与写后强一致读取" }
   ],
   "messages": [
-    { "from": "训练客户端", "to": "S3 路由网关", "text": "InitiateMultipartUpload 获取 UploadId" },
+    { "from": "训练客户端", "to": "S3 路由网关", "text": "CreateMultipartUpload 获取 UploadId" },
     { "from": "训练客户端", "to": "S3 路由网关", "text": "64 路并发 UploadPart（每片 16 MiB）" },
     { "from": "S3 路由网关", "to": "EC 存储池", "text": "RS(8+4) 编码直写 12 个故障域块节点" },
-    { "from": "EC 存储池", "to": "S3 路由网关", "text": "校验 CRC32C 落盘返回块位置与 ETag", "reply": true },
+    { "from": "EC 存储池", "to": "S3 路由网关", "text": "校验端到端摘要落盘返回块位置与 ETag", "reply": true },
     { "from": "训练客户端", "to": "S3 路由网关", "text": "CompleteMultipartUpload 携带分片清单" },
-    { "from": "S3 路由网关", "to": "元数据 ShardStore", "text": "Raft 提交 ObjectKey -> 条带清单指针" },
-    { "from": "元数据 ShardStore", "to": "S3 路由网关", "text": "多数派持久化成功返回 200 OK", "reply": true },
-    { "from": "训练客户端", "to": "元数据 ShardStore", "text": "紧随其后 GET / LIST 走线性一致读立即命中" }
+    { "from": "S3 路由网关", "to": "强一致元数据层", "text": "原子提交 ObjectKey -> 条带清单指针" },
+    { "from": "强一致元数据层", "to": "S3 路由网关", "text": "持久确认成功返回 200 OK", "reply": true },
+    { "from": "训练客户端", "to": "强一致元数据层", "text": "紧随其后 GET / LIST 强一致立即命中" }
   ],
-  "source": "来源：AWS S3 Strong Consistency 架构说明与 SOSP 2021 ShardStore 论文"
+  "source": "来源：AWS S3 Strong Consistency 与 Multipart Upload 官方文档"
 }
