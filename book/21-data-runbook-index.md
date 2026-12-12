@@ -137,7 +137,7 @@ $ psql -Atc "SELECT datname, checksum_failures FROM pg_stat_database WHERE check
 | [DATA-14 · 内存缓存高可用](./14-redis-cache-anomalies.md) | 吞吐与放大 | 单核百毫秒毛刺；`BGSAVE` 触发 OOM | `redis-cli -h <host> --intrinsic-latency 5` 与 `LATENCY DOCTOR` | 内部峰值 `<= 2 ms`；查 `SLOWLOG` 封 `O(N)` 命令，拆大键并留 `30%+` CoW 余量 |
 | [DATA-15 · 缓存与数据库一致性](./15-cache-db-consistency.md) | 复制与共识 | 库已改但缓存常驻旧值；热键过期击穿 | 并行核主库 `version` 与 Redis `TTL <key>`、`HGETALL <key>` | `TTL == -1` 为 `0`；`redis_ver < db_ver` 超 `5 s` 删脏键并改提交后失效 + Lua CAS |
 | [DATA-16 · 分布式消息与流存储](./16-kafka-pulsar-log-stream.md) | 复制 / 吞吐 | 分区离线；反复 Rebalance；补数拖垮盘 | `kafka-topics.sh --bootstrap-server $BS --describe --unavailable-partitions` | 离线 `= 0` 且 `unclean=false`；超页缓存积压单独限速隔离历史冷读 |
-| [DATA-17 · 列式分析与检索运维](./17-olap-search-engines.md) | 吞吐与放大 | CH 报 `Too many parts (300)`；ES Full GC | CH 查 `SELECT table, partition, count() FROM system.parts WHERE active GROUP BY 1,2;` | 活跃 Part `< 150`（`>= 300` 拒写），改每批 `>= 10,000` 行；ES `< 20 shards/GiB` |
+| [DATA-17 · 列式分析与检索运维](./17-olap-search-engines.md) | 吞吐与放大 | CH 报 `Too many parts`（`Code: 252`）；ES Full GC | CH 查 `SELECT table, partition, count() FROM system.parts WHERE active GROUP BY 1,2;` | 活跃 Part 远离节流/拒写水线（23.6 起默认 `1000`/`3000`，此前 `150`/`300`），改每批 `>= 10,000` 行；ES `< 20 shards/GiB` |
 
 #### 2.2.5 AI 数据底座层（`DATA-18`–`DATA-20`）
 
@@ -278,7 +278,7 @@ $ psql -Atc "SELECT datname, checksum_failures FROM pg_stat_database WHERE check
 
 - [ ] **1. 持久刷盘契约、防半页写与端到端校验和审计**：核 MySQL 双 `1`、`innodb_doublewrite=ON`，PG `synchronous_commit=on`、`full_page_writes=on`、`data_checksums=on`、`data_sync_retry=off`。阈值：核心账务库合规率 `100%`（`RPO=0`）且 `checksum_failures == 0`。动作：违规配置立改，坏块非零立即摘流查盘与 ECC（见 `DATA-01/05`）。
 - [ ] **2. MVCC 快照、`XID` 年龄与孤立 `2PC` 悬挂清零**：扫 PG `age(datfrozenxid)`、`pg_prepared_xacts`，MySQL `History list length` 与 `XA RECOVER`。阈值：`XID < 5 亿`、HLL `< 100,000`、存活 `> 60 s` 悬挂事务 `= 0`，设 `idle_in_transaction_session_timeout <= 60s`。动作：杀老快照并提速 `VACUUM FREEZE`（见 `DATA-02/03/09`）。
-- [ ] **3. LSM Compaction、ClickHouse Part 与 ES 分片密度巡检**：查 RocksDB `L0` 数、CH `system.parts`、ES `shards / GiB heap`。阈值：`L0 < 20`，CH 单分区活跃 Part `< 150`，ES `< 20 shards/GiB`。动作：调高后台合并并发与写入攒批，碎分片跑 `Shrink` / `Force Merge`（见 `DATA-03/17`）。
+- [ ] **3. LSM Compaction、ClickHouse Part 与 ES 分片密度巡检**：查 RocksDB `L0` 数、CH `system.parts`、ES `shards / GiB heap`。阈值：`L0 < 20`，CH 单分区活跃 Part 远离 `parts_to_delay_insert` / `parts_to_throw_insert`（23.6 起默认 `1000`/`3000`，此前 `150`/`300`），ES `< 20 shards/GiB`。动作：调高后台合并并发与写入攒批，碎分片跑 `Shrink` / `Force Merge`（见 `DATA-03/17`）。
 - [ ] **4. 连接池 Erlang-C 水位、SQL 超时与代理层复用门禁**：跑 `python3 tools/arith.py pool <QPS> <ms> <conns>` 核算高峰水位。阈值：稳态池利用率 `<= 75%`，事务级代理池全覆盖且配 `statement_timeout` 硬上限。动作：禁盲扩 `max_connections`，清退事务内 RPC 并熔断慢 SQL（见 `DATA-04/09`）。
 - [ ] **5. 在线 DDL 锁超时与分片倾斜度门禁**：CI 拦截裸 `ALTER TABLE`，跑 `arith.py shard_hotspot` 扫分片负载。阈值：`100%` 脚本带 `SET lock_timeout = '2s'`（大表走 `gh-ost` / `CONCURRENTLY`），分片倾斜比 `< 3.0x`。动作：无锁超时变更驳回；热点键加盐拆桶或独立迁片（见 `DATA-11/12`）。
 - [ ] **6. 共识集群 `Pre-Vote`、时钟误差界与 etcd 配额审计**：查 `chronyc tracking`、`etcdctl endpoint status` 与启动参数。阈值：NTP 偏移 `< 5 ms`，`Pre-Vote` 全开，WAL `fsync p99 <= 10 ms`，etcd 开自动压缩且库 `< 70%` 配额（`8 GiB` 上限）。动作：拆慢盘并滚动 `defrag`（见 `DATA-06/07/08`）。

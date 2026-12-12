@@ -241,7 +241,7 @@ FROM information_schema.tables WHERE engine = 'InnoDB' AND data_free > 107374182
 
 ### 5.3 【公开事故】Uber 高频更新下的 PostgreSQL 多二级索引写放大
 
-现象与根因：Uber 2016 年的工程文章（基于 Postgres 9.2）指出，更新一行要生成新元组（新 `ctid`），表上每个索引都得跟着写；原文举例说一张有十几个索引的表，改一个只被一个索引覆盖的字段也要写进全部 `12` 个索引，WAL 随之膨胀，跨数据中心复制带宽和 WAL 归档都跟不上 [[18]](https://web.archive.org/web/20220629064234/https://eng.uber.com/postgres-to-mysql-migration/)。原文没有讨论 HOT；按 PG 机制，只有被更新的列不在任何索引里、且旧行所在页有空位时才能走 HOT [[10]](https://www.postgresql.org/docs/17/storage-hot.html)。Uber 的结论是把这类场景迁到基于 MySQL 的 Schemaless；下面是本文的建议，不是 Uber 原文：PG 高频更新表应控制索引数、设 `fillfactor = 80~85` 保障 HOT 更新率 `> 80%`，或将高频翻转状态列垂直拆表。
+Uber `2016` 年 PostgreSQL 9.2 多二级索引写放大与迁往 Schemaless 的完整背景见 [DATA-01 §5.2](./01-btree-lsm-wal.md) [[18]](https://web.archive.org/web/20220629064234/https://eng.uber.com/postgres-to-mysql-migration/)。从表膨胀与 HOT 回收视角看：只有被更新列不在任何索引内且旧行所在页留有空位时，PostgreSQL 才能走页内 HOT 更新避开索引写放大 [[10]](https://www.postgresql.org/docs/17/storage-hot.html)；本文建议对高频更新表控制二级索引数、设 `fillfactor = 80~85` 保障高 HOT 命中率，或垂直拆分高频翻转状态列（此项为工程建议，非 Uber 原文）。
 
 ## 第 6 章 · Runbook：后台回收积压、写停顿与空间膨胀应急排障清单
 

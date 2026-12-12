@@ -246,7 +246,7 @@ sync_diff_inspector --config=./reconcile_region_ab.toml
 
 ### 5.1 【公开事故】GitHub 2018 年 10 月 21 日事故：美东机房 `43 秒` 断连触发跨地域切主，MySQL 分叉致 `24 小时 11 分钟` 降级
 
-2018 年 10 月 21 日 22:52 UTC，GitHub 更换故障 100G 光传输设备的例行维护让美东网络枢纽与美东主数据中心断连 `43 s` [[18]](https://github.blog/news-insights/company-news/oct21-post-incident-analysis/)。分区期间，美西机房与美东公有云的 Orchestrator 节点组成多数派，把各集群主库切到美西；美东主库上有几秒写入尚未复制到美西，网络恢复后应用层立即向美西新主写入，两地各有对方没有的写入，无法安全切回美东。为保住美西已写入 30 多分钟的数据，GitHub 选择向前恢复：暂停 Webhook 投递与 Pages 构建，从远端备份恢复美东集群并等复制追平后切回美东，服务降级共 `24 小时 11 分钟`；美东未复制的写入（最繁忙的一个集群有 954 条）从 MySQL Binlog 中抽出另行分析，复盘发布时人工对账仍在进行 [[18]](https://github.blog/news-insights/company-news/oct21-post-incident-analysis/)。GitHub 的整改之一是调整 Orchestrator 配置，禁止跨地域提升主库 [[18]](https://github.blog/news-insights/company-news/oct21-post-incident-analysis/)；对多活系统而言，跨广域网不宜因秒级断连就直接自动切主，且需常备分叉日志提取与差异核销工具。
+GitHub `2018-10-21` 因 `43 s` 网络断连触发跨地域切主的完整经过见 [DATA-10 §4.2](./10-mysql-pg-replication-ha.md)；从跨地域对账视角看，两地各有未复制写入导致无法直接切回，团队暂停非核心写流、用远端备份重建美东并把未复制写入（最繁忙集群 `954` 条）从 MySQL Binlog 抽出另行核销，事后调整 Orchestrator 禁止跨地域提升主库 [[18]](https://github.blog/news-insights/company-news/oct21-post-incident-analysis/)。对多活系统而言，跨广域网不宜因秒级断连自动切主，且须常备分叉日志提取与差异核销工具。
 
 ### 5.2 【公开事故】GitLab 2017 年 1 月 31 日数据库故障：写入洪峰拉大复制延迟与 WAL 清理断链
 
