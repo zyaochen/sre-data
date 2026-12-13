@@ -55,7 +55,7 @@
   ],
   "callout": {
     "label": "FUSE 守护进程边界",
-    "text": "挂载容器必须预留充足内存（建议 >= 8–16 GiB）并开启 --writeback 或只读挂载，防止 FUSE 进程因高并发读缓冲被 cgroups OOM Kill 导致训练断流",
+    "text": "挂载容器必须预留充足内存（建议 >= 8–16 GiB），只读训练加 --read-only 并收敛 --buffer-size 与 --prefetch，防止 FUSE 进程因高并发读缓冲被 cgroups OOM Kill 导致训练断流",
     "tone": "risk"
   },
   "source": "来源：JuiceFS Architecture & Cache 官方文档"

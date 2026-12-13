@@ -28,13 +28,13 @@
     },
     {
       "name": "后置过滤（Top-100 截断）",
-      "values": [98, 97, 95, 86, 42, 8, 2],
+      "values": [98, 98, 88, 50, 10, 2, 0.5],
       "tone": "risk",
       "labels": false
     }
   ],
   "notes": [
-    { "series": 2, "index": 5, "text": "s=0.2% 召回仅 8%" },
+    { "series": 2, "index": 5, "text": "s=0.2% 召回仅 2%" },
     { "series": 1, "index": 4, "text": "s=1% 召回 49%" }
   ]
 }

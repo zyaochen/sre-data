@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 606" width="1200" height="606">
 <rect x="0" y="0" width="1200" height="606" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
 <text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">Iceberg 四级元数据树隔离快照，小文件撑爆清单层</text>
-<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">每次提交原子切换顶层指针；流式微批日积 1,179 万碎文件会让 Driver 解析清单耗时超 32 s OOM</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">每次提交原子切换顶层指针；流式微批日积约 1,180 万碎文件会让 Driver 解析清单耗时超 32 s OOM</text>
 <rect x="125.2" y="305.5" width="200" height="59" rx="8" fill="#E1EAFF" stroke="#3370FF" stroke-width="2" data-role="node"/>
 <text x="225.2" y="330.4" font-size="14" fill="#245BDB" font-weight="bold" text-anchor="middle">Catalog 原子指针</text>
 <text x="225.2" y="350.2" font-size="12" fill="#646A73" text-anchor="middle">CAS 切换 metadata.json</text>

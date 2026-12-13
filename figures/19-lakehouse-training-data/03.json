@@ -2,7 +2,7 @@
   "type": "bars",
   "title": "Parquet 随机抽样单张 256 KiB 图像触发 102x 读放大",
   "subtitle": "对数坐标（单位 MiB）：随机读取单条 256 KiB（0.25 MiB）多模态样本实际拉取并解压的物理字节数",
-  "source": "来源：Lance 基准模型与本文第 1.2 节算例",
+  "source": "来源：本文第 1.2 节算例",
   "unit": " MiB",
   "log": true,
   "rows": [

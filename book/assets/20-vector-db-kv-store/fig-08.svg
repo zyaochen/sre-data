@@ -37,6 +37,6 @@
 <text x="309.7" y="330.3" font-size="14" fill="#1F2329">61 × 576 维（BF16）</text>
 <text x="638.3" y="330.3" font-size="14" fill="#1F2329" text-anchor="middle">68.6 KiB</text>
 <text x="830.5" y="330.3" font-size="14" fill="#1F2329" text-anchor="middle">17.16 MiB</text>
-<text x="1049.2" y="330.3" font-size="14" fill="#1F2329" text-anchor="middle">30,547</text>
+<text x="1049.2" y="330.3" font-size="14" fill="#1F2329" text-anchor="middle">30,552</text>
 <text x="40" y="396" font-size="12" fill="#646A73" data-role="source">来源：vLLM / DeepSeek-V3 技术报告与 tools/arith.py 复算</text>
 </svg>

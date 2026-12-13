@@ -2,7 +2,7 @@
   "type": "compare",
   "title": "三类 ANN 索引在内存成本、NVMe 依赖与召回间的取舍",
   "subtitle": "百毫秒级服务预算下，按向量规模、内存单价与精确重排要求选择底层索引结构",
-  "source": "来源：Faiss (IEEE TBD 2019)、HNSW (TPAMI 2020) 与 DiskANN 论文",
+  "source": "来源：Faiss (IEEE TBD 2021)、HNSW (TPAMI 2020) 与 DiskANN 论文",
   "cards": [
     {
       "id": "①",

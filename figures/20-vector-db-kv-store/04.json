@@ -21,7 +21,7 @@
     {
       "name": "检索结果与退化",
       "nodes": [
-        { "id": "zero", "title": "81.8% 概率空集", "sub": "Recall@10 跌至 8%", "tone": "risk" },
+        { "id": "zero", "title": "81.8% 概率空集", "sub": "Recall@10 跌至 2%", "tone": "risk" },
         { "id": "island", "title": "有效邻居 0.064 个", "sub": "断连孤岛或退化全扫", "tone": "risk" },
         { "id": "ok", "title": "连通导航直达", "sub": "Recall@10 稳守 95%", "tone": "good" }
       ]

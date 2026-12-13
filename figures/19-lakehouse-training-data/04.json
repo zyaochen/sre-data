@@ -1,7 +1,7 @@
 {
   "type": "tree",
   "title": "Iceberg 四级元数据树隔离快照，小文件撑爆清单层",
-  "subtitle": "每次提交原子切换顶层指针；流式微批日积 1,179 万碎文件会让 Driver 解析清单耗时超 32 s OOM",
+  "subtitle": "每次提交原子切换顶层指针；流式微批日积约 1,180 万碎文件会让 Driver 解析清单耗时超 32 s OOM",
   "source": "来源：Apache Iceberg Table Spec v2 与本文第 2.2 节算例",
   "root": {
     "label": "Catalog 原子指针",

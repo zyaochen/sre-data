@@ -41,7 +41,7 @@
       "items": [
         { "label": "Parquet 列块", "sub": "128 MiB 行组扫描" },
         { "label": "WebDataset", "sub": "1 GB TAR 顺序流" },
-        { "label": "Lance / MDS", "sub": "偏移直跳 1.0x 点查" }
+        { "label": "Lance / MDS", "sub": "偏移直跳与分片缓存" }
       ]
     }
   ],

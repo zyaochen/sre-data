@@ -45,14 +45,14 @@
 <circle cx="591.4" cy="334.4" r="4" fill="#FFFFFF" stroke="#FF8800" stroke-width="2" data-role="series-point"/>
 <circle cx="719.3" cy="394.4" r="4" fill="#FFFFFF" stroke="#FF8800" stroke-width="2" data-role="series-point"/>
 <circle cx="847.2" cy="425.6" r="4" fill="#FFFFFF" stroke="#FF8800" stroke-width="2" data-role="series-point"/>
-<polyline points="79.6,216.8 207.5,219.2 335.5,224 463.4,245.6 591.4,351.2 719.3,432.8 847.2,447.2" fill="none" stroke="#F54A45" stroke-width="2.5"/>
+<polyline points="79.6,216.8 207.5,216.8 335.5,240.8 463.4,332 591.4,428 719.3,447.2 847.2,450.8" fill="none" stroke="#F54A45" stroke-width="2.5"/>
 <circle cx="79.6" cy="216.8" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
-<circle cx="207.5" cy="219.2" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
-<circle cx="335.5" cy="224" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
-<circle cx="463.4" cy="245.6" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
-<circle cx="591.4" cy="351.2" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
-<circle cx="719.3" cy="432.8" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
-<circle cx="847.2" cy="447.2" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<circle cx="207.5" cy="216.8" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<circle cx="335.5" cy="240.8" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<circle cx="463.4" cy="332" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<circle cx="591.4" cy="428" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<circle cx="719.3" cy="447.2" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<circle cx="847.2" cy="450.8" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
 <text x="859.2" y="227.4" font-size="13" fill="#2EA121" font-weight="bold">ACORN / Partition Key 子图（示意）</text>
 <text x="859.2" y="243.4" font-size="12" fill="#2EA121">94%</text>
 <text x="859.2" y="430.1" font-size="13" fill="#D46B08" font-weight="bold">朴素前置过滤（图断连）</text>

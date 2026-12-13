@@ -69,5 +69,5 @@
 <line x1="822.7" y1="407" x2="1140" y2="407" stroke="#EFF0F1" stroke-width="1"/>
 <text x="822.7" y="431" font-size="14" fill="#646A73">适用定位</text>
 <text x="1140" y="431" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">本地 NVMe 十亿级知识库</text>
-<text x="40" y="501" font-size="12" fill="#646A73" data-role="source">来源：Faiss (IEEE TBD 2019)、HNSW (TPAMI 2020) 与 DiskANN 论文</text>
+<text x="40" y="501" font-size="12" fill="#646A73" data-role="source">来源：Faiss (IEEE TBD 2021)、HNSW (TPAMI 2020) 与 DiskANN 论文</text>
 </svg>

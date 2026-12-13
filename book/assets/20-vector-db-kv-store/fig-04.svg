@@ -31,7 +31,7 @@
 <text x="600" y="375.7" font-size="12" fill="#646A73" text-anchor="middle">双跳展开或租户独立图</text>
 <rect x="910" y="158" width="220" height="65" rx="8" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1.5" data-role="node"/>
 <text x="1020" y="185.9" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">81.8% 概率空集</text>
-<text x="1020" y="205.7" font-size="12" fill="#646A73" text-anchor="middle">Recall@10 跌至 8%</text>
+<text x="1020" y="205.7" font-size="12" fill="#646A73" text-anchor="middle">Recall@10 跌至 2%</text>
 <rect x="910" y="243" width="220" height="65" rx="8" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1.5" data-role="node"/>
 <text x="1020" y="270.9" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">有效邻居 0.064 个</text>
 <text x="1020" y="290.7" font-size="12" fill="#646A73" text-anchor="middle">断连孤岛或退化全扫</text>

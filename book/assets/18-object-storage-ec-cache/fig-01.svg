@@ -37,10 +37,10 @@
 <text x="833.7" y="387" font-size="12" fill="#646A73" text-anchor="middle">8–16 MiB Range 并行拉取</text>
 <rect x="40" y="428" width="926.4" height="88" rx="12" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="layer"/>
 <text x="60" y="468.8" font-size="18" fill="#245BDB" font-weight="bold">元数据索引层</text>
-<text x="60" y="490.2" font-size="12" fill="#646A73">Raft 强一致</text>
+<text x="60" y="490.2" font-size="12" fill="#646A73">强一致映射</text>
 <rect x="226.2" y="444" width="356.1" height="56" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="layer-chip"/>
 <text x="404.2" y="467" font-size="14" fill="#1F2329" text-anchor="middle">键范围分片 KV</text>
-<text x="404.2" y="487" font-size="12" fill="#646A73" text-anchor="middle">ShardStore LSM 引擎</text>
+<text x="404.2" y="487" font-size="12" fill="#646A73" text-anchor="middle">ObjectKey -＞ 分片清单映射</text>
 <rect x="594.3" y="444" width="356.1" height="56" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="layer-chip"/>
 <text x="772.3" y="467" font-size="14" fill="#1F2329" text-anchor="middle">写后读强一致</text>
 <text x="772.3" y="487" font-size="12" fill="#646A73" text-anchor="middle">Complete 原子切换条带指针</text>
@@ -49,7 +49,7 @@
 <text x="60" y="590.2" font-size="12" fill="#646A73">不可变追加</text>
 <rect x="226.2" y="544" width="356.1" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
 <text x="404.2" y="567" font-size="14" fill="#1F2329" text-anchor="middle">RS(8+4) / RS(12+4)</text>
-<text x="404.2" y="587" font-size="12" fill="#646A73" text-anchor="middle">1.33x–1.50x 冗余跨架打散</text>
+<text x="404.2" y="587" font-size="12" fill="#646A73" text-anchor="middle">1.33x–1.50x 冗余 · 单盘如 ShardStore</text>
 <rect x="594.3" y="544" width="356.1" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
 <text x="772.3" y="567" font-size="14" fill="#1F2329" text-anchor="middle">后台巡检与重建</text>
 <text x="772.3" y="587" font-size="12" fill="#646A73" text-anchor="middle">端到端 CRC 校验与限速修复</text>

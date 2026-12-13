@@ -49,7 +49,7 @@
 <text x="584" y="487" font-size="12" fill="#646A73" text-anchor="middle">1 GB TAR 顺序流</text>
 <rect x="714.1" y="444" width="236.3" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
 <text x="832.3" y="467" font-size="14" fill="#1F2329" text-anchor="middle">Lance / MDS</text>
-<text x="832.3" y="487" font-size="12" fill="#646A73" text-anchor="middle">偏移直跳 1.0x 点查</text>
+<text x="832.3" y="487" font-size="12" fill="#646A73" text-anchor="middle">偏移直跳与分片缓存</text>
 <rect x="978.4" y="128" width="181.6" height="388" rx="12" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1.5" data-role="side"/>
 <text x="1069.2" y="162" font-size="18" fill="#D46B08" font-weight="bold" text-anchor="middle">四个数据维度</text>
 <rect x="994.4" y="184" width="149.6" height="44" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1"/>
