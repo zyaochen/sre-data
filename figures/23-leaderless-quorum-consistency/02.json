@@ -1,0 +1,45 @@
+{
+  "type": "line",
+  "title": "部分仲裁与宽松仲裁在毫秒窗口内仍存高概率陈旧读",
+  "subtitle": "N=3 本地 SSD 集群 WARS 模型（50,000 次蒙特卡洛模拟）：写确认后 t ms 读到旧值的概率",
+  "source": "来源：calc/23.py Model 1b（基于 Bailis et al., PBS, PVLDB 2012 WARS 模型）",
+  "x": {
+    "labels": ["0 ms", "2 ms", "5 ms", "10 ms", "20 ms"],
+    "title": "写确认后读请求到达间隔 t"
+  },
+  "y": {
+    "title": "读到陈旧旧值概率",
+    "min": 0,
+    "max": 45,
+    "unit": "%"
+  },
+  "series": [
+    {
+      "name": "LOCAL_ONE (W=1, R=1)",
+      "values": [38.02, 14.44, 4.23, 0.8, 0.09],
+      "tone": "risk",
+      "labels": true
+    },
+    {
+      "name": "W=2, R=1 (部分仲裁)",
+      "values": [17.64, 7.35, 2.41, 0.52, 0.05],
+      "tone": "contrast",
+      "labels": true
+    },
+    {
+      "name": "Sloppy 1-Hint (W=2, R=2)",
+      "values": [10.82, 4.52, 1.42, 0.36, 0.02],
+      "tone": "extra",
+      "labels": true
+    },
+    {
+      "name": "严格 LOCAL_QUORUM (W=2, R=2)",
+      "values": [0.0, 0.0, 0.0, 0.0, 0.0],
+      "tone": "good"
+    }
+  ],
+  "notes": [
+    { "series": 0, "index": 0, "text": "t=0ms 陈旧率 38.02%" },
+    { "series": 2, "index": 0, "text": "1 节点降级写 Hint 破交集" }
+  ]
+}

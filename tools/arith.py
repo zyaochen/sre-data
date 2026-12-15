@@ -21,12 +21,17 @@
   python3 tools/arith.py es_shards 1800 3600 64 30 4              # 1.8TiB across 3600 shards on 64GiB heap
   python3 tools/arith.py ec_rebuild 8 4 16 4 1.5                  # RS(8+4), 16TB drive, 4h rebuild, 1.5% AFR
   python3 tools/arith.py hnsw_mem 100000000 768 16 4 512 32       # 100M*768d HNSW RAM + 512GiB KV pool
+  python3 tools/arith.py run 23                                   # Execute calc/23.py (or 24 / all)
 
 Standard library only.
 """
 
 import math
+import subprocess
 import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
 
 
 def btree_stats(
@@ -430,6 +435,26 @@ def hnsw_kv_footprint(
 
 
 def run(cmd, a):
+    if cmd == "run":
+        target = a[0] if a else "all"
+        calc_dir = ROOT / "calc"
+        scripts = (
+            sorted(calc_dir.glob("[0-9][0-9].py"))
+            if target == "all"
+            else [calc_dir / f"{int(target):02d}.py"]
+        )
+        out_chunks = []
+        for p in scripts:
+            if not p.is_file():
+                raise ValueError(f"not found: {p}")
+            res = subprocess.run(
+                [sys.executable, str(p)], check=True, capture_output=True, text=True
+            )
+            if target == "all":
+                out_chunks.append(f"--- {p.name} ---\n{res.stdout.rstrip()}")
+            else:
+                out_chunks.append(res.stdout.rstrip())
+        return "\n".join(out_chunks)
     f = [float(x) for x in a]
     if cmd == "btree":
         args = [f[0]] + f[1:7]

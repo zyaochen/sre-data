@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 857" width="1200" height="857">
+<rect x="0" y="0" width="1200" height="857" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">DBLog 水印信号表把全量分段与增量日志交错合并，零锁表不漂移</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">在每段主键 SELECT 前后向信号表写入低/高水印，窗口内以实时事务日志为权威丢弃碰撞旧快照行</text>
+<line x1="152" y1="186" x2="152" y2="793" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="52" y="128" width="200" height="58" rx="8" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="actor"/>
+<text x="152" y="153" font-size="14" fill="#245BDB" font-weight="bold" text-anchor="middle">CDC 协调器</text>
+<text x="152" y="172" font-size="12" fill="#646A73" text-anchor="middle">Debezium / DBLog</text>
+<line x1="376" y1="186" x2="376" y2="793" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="276" y="128" width="200" height="58" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="actor"/>
+<text x="376" y="153" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">源库信号表</text>
+<text x="376" y="172" font-size="12" fill="#646A73" text-anchor="middle">写入同条 WAL</text>
+<line x1="600" y1="186" x2="600" y2="793" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="500" y="128" width="200" height="58" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="actor"/>
+<text x="600" y="153" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">源库业务表</text>
+<text x="600" y="172" font-size="12" fill="#646A73" text-anchor="middle">无锁分段读取</text>
+<line x1="824" y1="186" x2="824" y2="793" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="724" y="128" width="200" height="58" rx="8" fill="#F0FBEF" stroke="#8EE085" stroke-width="1.5" data-role="actor"/>
+<text x="824" y="153" font-size="14" fill="#2EA121" font-weight="bold" text-anchor="middle">增量 WAL 流</text>
+<text x="824" y="172" font-size="12" fill="#646A73" text-anchor="middle">实时日志尾随</text>
+<line x1="1048" y1="186" x2="1048" y2="793" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="948" y="128" width="200" height="58" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="actor"/>
+<text x="1048" y="153" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">下游 Kafka</text>
+<text x="1048" y="172" font-size="12" fill="#646A73" text-anchor="middle">主键压缩主题</text>
+<rect x="40" y="204" width="405.4" height="24" rx="12" fill="#F5F6F7" stroke="#DEE0E3" stroke-width="1" data-role="pill"/>
+<text x="242.7" y="220.2" font-size="12" fill="#646A73" text-anchor="middle" data-role="pill">阶段一：写低水印打开窗口并无锁读取单段主键切片（如 128 MiB）</text>
+<line x1="453.4" y1="216" x2="1160" y2="216" stroke="#EFF0F1" stroke-width="1"/>
+<text x="162" y="254.6" font-size="13" fill="#1F2329">INSERT low_watermark</text>
+<text x="162" y="274.6" font-size="13" fill="#1F2329">(chunk_k)</text>
+<polyline points="152,283 364,283" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="364,277 374,283 364,289" fill="#8F959E"/>
+<text x="386" y="315.6" font-size="13" fill="#1F2329">落盘低水印事件</text>
+<polyline points="376,324 812,324" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="812,318 822,324 812,330" fill="#8F959E"/>
+<text x="162" y="356.6" font-size="13" fill="#1F2329">SELECT * WHERE pk IN</text>
+<text x="162" y="376.6" font-size="13" fill="#1F2329">chunk_k</text>
+<polyline points="152,385 588,385" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="588,379 598,385 588,391" fill="#8F959E"/>
+<text x="590" y="417.6" font-size="13" fill="#1F2329" text-anchor="end">返回切片行入内存缓冲</text>
+<polyline points="600,426 164,426" fill="none" stroke="#8F959E" stroke-width="2" stroke-dasharray="6 4"/>
+<polygon points="164,420 154,426 164,432" fill="#8F959E"/>
+<rect x="40" y="442" width="418.5" height="24" rx="12" fill="#F5F6F7" stroke="#DEE0E3" stroke-width="1" data-role="pill"/>
+<text x="249.2" y="458.2" font-size="12" fill="#646A73" text-anchor="middle" data-role="pill">阶段二：写高水印闭合窗口，窗口内并发日志碰撞行按“日志胜出”淘汰</text>
+<line x1="466.5" y1="454" x2="1160" y2="454" stroke="#EFF0F1" stroke-width="1"/>
+<text x="162" y="492.6" font-size="13" fill="#1F2329">INSERT high_watermark</text>
+<text x="162" y="512.5" font-size="13" fill="#1F2329">(chunk_k)</text>
+<polyline points="152,521 364,521" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="364,515 374,521 364,527" fill="#8F959E"/>
+<text x="814" y="553.5" font-size="13" fill="#1F2329" text-anchor="end">收到 low_wm..high_wm 间实</text>
+<text x="814" y="573.5" font-size="13" fill="#1F2329" text-anchor="end">时变更</text>
+<polyline points="824,582 164,582" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="164,576 154,582 164,588" fill="#8F959E"/>
+<text x="162" y="614.5" font-size="13" fill="#1F2329">实时转发日志事件并删缓冲碰</text>
+<text x="162" y="634.5" font-size="13" fill="#1F2329">撞键</text>
+<polyline points="152,643 1036,643" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="1036,637 1046,643 1036,649" fill="#8F959E"/>
+<text x="814" y="675.5" font-size="13" fill="#1F2329" text-anchor="end">收到 high_watermark 边界</text>
+<polyline points="824,684 164,684" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="164,678 154,684 164,690" fill="#8F959E"/>
+<rect x="40" y="700" width="365.4" height="24" rx="12" fill="#F5F6F7" stroke="#DEE0E3" stroke-width="1" data-role="pill"/>
+<text x="222.7" y="716.2" font-size="12" fill="#646A73" text-anchor="middle" data-role="pill">阶段三：高水印到达后发剩余快照行，并立即推进复制槽位点</text>
+<line x1="413.4" y1="712" x2="1160" y2="712" stroke="#EFF0F1" stroke-width="1"/>
+<text x="162" y="750.5" font-size="13" fill="#1F2329">发射未碰撞快照行并推进</text>
+<text x="162" y="770.5" font-size="13" fill="#1F2329">confirmed_flush_lsn</text>
+<polyline points="152,779 1036,779" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="1036,773 1046,779 1036,785" fill="#8F959E"/>
+<text x="40" y="833" font-size="12" fill="#646A73" data-role="source">来源：Netflix DBLog（arXiv:2010.12597）与 Debezium Incremental Snapshots（2021）</text>
+</svg>

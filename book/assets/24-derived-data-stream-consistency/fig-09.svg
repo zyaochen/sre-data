@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 880" width="1200" height="880">
+<rect x="0" y="0" width="1200" height="880" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">CDC 滞留、检查点超时、Watermark 卡死与视图漂移四路定界树</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">按线上告警症状分四路排查，先隔离主库 WAL 与检查点雪崩，再解冻水印与收敛下游派生视图差异</text>
+<rect x="83.3" y="445.2" width="233.4" height="59" rx="8" fill="#F5F6F7" stroke="#BBBFC4" stroke-width="2" data-role="node"/>
+<text x="200" y="470.1" font-size="14" fill="#646A73" font-weight="bold" text-anchor="middle">派生流处理异常告警</text>
+<text x="200" y="489.9" font-size="12" fill="#646A73" text-anchor="middle">WAL 飙升 / CP 超时 / 停产 / 漂移</text>
+<polyline points="316.7,474.8 396.7,474.8" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="396.7,215 396.7,734.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="396.7,215 476.7,215" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="476.7" y="174.5" width="240" height="81" rx="8" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1" data-role="node"/>
+<text x="596.7" y="199.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">1. 源库 CDC 与 Schema</text>
+<text x="596.7" y="221.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">毒丸</text>
+<text x="596.7" y="241.2" font-size="12" fill="#646A73" text-anchor="middle">复制槽与演化契约</text>
+<polyline points="716.7,215 796.7,215" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="796.7,168.5 796.7,261.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="796.7,168.5 876.7,168.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="876.7" y="128" width="240" height="81" rx="8" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="node"/>
+<text x="996.7" y="152.9" font-size="14" fill="#1F2329" text-anchor="middle">查 pg_replication_slots</text>
+<text x="996.7" y="174.9" font-size="14" fill="#1F2329" text-anchor="middle">滞留</text>
+<text x="996.7" y="194.7" font-size="12" fill="#646A73" text-anchor="middle">防槽位失活撑爆 WAL 盘</text>
+<polyline points="796.7,261.5 876.7,261.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="876.7" y="221" width="240" height="81" rx="8" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="node"/>
+<text x="996.7" y="245.9" font-size="14" fill="#1F2329" text-anchor="middle">查 Schema Registry 兼</text>
+<text x="996.7" y="267.9" font-size="14" fill="#1F2329" text-anchor="middle">容阻断</text>
+<text x="996.7" y="287.7" font-size="12" fill="#646A73" text-anchor="middle">隔离破坏性改表与毒丸记录</text>
+<polyline points="396.7,384.5 476.7,384.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="476.7" y="355" width="240" height="59" rx="8" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1" data-role="node"/>
+<text x="596.7" y="379.9" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">2. 状态膨胀与堆外 OOM</text>
+<text x="596.7" y="399.7" font-size="12" fill="#646A73" text-anchor="middle">RocksDB 与本地盘</text>
+<polyline points="716.7,384.5 796.7,384.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="796.7,343.5 796.7,425.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="796.7,343.5 876.7,343.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="876.7" y="314" width="240" height="59" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="node"/>
+<text x="996.7" y="338.9" font-size="14" fill="#1F2329" text-anchor="middle">核查 Join TTL 与增量 CP</text>
+<text x="996.7" y="358.7" font-size="12" fill="#646A73" text-anchor="middle">拦截无 TTL 状态滚雪球</text>
+<polyline points="796.7,425.5 876.7,425.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="876.7" y="385" width="240" height="81" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="node"/>
+<text x="996.7" y="409.9" font-size="14" fill="#1F2329" text-anchor="middle">用 jeprof 查 RocksDB</text>
+<text x="996.7" y="431.9" font-size="14" fill="#1F2329" text-anchor="middle">内存</text>
+<text x="996.7" y="451.7" font-size="12" fill="#646A73" text-anchor="middle">切本地 SSD 并查 Block Cache</text>
+<polyline points="396.7,565 476.7,565" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="476.7" y="535.5" width="240" height="59" rx="8" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1" data-role="node"/>
+<text x="596.7" y="560.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">3. 背压与检查点超时死锁</text>
+<text x="596.7" y="580.2" font-size="12" fill="#646A73" text-anchor="middle">对齐屏障卡死</text>
+<polyline points="716.7,565 796.7,565" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="796.7,518.5 796.7,611.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="796.7,518.5 876.7,518.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="876.7" y="478" width="240" height="81" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="node"/>
+<text x="996.7" y="502.9" font-size="14" fill="#1F2329" text-anchor="middle">核对 Alignment vs</text>
+<text x="996.7" y="524.9" font-size="14" fill="#1F2329" text-anchor="middle">Async 耗时</text>
+<text x="996.7" y="544.7" font-size="12" fill="#646A73" text-anchor="middle">定位红区背压算子与热 Key</text>
+<polyline points="796.7,611.5 876.7,611.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="876.7" y="571" width="240" height="81" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="node"/>
+<text x="996.7" y="595.9" font-size="14" fill="#1F2329" text-anchor="middle">启用非对齐 + Buffer</text>
+<text x="996.7" y="617.9" font-size="14" fill="#1F2329" text-anchor="middle">Debloating</text>
+<text x="996.7" y="637.7" font-size="12" fill="#646A73" text-anchor="middle">压稳检查点并根治慢 Sink</text>
+<polyline points="396.7,734.5 476.7,734.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="476.7" y="694" width="240" height="81" rx="8" fill="#F6F1FE" stroke="#AD82F7" stroke-width="1" data-role="node"/>
+<text x="596.7" y="718.9" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">4. 水印停滞与 EOS 视图</text>
+<text x="596.7" y="740.9" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">漂移</text>
+<text x="596.7" y="760.7" font-size="12" fill="#646A73" text-anchor="middle">事件时间与 2PC 边界</text>
+<polyline points="716.7,734.5 796.7,734.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="796.7,693.5 796.7,775.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="796.7,693.5 876.7,693.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="876.7" y="664" width="240" height="59" rx="8" fill="#FFFFFF" stroke="#AD82F7" stroke-width="1" data-role="node"/>
+<text x="996.7" y="688.9" font-size="14" fill="#1F2329" text-anchor="middle">排查空闲分区与侧流补算</text>
+<text x="996.7" y="708.7" font-size="12" fill="#646A73" text-anchor="middle">配 withIdleness 与 Allowed Lateness</text>
+<polyline points="796.7,775.5 876.7,775.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="876.7" y="735" width="240" height="81" rx="8" fill="#FFFFFF" stroke="#AD82F7" stroke-width="1" data-role="node"/>
+<text x="996.7" y="759.9" font-size="14" fill="#1F2329" text-anchor="middle">核对 tx.timeout 与幂等</text>
+<text x="996.7" y="781.9" font-size="14" fill="#1F2329" text-anchor="middle">Upsert</text>
+<text x="996.7" y="801.7" font-size="12" fill="#646A73" text-anchor="middle">跑 T+0/T+1 不可变审计对账</text>
+<text x="40" y="856" font-size="12" fill="#646A73" data-role="source">来源：本文第 6 章 12 步排障清单汇总</text>
+</svg>

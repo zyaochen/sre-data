@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 488" width="1200" height="488">
+<rect x="0" y="0" width="1200" height="488" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">双流 Join 窗口拉长至 7 天，RocksDB 增量检查点越过 60 s 红线</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">50,000 ev/s（21.97 MiB/s 原始流入，RocksDB 净乘数 1.155，上传 1.60 GiB/s，下载 2.40 GiB/s）</text>
+<rect x="40" y="128" width="1120" height="296" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="table"/>
+<rect x="41" y="129" width="1118" height="43" rx="11" fill="#F5F6F7"/>
+<rect x="41" y="160" width="1118" height="12" fill="#F5F6F7"/>
+<rect x="41" y="298" width="1118" height="42" fill="#F0FBEF"/>
+<line x1="40" y1="172" x2="1160" y2="172" stroke="#DEE0E3" stroke-width="1"/>
+<line x1="41" y1="214" x2="1159" y2="214" stroke="#EFF0F1" stroke-width="1"/>
+<line x1="41" y1="256" x2="1159" y2="256" stroke="#EFF0F1" stroke-width="1"/>
+<line x1="41" y1="298" x2="1159" y2="298" stroke="#EFF0F1" stroke-width="1"/>
+<line x1="41" y1="340" x2="1159" y2="340" stroke="#EFF0F1" stroke-width="1"/>
+<line x1="41" y1="382" x2="1159" y2="382" stroke="#EFF0F1" stroke-width="1"/>
+<line x1="41" y1="298" x2="1159" y2="298" stroke="#8EE085" stroke-width="1"/>
+<line x1="41" y1="340" x2="1159" y2="340" stroke="#8EE085" stroke-width="1"/>
+<rect x="40" y="128" width="1120" height="296" rx="12" fill="none" stroke="#DEE0E3" stroke-width="1"/>
+<text x="58" y="155" font-size="14" fill="#1F2329" font-weight="bold">Join 保留窗口 / TTL</text>
+<text x="284.3" y="155" font-size="14" fill="#1F2329" font-weight="bold">活跃状态体积</text>
+<text x="577.8" y="155" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">全量 CP 耗时</text>
+<text x="738" y="155" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">增量 CP 体积</text>
+<text x="836.1" y="155" font-size="14" fill="#1F2329" font-weight="bold">增量 CP 耗时</text>
+<text x="1082.1" y="155" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">冷恢复下载</text>
+<text x="58" y="197.9" font-size="14" fill="#1F2329">15 min (0.25 h)</text>
+<text x="284.3" y="197.9" font-size="14" fill="#1F2329">22.31 GiB</text>
+<text x="577.8" y="197.9" font-size="14" fill="#1F2329" text-anchor="middle">13.9 s</text>
+<text x="738" y="197.9" font-size="14" fill="#1F2329" text-anchor="middle">2.16 GiB</text>
+<text x="836.1" y="197.9" font-size="14" fill="#1F2329">1.35 s</text>
+<text x="1082.1" y="197.9" font-size="14" fill="#1F2329" text-anchor="middle">0.15 min</text>
+<text x="58" y="239.9" font-size="14" fill="#1F2329">1 h</text>
+<text x="284.3" y="239.9" font-size="14" fill="#1F2329">89.22 GiB</text>
+<text x="577.8" y="239.9" font-size="14" fill="#1F2329" text-anchor="middle">55.8 s</text>
+<text x="738" y="239.9" font-size="14" fill="#1F2329" text-anchor="middle">2.70 GiB</text>
+<text x="836.1" y="239.9" font-size="14" fill="#1F2329">1.69 s</text>
+<text x="1082.1" y="239.9" font-size="14" fill="#1F2329" text-anchor="middle">0.62 min</text>
+<text x="58" y="281.9" font-size="14" fill="#1F2329">6 h</text>
+<text x="284.3" y="281.9" font-size="14" fill="#1F2329">535.33 GiB</text>
+<text x="577.8" y="281.9" font-size="14" fill="#1F2329" text-anchor="middle">334.6 s</text>
+<text x="738" y="281.9" font-size="14" fill="#1F2329" text-anchor="middle">6.27 GiB</text>
+<text x="836.1" y="281.9" font-size="14" fill="#1F2329">3.92 s</text>
+<text x="1082.1" y="281.9" font-size="14" fill="#1F2329" text-anchor="middle">3.72 min</text>
+<text x="58" y="323.9" font-size="14" fill="#2EA121" font-weight="bold">24 h（推荐上限）</text>
+<text x="284.3" y="323.9" font-size="14" fill="#2EA121" font-weight="bold">2.09 TiB (2,141 GiB)</text>
+<text x="577.8" y="323.9" font-size="14" fill="#2EA121" font-weight="bold" text-anchor="middle">1,338.3 s</text>
+<text x="738" y="323.9" font-size="14" fill="#2EA121" font-weight="bold" text-anchor="middle">19.11 GiB</text>
+<text x="836.1" y="323.9" font-size="14" fill="#2EA121" font-weight="bold">11.95 s (OK)</text>
+<text x="1082.1" y="323.9" font-size="14" fill="#2EA121" font-weight="bold" text-anchor="middle">14.87 min</text>
+<text x="58" y="365.9" font-size="14" fill="#D46B08" font-weight="bold">7 d (168 h)</text>
+<text x="284.3" y="365.9" font-size="14" fill="#1F2329">14.64 TiB</text>
+<text x="577.8" y="365.9" font-size="14" fill="#1F2329" text-anchor="middle">9,368.2 s</text>
+<text x="738" y="365.9" font-size="14" fill="#1F2329" text-anchor="middle">121.90 GiB</text>
+<text x="836.1" y="365.9" font-size="14" fill="#D83931" font-weight="bold">76.18 s (＞60 s)</text>
+<text x="1082.1" y="365.9" font-size="14" fill="#1F2329" text-anchor="middle">104.09 min</text>
+<text x="58" y="407.9" font-size="14" fill="#D83931" font-weight="bold">30 d（无 TTL 泄漏）</text>
+<text x="284.3" y="407.9" font-size="14" fill="#D83931" font-weight="bold">62.73 TiB</text>
+<text x="577.8" y="407.9" font-size="14" fill="#1F2329" text-anchor="middle">40,149.5 s</text>
+<text x="738" y="407.9" font-size="14" fill="#1F2329" text-anchor="middle">515.90 GiB</text>
+<text x="836.1" y="407.9" font-size="14" fill="#D83931" font-weight="bold">322.43 s (超时)</text>
+<text x="1082.1" y="407.9" font-size="14" fill="#D83931" font-weight="bold" text-anchor="middle">446.11 min</text>
+<text x="40" y="464" font-size="12" fill="#646A73" data-role="source">来源：calc/24.py Model 2（增量含 1.98 GiB 新写放大 + 每 60 s 0.8% 存量 Compaction 改写）</text>
+</svg>

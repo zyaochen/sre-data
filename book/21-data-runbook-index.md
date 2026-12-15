@@ -1,15 +1,15 @@
 # DATA-21｜索引｜数据面排障 Runbook 总表与数据故障案例库
 
-> **一句话**：本卷将全书前 `20` 篇底层机制与专篇检查项收拢为三份值班案头工具：前 `60 s` 零写副作用只读分流法与八大高危禁令、贯通四维与五层底座的全书 `240` 项（含本卷与算术卷共 `264` 项）双向检索主索引，以及横跨 `2013`–`2024` 年的 `18` 例有状态数据故障案例与模式库。
+> **一句话**：本卷将全书 `22` 篇正文（`DATA-01`–`20` 与扩展专题 `DATA-23`、`DATA-24`）底层机制与专篇检查项收拢为三份值班案头工具：前 `60 s` 零写副作用只读分流法与八大高危禁令、贯通四维与五层底座的全书 `264` 项正文（含本卷与算术卷共 `288` 项）双向检索主索引，以及覆盖有状态数据面典型模式的故障案例库。
 >
-> 🎯 **这篇文档解决什么问题**：无状态节点故障重启即可自愈，而有状态数据面一旦在凌晨处置失当，代价往往是双主脑裂或不可逆丢数——未隔离旧主（Fencing）即强行提拔从库、误删后未在 `30 s` 内停掉 `autovacuum` / Purge、在线对 Redis 敲 `KEYS *` 或在主库裸跑无超时 `ALTER TABLE`，都会把局部毛刺放大为长时间中断。面对 `DATA-01`–`DATA-20` 共 `20` 篇、`240` 项检查，本卷打通 `5` 分钟内从告警表征直达首选只读探针与量化阈值的最短路径。
+> 🎯 **这篇文档解决什么问题**：无状态节点故障重启即可自愈，而有状态数据面一旦在凌晨处置失当，代价往往是双主脑裂或不可逆丢数——未隔离旧主（Fencing）即强行提拔从库、误删后未在 `30 s` 内停掉 `autovacuum` / Purge、在线对 Redis 敲 `KEYS *` 或在主库裸跑无超时 `ALTER TABLE`，都会把局部毛刺放大为长时间中断。面对 `DATA-01`–`DATA-20` 与 `DATA-23`–`24` 共 `22` 篇正文、`264` 项检查（全书 `288` 项），本卷打通 `5` 分钟内从告警表征直达首选只读探针与量化阈值的最短路径。
 >
-> 使用方式：第 1 章给出 `0-60 s` 六组只读探针、`0-30 min` 时序矩阵与八大禁令；第 2 章按四个维度与每篇首查索引 `240` 项检查；第 3 章拆解六大反直觉症状；第 4–5 章按触发与放大机理归档 `18` 例数据故障案例与四象限防线；第 6 章给出 `12` 项季度审计总门禁。公开资料核对于 2026 年 12 月。
+> 使用方式：第 1 章给出 `0-60 s` 六组只读探针、`0-30 min` 时序矩阵与八大禁令；第 2 章按四个维度与每篇首查索引全部 `22` 篇正文检查；第 3 章拆解六大反直觉症状；第 4–5 章按触发与放大机理归档 `18` 例经典数据故障案例与四象限防线（无主仲裁与流处理派生数据新增案例见 `DATA-23`、`DATA-24` 第 5 章）；第 6 章给出 `12` 项季度审计总门禁。公开资料核对于 2026 年 12 月。
 
 ## 导读 · 先给结论
 
 - **有状态排障第一准则是「前 `60 s` 零写副作用保现场，`30 s` 内先停自动破坏源再谈恢复」**。未核清旧主是否只读断网前不强切；遭遇误删或坏块报错时，须在 `30 s` 内挂起自动选主器与后台物理回收（`autovacuum`、InnoDB Purge、Compaction），守住旧 MVCC 版本与快照窗口。
-- **全书 `264` 项检查收敛于四个数据维度**：持久与事务（刷盘边界、MVCC 隔离与校验和）、复制与共识（法定人数 $`R+W>N`$、租约与防脑裂）、吞吐与放大（写放大停顿、连接池排队与缓存穿透）及分片与恢复（热键拆片、无锁 DDL、PITR 与跨区对账）。
+- **全书 `288` 项检查（正文 `264` 项 + 索引卷 `24` 项）收敛于四个数据维度**：持久与事务（刷盘边界、MVCC 隔离与校验和）、复制与共识（法定人数 $`R+W>N`$、无主仲裁/因果序、租约与防脑裂）、吞吐与放大（写放大停顿、连接池排队、流处理检查点背压与缓存穿透）及分片与恢复（热键拆片、无锁 DDL、PITR 与跨区对账）。
 - **六大反直觉症状均由排队非线性发散、多版本水位越界或页缓存冷热反转驱动**。盘利用率 `< 40%` 却周期写跌零多卡在 RocksDB `L0 >= 20` 停顿或 `XID` 逼近 $`2^{31}`$；QPS 未涨连接池却 `100%` 耗尽多源于计划跳变或未设 `lock_timeout=2s` 的 DDL 锁链；积压越追越慢则是跌出页缓存窗口变冷盘读。
 - **`18` 例数据故障揭示：把 `43 s` 闪断或单条慢查询拖成跨天中断的是「亚稳态重试」与「未经演练的恢复链路」**。从 GitLab `2017` 误删库暴露 `5` 套备份失效（`18.0 h`）、GitHub `2018` 跨区切主数据分叉后降级 `24.2 h`（`1451 min`）到 Atlassian `2022` 级联误删恢复 `14` 天（`336.0 h` / `20160 min`），须靠容量算术门禁与季度盲测回放阻断级联放大。
 
@@ -120,6 +120,7 @@ $ psql -Atc "SELECT datname, checksum_failures FROM pg_stat_database WHERE check
 | [DATA-07 · 时钟、租约与脑裂防护](./07-clock-lease-fencing.md) | 复制与共识 | 时钟跳变或 GC 后双客户端越权覆写 | `chronyc tracking && chronyc sources -v` | 偏移 `< 5 ms`、`Root dispersion < 50 ms`；超限驱逐并强制存储校验 Fencing Token |
 | [DATA-08 · 元数据控制面高可用](./08-etcd-zk-controlplane.md) | 复制 / 吞吐 | 报 `database space exceeded`；Watch 爆内存 | `etcdctl endpoint status -w table && etcdctl alarm list` | 库 `< 85%` 配额（`8 GiB`）；见 `NOSPACE` 依次 `compact`、逐台 `defrag`、`disarm` |
 | [DATA-09 · 跨服务数据一致性](./09-2pc-saga-outbox.md) | 持久与事务 | 扣款后下游漏单；悬挂事务锁死行记录 | PG 查 `pg_prepared_xacts`；MySQL 跑 `XA RECOVER CONVERT XID;` | 存活 `> 60 s` 悬挂事务 `= 0`；核协调者提交/回滚，迁 Outbox + 幂等键 |
+| [DATA-23 · 无主复制与一致性谱系](./23-leaderless-quorum-consistency.md) | 复制与共识 | `W+R>N` 仍读旧值；墓碑复活；局部 2i 尾延高 | `nodetool status`、`nodetool tablestats`（查 `tombstone_scanned`）与 `nodetool repair` 周期 | 全环 `repair < 0.5 * gc_grace_seconds`；单查墓碑 `< 1,000`；`num_tokens <= 16` 并限速流复制 |
 
 #### 2.2.3 数据库与多活层（`DATA-10`–`DATA-13`）
 
@@ -138,6 +139,7 @@ $ psql -Atc "SELECT datname, checksum_failures FROM pg_stat_database WHERE check
 | [DATA-15 · 缓存与数据库一致性](./15-cache-db-consistency.md) | 复制与共识 | 库已改但缓存常驻旧值；热键过期击穿 | 并行核主库 `version` 与 Redis `TTL <key>`、`HGETALL <key>` | `TTL == -1` 为 `0`；`redis_ver < db_ver` 超 `5 s` 删脏键并改提交后失效 + Lua CAS |
 | [DATA-16 · 分布式消息与流存储](./16-kafka-pulsar-log-stream.md) | 复制 / 吞吐 | 分区离线；反复 Rebalance；补数拖垮盘 | `kafka-topics.sh --bootstrap-server $BS --describe --unavailable-partitions` | 离线 `= 0` 且 `unclean=false`；超页缓存积压单独限速隔离历史冷读 |
 | [DATA-17 · 列式分析与检索运维](./17-olap-search-engines.md) | 吞吐与放大 | CH 报 `Too many parts`（`Code: 252`）；ES Full GC | CH 查 `SELECT table, partition, count() FROM system.parts WHERE active GROUP BY 1,2;` | 活跃 Part 远离节流/拒写水线（23.6 起默认 `1000`/`3000`，此前 `150`/`300`），改每批 `>= 10,000` 行；ES `< 20 shards/GiB` |
+| [DATA-24 · 派生数据与有状态流处理](./24-derived-data-stream-consistency.md) | 吞吐 / 复制 | PG 复制槽撑爆盘；Flink 检查点背压超时；Watermark 卡死 | PG 查 `pg_wal_lsn_diff`；Flink REST 查 `/checkpoints` 与 `backPressuredTimeMsPerSecond` | 槽滞留受 `max_slot_wal_keep_size` 封顶；对齐超时切非对齐 + Debloating；源设 `withIdleness` |
 
 #### 2.2.5 AI 数据底座层（`DATA-18`–`DATA-20`）
 
@@ -356,4 +358,4 @@ $ psql -Atc "SELECT datname, checksum_failures FROM pg_stat_database WHERE check
 
 ---
 
-上一篇：[DATA-20｜AI 数据底座｜向量检索索引与推理 KV 存储池：HNSW/DiskANN 内存算术、过滤召回退化与跨机分布式 KV 缓存池](./20-vector-db-kv-store.md) · [目录](./README.md) · 下一篇：[DATA-22｜索引｜数据工程算术速查：七组公式、适用条件与复算脚本](./22-data-arithmetic.md)
+上一篇：[DATA-24｜缓存与流存储｜派生数据与有状态流处理：CDC 物化视图、Chandy-Lamport 检查点、Watermark 迟到数据与端到端精确一次](./24-derived-data-stream-consistency.md) · [目录](./README.md) · 下一篇：[DATA-22｜索引｜数据工程算术速查：七组公式、适用条件与复算脚本](./22-data-arithmetic.md)

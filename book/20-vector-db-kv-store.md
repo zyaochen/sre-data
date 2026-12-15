@@ -300,4 +300,4 @@ $$B_{\text{tok}}^{\text{MHA/GQA}} = 2 \times L \times n_{\text{kv}} \times d_h \
 
 ---
 
-上一篇：[DATA-19｜AI 数据底座｜数据湖仓与训练语料供给：Parquet/Lance 列式布局、Iceberg 小文件合并、百 TB Shuffle 与样本可复现](./19-lakehouse-training-data.md) · [目录](./README.md) · 下一篇：[DATA-21｜索引｜数据面排障 Runbook 总表与数据故障案例库](./21-data-runbook-index.md)
+上一篇：[DATA-19｜AI 数据底座｜数据湖仓与训练语料供给：Parquet/Lance 列式布局、Iceberg 小文件合并、百 TB Shuffle 与样本可复现](./19-lakehouse-training-data.md) · [目录](./README.md) · 下一篇：[DATA-23｜共识与协调｜无主复制、仲裁幻觉与一致性谱系：Dynamo/Cassandra 读写修复、版本向量、线性一致与因果序](./23-leaderless-quorum-consistency.md)

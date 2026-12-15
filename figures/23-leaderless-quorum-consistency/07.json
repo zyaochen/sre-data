@@ -1,0 +1,46 @@
+{
+  "type": "table",
+  "title": "跨区线性一致付出百毫秒延迟，因果一致保本地 3.2 ms",
+  "subtitle": "同城 RTT 1.5 ms、跨区次近地域 RTT 35.0 ms、单次刷盘 0.8 ms 下的延迟与单热键串行吞吐上限",
+  "source": "来源：calc/23.py Model 4（Cassandra 4-RTT 与 ScyllaDB 3-RTT Paxos 协议轮次核算）",
+  "columns": ["一致性档位", "本地 P50/P99", "跨区 P50/P99", "跨区单键上限", "跨区断网可写"],
+  "rows": [
+    [
+      "LOCAL_ONE（最终一致）",
+      "2.3 / 5.5 ms",
+      "2.3 / 5.5 ms",
+      "434.8 ops/s",
+      "是 (AP)"
+    ],
+    [
+      { "text": "LOCAL_QUORUM + 因果上下文", "tone": "good", "bold": true },
+      "3.2 / 8.5 ms",
+      { "text": "3.2 / 8.5 ms", "tone": "good", "bold": true },
+      "312.5 ops/s",
+      { "text": "是 (AP+因果)", "tone": "good" }
+    ],
+    [
+      "EACH_QUORUM / 跨区 Raft 写",
+      "3.2 / 8.5 ms",
+      "37.3 / 52.0 ms",
+      "26.8 ops/s",
+      { "text": "否 (CP)", "tone": "contrast" }
+    ],
+    [
+      "ScyllaDB LWT（3-RTT Paxos）",
+      "7.7 / 18.5 ms",
+      "107.4 / 145.0 ms",
+      "9.3 ops/s",
+      { "text": "否 (CP/线性)", "tone": "risk" }
+    ],
+    [
+      { "text": "Cassandra LWT（4-RTT Paxos）", "tone": "risk", "bold": true },
+      "10.2 / 24.0 ms",
+      { "text": "143.2 / 192.0 ms", "tone": "risk", "bold": true },
+      { "text": "7.0 ops/s", "tone": "risk" },
+      { "text": "否 (CP/线性)", "tone": "risk" }
+    ]
+  ],
+  "highlight_row": 1,
+  "tone": "good"
+}

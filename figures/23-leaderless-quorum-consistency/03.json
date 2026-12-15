@@ -1,0 +1,32 @@
+{
+  "type": "sequence",
+  "title": "读写并发下 W+R>N 仍会先读新值再读旧值破坏线性一致",
+  "subtitle": "N=3、W=2、R=2 且未启用阻塞读修复时，写入尚未落满 2 副本的窗口内出现非原子可见性（概率 22.22%）",
+  "source": "来源：DDIA Ch.5（Kleppmann, 2017）与 calc/23.py Model 1 并发窗口算术",
+  "actors": [
+    { "name": "写客户端", "sub": "写入 v=2" },
+    { "name": "读客户端 A", "sub": "先完成读", "tone": "main" },
+    { "name": "读客户端 B", "sub": "后发起读", "tone": "risk" },
+    { "name": "副本 R1", "sub": "快副本", "tone": "good" },
+    { "name": "副本 R2", "sub": "慢副本" },
+    { "name": "副本 R3", "sub": "慢副本" }
+  ],
+  "sections": [
+    { "at": 0, "label": "阶段一：写请求在途，仅 R1 已落盘 v=2" },
+    { "at": 3, "label": "阶段二：A 在 R1+R2 读到新值 v=2 并结束" },
+    { "at": 7, "label": "阶段三：B 在 A 结束后读 R2+R3 却退回旧值 v=1" }
+  ],
+  "messages": [
+    { "from": "写客户端", "to": "副本 R1", "text": "put(v=2) 已落盘" },
+    { "from": "写客户端", "to": "副本 R2", "text": "put(v=2) 网络在途" },
+    { "from": "写客户端", "to": "副本 R3", "text": "put(v=2) 网络在途" },
+    { "from": "读客户端 A", "to": "副本 R1", "text": "get() R=2" },
+    { "from": "读客户端 A", "to": "副本 R2", "text": "get() R=2" },
+    { "from": "副本 R1", "to": "读客户端 A", "text": "返回 v=2", "reply": true },
+    { "from": "副本 R2", "to": "读客户端 A", "text": "返回 v=1（A 取 v=2）", "reply": true },
+    { "from": "读客户端 B", "to": "副本 R2", "text": "get() R=2" },
+    { "from": "读客户端 B", "to": "副本 R3", "text": "get() R=2" },
+    { "from": "副本 R2", "to": "读客户端 B", "text": "返回 v=1", "reply": true },
+    { "from": "副本 R3", "to": "读客户端 B", "text": "返回 v=1（退回旧值）", "reply": true }
+  ]
+}

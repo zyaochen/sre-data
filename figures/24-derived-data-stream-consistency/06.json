@@ -1,0 +1,28 @@
+{
+  "type": "sequence",
+  "title": "背压下对齐屏障被堵在缓冲队尾，非对齐检查点超车破死锁",
+  "subtitle": "对比 Chandy-Lamport 对齐检查点（ABS）与 FLIP-76 非对齐检查点在下游 Sink 背压时的屏障传播路径",
+  "source": "来源：Carbone et al. (arXiv:1506.08603)、Apache Flink FLIP-76 与官方背压博客（2020）",
+  "actors": [
+    { "name": "JobManager", "sub": "检查点协调器", "tone": "main" },
+    { "name": "Source 算子", "sub": "记录 Kafka 位点" },
+    { "name": "快通道 Input-1", "sub": "低水位" },
+    { "name": "背压通道 Input-2", "sub": "缓冲 100% 占满", "tone": "risk" },
+    { "name": "Join / Sink 算子", "sub": "本地状态 + 输出", "tone": "good" }
+  ],
+  "sections": [
+    { "at": 0, "label": "模式 A · 对齐检查点（Aligned）：快通道暂停消费，干等慢通道排空全部积压缓冲" },
+    { "at": 5, "label": "模式 B · 非对齐检查点（Unaligned）：屏障越过队头直抵算子，在途缓冲一并落入快照" }
+  ],
+  "messages": [
+    { "from": "JobManager", "to": "Source 算子", "text": "triggerCheckpoint(id=n)" },
+    { "from": "Source 算子", "to": "快通道 Input-1", "text": "Barrier(n) 快速抵达" },
+    { "from": "快通道 Input-1", "to": "Join / Sink 算子", "text": "暂停 Input-1 等待对齐" },
+    { "from": "Source 算子", "to": "背压通道 Input-2", "text": "Barrier(n) 被堵在 32 MiB 队尾" },
+    { "from": "背压通道 Input-2", "to": "Join / Sink 算子", "text": "对齐超时 180 s -> Checkpoint 失败" },
+    { "from": "JobManager", "to": "Source 算子", "text": "triggerUnaligned(id=n+1)" },
+    { "from": "Source 算子", "to": "背压通道 Input-2", "text": "Barrier(n+1) 跃至输入缓冲队头" },
+    { "from": "背压通道 Input-2", "to": "Join / Sink 算子", "text": "立即转发 Barrier 并标记被越过在途数据" },
+    { "from": "Join / Sink 算子", "to": "JobManager", "text": "异步快照本地状态 + 在途缓冲 -> ACK 成功", "reply": true }
+  ]
+}

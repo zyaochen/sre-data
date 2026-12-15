@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 763" width="1200" height="763">
+<rect x="0" y="0" width="1200" height="763" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">背压下对齐屏障被堵在缓冲队尾，非对齐检查点超车破死锁</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">对比 Chandy-Lamport 对齐检查点（ABS）与 FLIP-76 非对齐检查点在下游 Sink 背压时的屏障传播路径</text>
+<line x1="152" y1="186" x2="152" y2="699" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="52" y="128" width="200" height="58" rx="8" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="actor"/>
+<text x="152" y="153" font-size="14" fill="#245BDB" font-weight="bold" text-anchor="middle">JobManager</text>
+<text x="152" y="172" font-size="12" fill="#646A73" text-anchor="middle">检查点协调器</text>
+<line x1="376" y1="186" x2="376" y2="699" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="276" y="128" width="200" height="58" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="actor"/>
+<text x="376" y="153" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">Source 算子</text>
+<text x="376" y="172" font-size="12" fill="#646A73" text-anchor="middle">记录 Kafka 位点</text>
+<line x1="600" y1="186" x2="600" y2="699" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="500" y="128" width="200" height="58" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="actor"/>
+<text x="600" y="153" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">快通道 Input-1</text>
+<text x="600" y="172" font-size="12" fill="#646A73" text-anchor="middle">低水位</text>
+<line x1="824" y1="186" x2="824" y2="699" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="724" y="128" width="200" height="58" rx="8" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1.5" data-role="actor"/>
+<text x="824" y="153" font-size="14" fill="#D83931" font-weight="bold" text-anchor="middle">背压通道 Input-2</text>
+<text x="824" y="172" font-size="12" fill="#646A73" text-anchor="middle">缓冲 100% 占满</text>
+<line x1="1048" y1="186" x2="1048" y2="699" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="948" y="128" width="200" height="58" rx="8" fill="#F0FBEF" stroke="#8EE085" stroke-width="1.5" data-role="actor"/>
+<text x="1048" y="153" font-size="14" fill="#2EA121" font-weight="bold" text-anchor="middle">Join / Sink 算子</text>
+<text x="1048" y="172" font-size="12" fill="#646A73" text-anchor="middle">本地状态 + 输出</text>
+<rect x="40" y="204" width="485.4" height="24" rx="12" fill="#F5F6F7" stroke="#DEE0E3" stroke-width="1" data-role="pill"/>
+<text x="282.7" y="220.2" font-size="12" fill="#646A73" text-anchor="middle" data-role="pill">模式 A · 对齐检查点（Aligned）：快通道暂停消费，干等慢通道排空全部积压缓冲</text>
+<line x1="533.4" y1="216" x2="1160" y2="216" stroke="#EFF0F1" stroke-width="1"/>
+<text x="162" y="254.6" font-size="13" fill="#1F2329">triggerCheckpoint(id=n)</text>
+<polyline points="152,263 364,263" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="364,257 374,263 364,269" fill="#8F959E"/>
+<text x="386" y="295.6" font-size="13" fill="#1F2329">Barrier(n) 快速抵达</text>
+<polyline points="376,304 588,304" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="588,298 598,304 588,310" fill="#8F959E"/>
+<text x="610" y="336.6" font-size="13" fill="#1F2329">暂停 Input-1 等待对齐</text>
+<polyline points="600,345 1036,345" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="1036,339 1046,345 1036,351" fill="#8F959E"/>
+<text x="386" y="377.6" font-size="13" fill="#1F2329">Barrier(n) 被堵在 32 MiB 队尾</text>
+<polyline points="376,386 812,386" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="812,380 822,386 812,392" fill="#8F959E"/>
+<text x="834" y="418.6" font-size="13" fill="#1F2329">对齐超时 180 s -＞ Checkpoint</text>
+<text x="834" y="438.6" font-size="13" fill="#1F2329">失败</text>
+<polyline points="824,447 1036,447" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="1036,441 1046,447 1036,453" fill="#8F959E"/>
+<rect x="40" y="463" width="511.6" height="24" rx="12" fill="#F5F6F7" stroke="#DEE0E3" stroke-width="1" data-role="pill"/>
+<text x="295.8" y="479.2" font-size="12" fill="#646A73" text-anchor="middle" data-role="pill">模式 B · 非对齐检查点（Unaligned）：屏障越过队头直抵算子，在途缓冲一并落入快照</text>
+<line x1="559.6" y1="475" x2="1160" y2="475" stroke="#EFF0F1" stroke-width="1"/>
+<text x="162" y="513.5" font-size="13" fill="#1F2329">triggerUnaligned(id=n+1)</text>
+<polyline points="152,522 364,522" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="364,516 374,522 364,528" fill="#8F959E"/>
+<text x="386" y="554.5" font-size="13" fill="#1F2329">Barrier(n+1) 跃至输入缓冲队头</text>
+<polyline points="376,563 812,563" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="812,557 822,563 812,569" fill="#8F959E"/>
+<text x="834" y="595.5" font-size="13" fill="#1F2329">立即转发 Barrier 并标记被越过</text>
+<text x="834" y="615.5" font-size="13" fill="#1F2329">在途数据</text>
+<polyline points="824,624 1036,624" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="1036,618 1046,624 1036,630" fill="#8F959E"/>
+<text x="1038" y="656.5" font-size="13" fill="#1F2329" text-anchor="end">异步快照本地状态 + 在途缓冲</text>
+<text x="1038" y="676.5" font-size="13" fill="#1F2329" text-anchor="end">-＞ ACK 成功</text>
+<polyline points="1048,685 164,685" fill="none" stroke="#8F959E" stroke-width="2" stroke-dasharray="6 4"/>
+<polygon points="164,679 154,685 164,691" fill="#8F959E"/>
+<text x="40" y="739" font-size="12" fill="#646A73" data-role="source">来源：Carbone et al. (arXiv:1506.08603)、Apache Flink FLIP-76 与官方背压博客（2020）</text>
+</svg>

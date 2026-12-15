@@ -1,0 +1,59 @@
+{
+  "type": "layers",
+  "title": "无主存储靠仲裁、反熵、版本向量与一致性选型闭合数据面",
+  "subtitle": "从底层的 Dynamo 哈希环仲裁到顶层一致性契约，四层机制协同决定延迟、可用性与正确性边界",
+  "source": "来源：DDIA Ch.5/6/9、Dynamo (SOSP 2007) 与 Apache Cassandra/ScyllaDB 架构整理",
+  "layers": [
+    {
+      "name": "一致性契约层",
+      "note": "安全与延迟取舍",
+      "tone": "main",
+      "items": [
+        { "label": "线性一致 / LWT", "sub": "Paxos 3-4 RTT 实时序" },
+        { "label": "因果一致", "sub": "AP 下理论最强一致" },
+        { "label": "会话保证", "sub": "读己之写与单调读" }
+      ]
+    },
+    {
+      "name": "索引与分片层",
+      "note": "扇出与平衡代价",
+      "tone": "base",
+      "items": [
+        { "label": "局部二级索引 2i", "sub": "写本地，读扇出 P 分片" },
+        { "label": "全局二级索引 GSI", "sub": "读单分片，写异步滞后" },
+        { "label": "vnodes / Tablets", "sub": "num_tokens 控双宕风险" }
+      ]
+    },
+    {
+      "name": "修复与收敛层",
+      "note": "消除副本分歧",
+      "tone": "base",
+      "items": [
+        { "label": "Read Repair", "sub": "BLOCKING 保障单调仲裁读" },
+        { "label": "Merkle 反熵修复", "sub": "分桶比对与增量流同步" },
+        { "label": "DVV 与墓碑回收", "sub": "防 LWW 丢写与数据复活" }
+      ]
+    },
+    {
+      "name": "无主仲裁底座",
+      "note": "W + R > N 与破口",
+      "tone": "contrast",
+      "items": [
+        { "label": "协调者并行读写", "sub": "任意节点可接管客户端" },
+        { "label": "Sloppy Quorum", "sub": "Hints 兜底写但失交集" }
+      ]
+    }
+  ],
+  "side": {
+    "title": "W+R>N 六大破口",
+    "tone": "risk",
+    "items": [
+      "宽松仲裁丢交集",
+      "并发写 LWW 丢更新",
+      "读写并发非原子读",
+      "部分写失败无回滚",
+      "节点重装副本归零",
+      "墓碑过期数据复活"
+    ]
+  }
+}

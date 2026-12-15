@@ -1,0 +1,29 @@
+{
+  "type": "sequence",
+  "title": "DBLog 水印信号表把全量分段与增量日志交错合并，零锁表不漂移",
+  "subtitle": "在每段主键 SELECT 前后向信号表写入低/高水印，窗口内以实时事务日志为权威丢弃碰撞旧快照行",
+  "source": "来源：Netflix DBLog（arXiv:2010.12597）与 Debezium Incremental Snapshots（2021）",
+  "actors": [
+    { "name": "CDC 协调器", "sub": "Debezium / DBLog", "tone": "main" },
+    { "name": "源库信号表", "sub": "写入同条 WAL" },
+    { "name": "源库业务表", "sub": "无锁分段读取" },
+    { "name": "增量 WAL 流", "sub": "实时日志尾随", "tone": "good" },
+    { "name": "下游 Kafka", "sub": "主键压缩主题" }
+  ],
+  "sections": [
+    { "at": 0, "label": "阶段一：写低水印打开窗口并无锁读取单段主键切片（如 128 MiB）" },
+    { "at": 4, "label": "阶段二：写高水印闭合窗口，窗口内并发日志碰撞行按“日志胜出”淘汰" },
+    { "at": 8, "label": "阶段三：高水印到达后发剩余快照行，并立即推进复制槽位点" }
+  ],
+  "messages": [
+    { "from": "CDC 协调器", "to": "源库信号表", "text": "INSERT low_watermark (chunk_k)" },
+    { "from": "源库信号表", "to": "增量 WAL 流", "text": "落盘低水印事件" },
+    { "from": "CDC 协调器", "to": "源库业务表", "text": "SELECT * WHERE pk IN chunk_k" },
+    { "from": "源库业务表", "to": "CDC 协调器", "text": "返回切片行入内存缓冲", "reply": true },
+    { "from": "CDC 协调器", "to": "源库信号表", "text": "INSERT high_watermark (chunk_k)" },
+    { "from": "增量 WAL 流", "to": "CDC 协调器", "text": "收到 low_wm..high_wm 间实时变更" },
+    { "from": "CDC 协调器", "to": "下游 Kafka", "text": "实时转发日志事件并删缓冲碰撞键" },
+    { "from": "增量 WAL 流", "to": "CDC 协调器", "text": "收到 high_watermark 边界" },
+    { "from": "CDC 协调器", "to": "下游 Kafka", "text": "发射未碰撞快照行并推进 confirmed_flush_lsn" }
+  ]
+}

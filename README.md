@@ -1,31 +1,34 @@
 # SRE-Data
 
-我写的一本面向 SRE 的有状态数据工程电子书，用来把从单机存储引擎、多数派共识与协调控制面、关系型与分布式数据库多活、高并发缓存与消息流存储，到百 PB 级 AI 数据湖与推理向量/KV 存储池的数据面知识串成一套可排障、可复算的工程体系。全书贯穿四个数据维度：持久与事务、复制与共识、吞吐与放大、分片与恢复；与讲可靠性闭环的 [SRE-RunBook](https://zyaochen.github.io/sre-runbook/)、讲通信网络的 [SRE-Network](https://zyaochen.github.io/sre-network/)、讲操作系统与异构节点的 [SRE-System](https://zyaochen.github.io/sre-system/)、讲零信任与密钥防线的 [SRE-Security](https://zyaochen.github.io/sre-security/)、讲遥测与诊断闭环的 [SRE-Observability](https://zyaochen.github.io/sre-observability/)、讲运行时控制器的 [SRE-Control](https://zyaochen.github.io/sre-control/) 和讲机房设施与硬件机群的 [SRE-Facility](https://zyaochen.github.io/sre-facility/) 共同组成八卷 SRE 工程书系。每篇末尾附一份可直接照做的排障/验收清单；最后两篇是索引卷：DATA-21 汇总全书清单与数据故障案例库，DATA-22 汇总七组数据工程公式与标准库复算脚本。
+我写的一本面向 SRE 的有状态数据工程电子书，用来把从单机存储引擎、多数派共识与无主复制一致性谱系、关系型与分布式数据库多活、高并发缓存与有状态流处理/CDC 派生数据，到百 PB 级 AI 数据湖与推理向量/KV 存储池的数据面知识串成一套可排障、可复算的工程体系。全书 24 篇（22 篇正文 + 2 篇索引卷，218 张配图，288 项 Runbook），贯穿四个数据维度：持久与事务、复制与共识、吞吐与放大、分片与恢复。每篇末尾附一份可直接照做的排障/验收清单；索引卷 DATA-21 汇总全书清单与数据故障案例库，DATA-22 汇总七组数据工程公式与标准库复算脚本。
 
 正文在 [`book/`](book/README.md)，从总览 DATA-00 读起；各篇末尾有上一篇、目录、下一篇的链接。
 
 在线阅读：<https://zyaochen.github.io/sre-data/>，带侧边目录、全文搜索、深浅色切换和公式渲染。它由 `mkdocs.yml` 从 `book/` 生成，推送到 `main` 后自动发布；本地预览：`pip install -r docs-site/requirements.txt && mkdocs serve`。
 
-## SRE 系列八书
+## SRE 系列十一书
 
-本书是八卷 SRE 工程电子书系列的数据与存储卷，各卷分工如下：
+本书是十一卷 SRE 工程电子书系列的数据与存储卷，各卷分工如下：
 
-- [SRE-RunBook](https://zyaochen.github.io/sre-runbook/)（可靠性目标、度量、事故、变更与 Agent 闭环）
+- [SRE-RunBook](https://zyaochen.github.io/sre-runbook/)（可靠性目标、度量、事故、变更、大规模组织演进与 Agent 闭环）
 - [SRE-Network](https://zyaochen.github.io/sre-network/)（协议栈、Clos 机房、骨干多活、云原生 eBPF 与万卡 RDMA 网络）
 - [SRE-System](https://zyaochen.github.io/sre-system/)（Linux 内核、NUMA/KVM 虚拟化、容器运行时、K8s 混部与 AI 节点系统）
-- **[SRE-Data](https://zyaochen.github.io/sre-data/)**（本仓：B+Tree/LSM 引擎、Raft/etcd 共识、数据库多活、缓存/流存储与 AI 数据底座）
+- **[SRE-Data](https://zyaochen.github.io/sre-data/)**（本仓：B+Tree/LSM 引擎、Raft/无主复制与一致性谱系、数据库多活、缓存/流存储/派生数据与 AI 数据底座）
 - [SRE-Security](https://zyaochen.github.io/sre-security/)（PKI/mTLS 证书防雪崩、零信任与 KMS/Vault、内核 eBPF 安全、供应链与 GPU 机密计算）
 - [SRE-Observability](https://zyaochen.github.io/sre-observability/)（直方图与 OTel 采集背压、TSDB 高基数治理、列式日志/尾部采样、持续剖析与 FinOps）
 - [SRE-Control](https://zyaochen.github.io/sre-control/)（限流、弃载、重试、熔断、自动扩缩、配置推送、渐进发布、功率封顶与全局切流的运行时控制）
 - [SRE-Facility](https://zyaochen.github.io/sre-facility/)（供电链、UPS 与柴发、制冷与热余量、物理故障域、硬件故障率与维修闭环）
+- [SRE-AI Infra](https://zyaochen.github.io/sre-ai-infra/)（GPU 算力池化、万卡训练容错与检查点、在线推理显存与投机解码、模型网关与 Agent 运维治理）
+- [SRE-Runtime](https://zyaochen.github.io/sre-runtime/)（JVM/Go/Python/Node.js 内存与 GC、进程内并发舱壁、客户端 SDK、消息幂等与活体取证）
+- [SRE-Platform](https://zyaochen.github.io/sre-platform/)（IaC 状态与漂移、CI/CD 自依赖、GitOps 多集群、压测 FinOps、混沌工程与区域级冷启动）
 
 ## 目录结构
 
 | 路径 | 内容 |
 |---|---|
-| `book/README.md` | DATA-00 总览：全书五层四维地图、22 篇清单、按线上数据面症状跳读路径 |
+| `book/README.md` | DATA-00 总览：全书五层四维地图、24 篇清单、按线上数据面症状跳读路径 |
 | `book/NN-slug.md` | 第 NN 篇正文，文件名编号与标题里的 `DATA-NN` 一致 |
-| `book/assets/NN-slug/fig-KK.svg` | 配图 SVG（规划共 200 张），提交在仓库中，直接可用 |
+| `book/assets/NN-slug/fig-KK.svg` | 配图 SVG（共 218 张），提交在仓库中，直接可用 |
 | `figures/NN-slug/KK.json` | 配图 spec：只写一句判断标题、要素、数字与来源，几何版式由排版引擎生成 |
 | `book.json` | 篇号前缀、阶段名与门禁阈值，由 `tools/check_book.py` 读取；检查脚本、配图构建、站点钩子和 CI 与我的其他书稿仓库共用同一份 |
 | `tools/check_book.py` | 全书门禁检查：标题格式、内联引用与参考文献一一对应、配图标题对账、Runbook 清单、篇幅与禁用词 |

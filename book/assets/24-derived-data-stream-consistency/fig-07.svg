@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 760" width="1200" height="760">
+<rect x="0" y="0" width="1200" height="760" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">背压降速令对齐检查点超时，非对齐配去膨胀稳守 12.6 s</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">3 阶段 Shuffle、32 并发、基础状态快照 12.0 s 下的单次检查点总耗时（秒）对比</text>
+<rect x="176.1" y="130" width="12" height="12" rx="3" fill="#F54A45"/>
+<text x="194.1" y="141" font-size="13" fill="#646A73">对齐检查点 (Aligned)</text>
+<rect x="351.5" y="130" width="12" height="12" rx="3" fill="#FF8800"/>
+<text x="369.5" y="141" font-size="13" fill="#646A73">非对齐（无去膨胀）</text>
+<rect x="523.6" y="130" width="12" height="12" rx="3" fill="#34C724"/>
+<text x="541.6" y="141" font-size="13" fill="#646A73">非对齐 + 去膨胀</text>
+<text x="162.1" y="198.9" font-size="14" fill="#1F2329" text-anchor="end">稳态 20.0 MiB/s</text>
+<rect x="176.1" y="160" width="983.9" height="20" rx="4" fill="#F2F3F5" data-role="track"/>
+<rect x="176.1" y="160" width="28" height="20" rx="4" fill="#F54A45" data-role="bar"/>
+<text x="212.1" y="174.5" font-size="13" fill="#646A73">12.24 s</text>
+<rect x="176.1" y="184" width="983.9" height="20" rx="4" fill="#F2F3F5" data-role="track"/>
+<rect x="176.1" y="184" width="29" height="20" rx="4" fill="#FF8800" data-role="bar"/>
+<text x="213.1" y="198.5" font-size="13" fill="#646A73">12.69 s</text>
+<rect x="176.1" y="208" width="983.9" height="20" rx="4" fill="#F2F3F5" data-role="track"/>
+<rect x="176.1" y="208" width="29" height="20" rx="4" fill="#34C724" data-role="bar"/>
+<text x="213.1" y="222.5" font-size="13" fill="#646A73">12.69 s</text>
+<text x="162.1" y="286.9" font-size="14" fill="#1F2329" text-anchor="end">轻抖 10.0 MiB/s</text>
+<rect x="176.1" y="248" width="983.9" height="20" rx="4" fill="#F2F3F5" data-role="track"/>
+<rect x="176.1" y="248" width="32.9" height="20" rx="4" fill="#F54A45" data-role="bar"/>
+<text x="217" y="262.5" font-size="13" fill="#646A73">14.4 s</text>
+<rect x="176.1" y="272" width="983.9" height="20" rx="4" fill="#F2F3F5" data-role="track"/>
+<rect x="176.1" y="272" width="30.7" height="20" rx="4" fill="#FF8800" data-role="bar"/>
+<text x="214.8" y="286.5" font-size="13" fill="#646A73">13.44 s</text>
+<rect x="176.1" y="296" width="983.9" height="20" rx="4" fill="#F2F3F5" data-role="track"/>
+<rect x="176.1" y="296" width="29.4" height="20" rx="4" fill="#34C724" data-role="bar"/>
+<text x="213.6" y="310.5" font-size="13" fill="#646A73">12.88 s</text>
+<text x="162.1" y="374.9" font-size="14" fill="#1F2329" text-anchor="end">中压 4.0 MiB/s</text>
+<rect x="176.1" y="336" width="983.9" height="20" rx="4" fill="#F2F3F5" data-role="track"/>
+<rect x="176.1" y="336" width="71.3" height="20" rx="4" fill="#F54A45" data-role="bar"/>
+<text x="255.4" y="350.5" font-size="13" fill="#646A73">31.2 s</text>
+<rect x="176.1" y="360" width="983.9" height="20" rx="4" fill="#F2F3F5" data-role="track"/>
+<rect x="176.1" y="360" width="35.4" height="20" rx="4" fill="#FF8800" data-role="bar"/>
+<text x="219.6" y="374.5" font-size="13" fill="#646A73">15.5 s</text>
+<rect x="176.1" y="384" width="983.9" height="20" rx="4" fill="#F2F3F5" data-role="track"/>
+<rect x="176.1" y="384" width="29.4" height="20" rx="4" fill="#34C724" data-role="bar"/>
+<text x="213.6" y="398.5" font-size="13" fill="#646A73">12.88 s</text>
+<text x="162.1" y="462.9" font-size="14" fill="#1F2329" text-anchor="end">倾斜 1.0 MiB/s</text>
+<rect x="176.1" y="424" width="983.9" height="20" rx="4" fill="#F2F3F5" data-role="track"/>
+<rect x="176.1" y="424" width="246.8" height="20" rx="4" fill="#F54A45" data-role="bar"/>
+<text x="430.9" y="438.5" font-size="13" fill="#646A73">108 s</text>
+<rect x="176.1" y="448" width="983.9" height="20" rx="4" fill="#F2F3F5" data-role="track"/>
+<rect x="176.1" y="448" width="37.1" height="20" rx="4" fill="#FF8800" data-role="bar"/>
+<text x="221.3" y="462.5" font-size="13" fill="#646A73">16.25 s</text>
+<rect x="176.1" y="472" width="983.9" height="20" rx="4" fill="#F2F3F5" data-role="track"/>
+<rect x="176.1" y="472" width="28.8" height="20" rx="4" fill="#34C724" data-role="bar"/>
+<text x="213" y="486.5" font-size="13" fill="#646A73">12.62 s</text>
+<text x="162.1" y="550.9" font-size="14" fill="#1F2329" text-anchor="end">重压 0.50 MiB/s</text>
+<rect x="176.1" y="512" width="983.9" height="20" rx="4" fill="#F2F3F5" data-role="track"/>
+<rect x="176.1" y="512" width="466.1" height="20" rx="4" fill="#F54A45" data-role="bar"/>
+<text x="650.2" y="526.5" font-size="13" fill="#646A73">204 s</text>
+<rect x="176.1" y="536" width="983.9" height="20" rx="4" fill="#F2F3F5" data-role="track"/>
+<rect x="176.1" y="536" width="37.1" height="20" rx="4" fill="#FF8800" data-role="bar"/>
+<text x="221.3" y="550.5" font-size="13" fill="#646A73">16.25 s</text>
+<rect x="176.1" y="560" width="983.9" height="20" rx="4" fill="#F2F3F5" data-role="track"/>
+<rect x="176.1" y="560" width="28.7" height="20" rx="4" fill="#34C724" data-role="bar"/>
+<text x="212.8" y="574.5" font-size="13" fill="#646A73">12.56 s</text>
+<text x="162.1" y="638.9" font-size="14" fill="#1F2329" text-anchor="end">濒停 0.25 MiB/s</text>
+<rect x="176.1" y="600" width="983.9" height="20" rx="4" fill="#F2F3F5" data-role="track"/>
+<rect x="176.1" y="600" width="904.8" height="20" rx="4" fill="#F54A45" data-role="bar"/>
+<text x="1088.9" y="614.5" font-size="13" fill="#646A73">396 s</text>
+<rect x="176.1" y="624" width="983.9" height="20" rx="4" fill="#F2F3F5" data-role="track"/>
+<rect x="176.1" y="624" width="37.1" height="20" rx="4" fill="#FF8800" data-role="bar"/>
+<text x="221.3" y="638.5" font-size="13" fill="#646A73">16.25 s</text>
+<rect x="176.1" y="648" width="983.9" height="20" rx="4" fill="#F2F3F5" data-role="track"/>
+<rect x="176.1" y="648" width="28.6" height="20" rx="4" fill="#34C724" data-role="bar"/>
+<text x="212.8" y="662.5" font-size="13" fill="#646A73">12.53 s</text>
+<line x1="587.4" y1="154" x2="587.4" y2="674" stroke="#8F959E" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="587.4" y="692" font-size="12" fill="#646A73" text-anchor="middle">检查点超时红线 180 s</text>
+<text x="40" y="736" font-size="12" fill="#646A73" data-role="source">来源：calc/24.py Model 3（集群缓冲上限 3.00 GiB，Buffer Debloating 目标 1.0 s）</text>
+</svg>
