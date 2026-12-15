@@ -75,6 +75,9 @@
 | 指标/日志/链路采集管线、OpenTelemetry 采样、告警降噪与根因定位平台 | DATA-17 专讲 ClickHouse 与 Elasticsearch 作为列式与倒排引擎本身的合并、分片与冷热分层 | [SRE-Observability](https://zyaochen.github.io/sre-observability/) |
 | 限流、弃载、重试、熔断、自动扩缩、配置推送、渐进发布、功率封顶与全局切流的运行时控制 | DATA-04、DATA-08 只讲连接池与元数据控制面的过载保护，通用限流、重试预算、熔断与扩缩控制环外链 | [SRE-Control](https://zyaochen.github.io/sre-control/) |
 | 供电链、UPS 与柴发、制冷与热余量、物理故障域、硬件故障率与维修闭环 | DATA-05、DATA-18 只讲介质损坏在存储层的校验、修复与纠删码重建，磁盘故障率、机房故障域与供电制冷外链 | [SRE-Facility](https://zyaochen.github.io/sre-facility/) |
+| GPU 算力池化、万卡训练容错与检查点、在线推理显存与 PD 分离、模型网关与 Agent 防失控 | DATA-18–20 聚焦对象存储、湖仓语料与向量/KV 存储引擎，上层 AI 平台编排外链 | [SRE-AI Infra](https://zyaochen.github.io/sre-ai-infra/) |
+| JVM/Go/Python/Node.js 运行时、应用消费端背压、异步任务幂等与持久化工作流 | DATA-04、DATA-09、DATA-16 聚焦数据库/消息队列服务端引擎，应用进程内并发与客户端外链 | [SRE-Runtime](https://zyaochen.github.io/sre-runtime/) |
+| IaC 状态与漂移、CI/CD 交付流水线、GitOps 多集群治理、容量压测与区域级冷启动 | DATA-08、DATA-11 只讲 etcd 存储与在线 DDL，平台交付与全栈冷启动自举外链 | [SRE-Platform](https://zyaochen.github.io/sre-platform/) |
 | GPU 算子核函数与 vLLM / SGLang 推理引擎内部注意力页表、调度器实现 | DATA-18 至 DATA-20 专讲对象存储纠删码、湖仓训练语料供给、HNSW/DiskANN 与跨机分布式 KV 存储池 | [从 0 开始 GPU 优化](https://zyaochen.github.io/zero-to-gpu/)、[从 0 开始 vLLM](https://zyaochen.github.io/zero-to-vllm/)、[从 0 开始 SGLang](https://zyaochen.github.io/zero-to-sglang/) |
 
 ## 限制
