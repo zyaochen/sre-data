@@ -1,0 +1,59 @@
+{
+  "type": "layers",
+  "title": "派生数据体系靠唯一真源、状态隔离、检查点与幂等审计四层闭合",
+  "subtitle": "对照 DDIA Ch.4/10-12，以不可变日志串联源库、有状态流引擎与多派生视图，杜绝双写漂移与静默丢数",
+  "source": "来源：DDIA Ch.4/10-12（Kleppmann, 2017）、Debezium 与 Apache Flink 架构整理",
+  "layers": [
+    {
+      "name": "消费与审计层",
+      "note": "端到端正确性兜底",
+      "tone": "main",
+      "items": [
+        { "label": "确定性幂等 Upsert", "sub": "主键覆写取代脆弱 2PC" },
+        { "label": "2PC 事务 Sink", "sub": "timeout > CP + 故障恢复" },
+        { "label": "不可变审计对账", "sub": "T+0 流式 + T+1 全量校验" }
+      ]
+    },
+    {
+      "name": "事件时间与窗口层",
+      "note": "乱序与迟到治理",
+      "tone": "base",
+      "items": [
+        { "label": "Watermark 推进", "sub": "withIdleness 防空闲分区卡死" },
+        { "label": "Allowed Lateness", "sub": "温和水印 + 窗口延迟更新" },
+        { "label": "Side Output 侧流", "sub": "超窗冷数据离线补算" }
+      ]
+    },
+    {
+      "name": "有状态流计算层",
+      "note": "状态与分布式快照",
+      "tone": "base",
+      "items": [
+        { "label": "RocksDB 本地状态", "sub": "强制 State TTL 防无限膨胀" },
+        { "label": "ABS 异步屏障快照", "sub": "Chandy-Lamport 全局一致切面" },
+        { "label": "非对齐 + 去膨胀", "sub": "打破背压下检查点超时死锁" }
+      ]
+    },
+    {
+      "name": "真源捕获与契约层",
+      "note": "唯一真源与日志演化",
+      "tone": "contrast",
+      "items": [
+        { "label": "Log-based CDC", "sub": "binlog / WAL 取代应用双写" },
+        { "label": "DBLog 水印增量快照", "sub": "零锁表交错补齐存量数据" },
+        { "label": "Schema Registry", "sub": "前向/后向兼容拦截毒丸" }
+      ]
+    }
+  ],
+  "side": {
+    "title": "五大高频崩溃源",
+    "tone": "risk",
+    "items": [
+      "复制槽滞留撑爆 WAL 盘",
+      "破坏性改表毒死全流水线",
+      "无 TTL Join 撑爆 RocksDB",
+      "背压卡死对齐检查点",
+      "空闲分区冻结全局水印"
+    ]
+  }
+}

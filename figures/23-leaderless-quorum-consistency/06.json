@@ -1,0 +1,19 @@
+{
+  "type": "bars",
+  "title": "num_tokens=256 让 48 节点集群双宕机必丢仲裁",
+  "subtitle": "RF=3、QUORUM 下随机两台节点同时故障导致至少一个令牌段不可用的概率（48 节点与 96 节点对比）",
+  "source": "来源：calc/23.py Model 3b（解析模型与 2,000 次随机环模拟交叉核验）",
+  "unit": "%",
+  "series": [
+    { "name": "48 节点集群", "tone": "risk" },
+    { "name": "96 节点集群", "tone": "main" }
+  ],
+  "rows": [
+    { "label": "num_tokens = 1（单令牌）", "values": [8.51, 4.21] },
+    { "label": "num_tokens = 4（30+ 节点推荐）", "values": [28.87, 15.5] },
+    { "label": "num_tokens = 8", "values": [49.41, 28.6] },
+    { "label": "num_tokens = 16（4.x 默认）", "values": [74.41, 49.02] },
+    { "label": "num_tokens = 256（历史默认）", "values": [100.0, 100.0] }
+  ],
+  "ref": { "value": 30, "label": "大集群建议风险红线 30%" }
+}

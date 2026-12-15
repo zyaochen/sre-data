@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 568" width="1200" height="568">
+<rect x="0" y="0" width="1200" height="568" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">部分仲裁与宽松仲裁在毫秒窗口内仍存高概率陈旧读</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">N=3 本地 SSD 集群 WARS 模型（50,000 次蒙特卡洛模拟）：写确认后 t ms 读到旧值的概率</text>
+<text x="40" y="140" font-size="12" fill="#646A73">读到陈旧旧值概率（%）</text>
+<line x1="72.4" y1="452" x2="829.2" y2="452" stroke="#C9CDD4" stroke-width="1"/>
+<text x="62.4" y="456" font-size="12" fill="#646A73" text-anchor="end">0</text>
+<line x1="72.4" y1="392" x2="829.2" y2="392" stroke="#EFF0F1" stroke-width="1"/>
+<text x="62.4" y="396" font-size="12" fill="#646A73" text-anchor="end">10</text>
+<line x1="72.4" y1="332" x2="829.2" y2="332" stroke="#EFF0F1" stroke-width="1"/>
+<text x="62.4" y="336" font-size="12" fill="#646A73" text-anchor="end">20</text>
+<line x1="72.4" y1="272" x2="829.2" y2="272" stroke="#EFF0F1" stroke-width="1"/>
+<text x="62.4" y="276" font-size="12" fill="#646A73" text-anchor="end">30</text>
+<line x1="72.4" y1="212" x2="829.2" y2="212" stroke="#EFF0F1" stroke-width="1"/>
+<text x="62.4" y="216" font-size="12" fill="#646A73" text-anchor="end">40</text>
+<line x1="72.4" y1="152" x2="829.2" y2="152" stroke="#EFF0F1" stroke-width="1"/>
+<text x="62.4" y="156" font-size="12" fill="#646A73" text-anchor="end">50</text>
+<text x="72.4" y="474" font-size="12" fill="#646A73" text-anchor="middle">0 ms</text>
+<text x="261.6" y="474" font-size="12" fill="#646A73" text-anchor="middle">2 ms</text>
+<text x="450.8" y="474" font-size="12" fill="#646A73" text-anchor="middle">5 ms</text>
+<text x="640" y="474" font-size="12" fill="#646A73" text-anchor="middle">10 ms</text>
+<text x="829.2" y="474" font-size="12" fill="#646A73" text-anchor="middle">20 ms</text>
+<text x="450.8" y="498" font-size="12" fill="#646A73" text-anchor="middle">写确认后读请求到达间隔 t</text>
+<polyline points="72.4,223.9 261.6,365.4 450.8,426.6 640,447.2 829.2,451.5" fill="none" stroke="#F54A45" stroke-width="2.5"/>
+<circle cx="72.4" cy="223.9" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="80.4" y="213.9" font-size="12" fill="#D83931" font-weight="bold">38.02%</text>
+<circle cx="261.6" cy="365.4" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="269.6" y="355.4" font-size="12" fill="#D83931" font-weight="bold">14.44%</text>
+<circle cx="450.8" cy="426.6" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="458.8" y="416.6" font-size="12" fill="#D83931" font-weight="bold">4.23%</text>
+<circle cx="640" cy="447.2" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="640" y="435.2" font-size="12" fill="#D83931" font-weight="bold" text-anchor="middle">0.8%</text>
+<circle cx="829.2" cy="451.5" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<polyline points="72.4,346.2 261.6,407.9 450.8,437.5 640,448.9 829.2,451.7" fill="none" stroke="#FF8800" stroke-width="2.5"/>
+<circle cx="72.4" cy="346.2" r="4" fill="#FFFFFF" stroke="#FF8800" stroke-width="2" data-role="series-point"/>
+<text x="80.4" y="336.2" font-size="12" fill="#D46B08" font-weight="bold">17.64%</text>
+<circle cx="261.6" cy="407.9" r="4" fill="#FFFFFF" stroke="#FF8800" stroke-width="2" data-role="series-point"/>
+<circle cx="450.8" cy="437.5" r="4" fill="#FFFFFF" stroke="#FF8800" stroke-width="2" data-role="series-point"/>
+<circle cx="640" cy="448.9" r="4" fill="#FFFFFF" stroke="#FF8800" stroke-width="2" data-role="series-point"/>
+<circle cx="829.2" cy="451.7" r="4" fill="#FFFFFF" stroke="#FF8800" stroke-width="2" data-role="series-point"/>
+<polyline points="72.4,387.1 261.6,424.9 450.8,443.5 640,449.8 829.2,451.9" fill="none" stroke="#7F3BF5" stroke-width="2.5"/>
+<circle cx="72.4" cy="387.1" r="4" fill="#FFFFFF" stroke="#7F3BF5" stroke-width="2" data-role="series-point"/>
+<circle cx="261.6" cy="424.9" r="4" fill="#FFFFFF" stroke="#7F3BF5" stroke-width="2" data-role="series-point"/>
+<text x="269.6" y="444.9" font-size="12" fill="#6425D0" font-weight="bold">4.52%</text>
+<circle cx="450.8" cy="443.5" r="4" fill="#FFFFFF" stroke="#7F3BF5" stroke-width="2" data-role="series-point"/>
+<circle cx="640" cy="449.8" r="4" fill="#FFFFFF" stroke="#7F3BF5" stroke-width="2" data-role="series-point"/>
+<circle cx="829.2" cy="451.9" r="4" fill="#FFFFFF" stroke="#7F3BF5" stroke-width="2" data-role="series-point"/>
+<polyline points="72.4,452 261.6,452 450.8,452 640,452 829.2,452" fill="none" stroke="#34C724" stroke-width="2.5"/>
+<circle cx="72.4" cy="452" r="4" fill="#FFFFFF" stroke="#34C724" stroke-width="2" data-role="series-point"/>
+<circle cx="261.6" cy="452" r="4" fill="#FFFFFF" stroke="#34C724" stroke-width="2" data-role="series-point"/>
+<circle cx="450.8" cy="452" r="4" fill="#FFFFFF" stroke="#34C724" stroke-width="2" data-role="series-point"/>
+<circle cx="640" cy="452" r="4" fill="#FFFFFF" stroke="#34C724" stroke-width="2" data-role="series-point"/>
+<circle cx="829.2" cy="452" r="4" fill="#FFFFFF" stroke="#34C724" stroke-width="2" data-role="series-point"/>
+<text x="841.2" y="452.5" font-size="13" fill="#D83931" font-weight="bold">LOCAL_ONE (W=1, R=1)</text>
+<text x="841.2" y="468.5" font-size="12" fill="#D83931">0.09%</text>
+<text x="841.2" y="486.5" font-size="13" fill="#D46B08" font-weight="bold">W=2, R=1 (部分仲裁)</text>
+<text x="841.2" y="502.5" font-size="12" fill="#D46B08">0.05%</text>
+<text x="841.2" y="520.5" font-size="13" fill="#6425D0" font-weight="bold">Sloppy 1-Hint (W=2, R=2)</text>
+<text x="841.2" y="536.5" font-size="12" fill="#6425D0">0.02%</text>
+<text x="841.2" y="558" font-size="13" fill="#2EA121" font-weight="bold">严格 LOCAL_QUORUM (W=2, R=2)</text>
+<text x="40" y="544" font-size="12" fill="#646A73" data-role="source">来源：calc/23.py Model 1b（基于 Bailis et al., PBS, PVLDB 2012 WARS 模型）</text>
+</svg>

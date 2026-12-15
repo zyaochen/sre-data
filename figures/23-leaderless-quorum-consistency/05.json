@@ -1,0 +1,58 @@
+{
+  "type": "compare",
+  "aspect": "wide",
+  "title": "局部二级索引拖垮读尾延迟，全局二级索引转嫁异步写滞后",
+  "subtitle": "对照 DDIA Ch.6 三种二级索引布局在单分片 p99=15.00 ms 基准下的写路径、读扇出与一致性边界",
+  "source": "来源：calc/23.py Model 3a、Cassandra 2i/SAI 与 ScyllaDB GSI/LSI 官方文档",
+  "cards": [
+    {
+      "id": "①",
+      "title": "局部二级索引（文档分区）",
+      "subtitle": "Cassandra 2i / SAI",
+      "tone": "risk",
+      "icon": "✗",
+      "verdict": "读扇出放大",
+      "rows": [
+        { "k": "写路径", "v": "单分片本地同步" },
+        { "k": "读路径", "v": "扇出 P 个分片", "tone": "risk" },
+        { "k": "P=128 慢查率", "v": "72.37% 超 15 ms", "tone": "risk" },
+        { "k": "P=128 读 p99", "v": "52.82 ms (3.52x)", "tone": "risk" },
+        { "k": "适用场景", "v": "带分区键或低频查" }
+      ]
+    },
+    {
+      "id": "②",
+      "title": "全局二级索引（词项分区）",
+      "subtitle": "ScyllaDB GSI / 异步映射表",
+      "tone": "contrast",
+      "verdict": "读稳写异步",
+      "rows": [
+        { "k": "写路径", "v": "跨节点异步更新", "tone": "contrast" },
+        { "k": "读路径", "v": "单分片点查+回表" },
+        { "k": "读慢查率", "v": "1.00% 超 15 ms" },
+        { "k": "单跳读 p99", "v": "15.00 ms (1.00x)" },
+        { "k": "适用场景", "v": "跨分区高并发检索" }
+      ]
+    },
+    {
+      "id": "③",
+      "title": "同分区键局部索引（LSI）",
+      "subtitle": "ScyllaDB LSI / 宽行建模",
+      "tone": "main",
+      "primary": true,
+      "icon": "✓",
+      "verdict": "零跨节点推荐",
+      "rows": [
+        { "k": "写路径", "v": "同节点同步更新", "tone": "good" },
+        { "k": "读路径", "v": "单节点本地命中", "tone": "good" },
+        { "k": "读慢查率", "v": "1.00% 超 15 ms" },
+        { "k": "读 p99", "v": "15.00 ms (1.00x)" },
+        { "k": "适用场景", "v": "查询必带分区键" }
+      ]
+    }
+  ],
+  "footline": {
+    "text": "结论：在线热路径禁止对大集群做无分区键全环 Scatter-Gather；优先同分区建模或独立反查表",
+    "dashed": true
+  }
+}

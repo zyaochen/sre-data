@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1300 581" width="1300" height="581">
+<rect x="0" y="0" width="1300" height="581" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">局部二级索引拖垮读尾延迟，全局二级索引转嫁异步写滞后</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">对照 DDIA Ch.6 三种二级索引布局在单分片 p99=15.00 ms 基准下的写路径、读扇出与一致性边界</text>
+<rect x="40" y="128" width="390.7" height="333" rx="12" fill="#FEF1F1" stroke="#C9CDD4" stroke-width="1.5" data-role="card"/>
+<circle cx="71" cy="157" r="11" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="card-id"/>
+<text x="71" y="162" font-size="13" fill="#D83931" font-weight="bold" text-anchor="middle">①</text>
+<text x="90" y="168.5" font-size="20" fill="#D83931" font-weight="bold" data-role="card-title">✗ 局部二级索引（文档分区）</text>
+<rect x="90" y="181" width="85.6" height="24" rx="12" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1" data-role="pill"/>
+<text x="132.8" y="197.2" font-size="12" fill="#D83931" text-anchor="middle" data-role="pill">读扇出放大</text>
+<text x="90" y="223.6" font-size="13" fill="#646A73">Cassandra 2i / SAI</text>
+<line x1="60" y1="245" x2="410.7" y2="245" stroke="#EFF0F1" stroke-width="1"/>
+<text x="60" y="279" font-size="14" fill="#646A73">写路径</text>
+<text x="410.7" y="279" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">单分片本地同步</text>
+<line x1="60" y1="293" x2="410.7" y2="293" stroke="#EFF0F1" stroke-width="1"/>
+<text x="60" y="317" font-size="14" fill="#646A73">读路径</text>
+<rect x="283.9" y="302" width="126.8" height="24" rx="8" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1" data-role="value-chip"/>
+<text x="402.7" y="317" font-size="14" fill="#D83931" font-weight="bold" text-anchor="end">扇出 P 个分片</text>
+<line x1="60" y1="331" x2="410.7" y2="331" stroke="#EFF0F1" stroke-width="1"/>
+<text x="60" y="355" font-size="14" fill="#646A73">P=128 慢查率</text>
+<rect x="243" y="340" width="167.7" height="24" rx="8" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1" data-role="value-chip"/>
+<text x="402.7" y="355" font-size="14" fill="#D83931" font-weight="bold" text-anchor="end">72.37% 超 15 ms</text>
+<line x1="60" y1="369" x2="410.7" y2="369" stroke="#EFF0F1" stroke-width="1"/>
+<text x="60" y="393" font-size="14" fill="#646A73">P=128 读 p99</text>
+<rect x="245" y="378" width="165.6" height="24" rx="8" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1" data-role="value-chip"/>
+<text x="402.7" y="393" font-size="14" fill="#D83931" font-weight="bold" text-anchor="end">52.82 ms (3.52x)</text>
+<line x1="60" y1="407" x2="410.7" y2="407" stroke="#EFF0F1" stroke-width="1"/>
+<text x="60" y="431" font-size="14" fill="#646A73">适用场景</text>
+<text x="410.7" y="431" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">带分区键或低频查</text>
+<rect x="454.7" y="128" width="390.7" height="333" rx="12" fill="#FFF5EB" stroke="#C9CDD4" stroke-width="1.5" data-role="card"/>
+<circle cx="485.7" cy="157" r="11" fill="#FFFFFF" stroke="#FF8800" stroke-width="2" data-role="card-id"/>
+<text x="485.7" y="162" font-size="13" fill="#D46B08" font-weight="bold" text-anchor="middle">②</text>
+<text x="504.7" y="168.5" font-size="20" fill="#D46B08" font-weight="bold" data-role="card-title">全局二级索引（词项分区）</text>
+<rect x="504.7" y="181" width="85.6" height="24" rx="12" fill="#FFF1E0" stroke="#FFBA6B" stroke-width="1" data-role="pill"/>
+<text x="547.5" y="197.2" font-size="12" fill="#D46B08" text-anchor="middle" data-role="pill">读稳写异步</text>
+<text x="504.7" y="223.6" font-size="13" fill="#646A73">ScyllaDB GSI / 异步映射表</text>
+<line x1="474.7" y1="245" x2="825.3" y2="245" stroke="#EFF0F1" stroke-width="1"/>
+<text x="474.7" y="279" font-size="14" fill="#646A73">写路径</text>
+<rect x="687.7" y="264" width="137.6" height="24" rx="8" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1" data-role="value-chip"/>
+<text x="817.3" y="279" font-size="14" fill="#D46B08" font-weight="bold" text-anchor="end">跨节点异步更新</text>
+<line x1="474.7" y1="293" x2="825.3" y2="293" stroke="#EFF0F1" stroke-width="1"/>
+<text x="474.7" y="317" font-size="14" fill="#646A73">读路径</text>
+<text x="825.3" y="317" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">单分片点查+回表</text>
+<line x1="474.7" y1="331" x2="825.3" y2="331" stroke="#EFF0F1" stroke-width="1"/>
+<text x="474.7" y="355" font-size="14" fill="#646A73">读慢查率</text>
+<text x="825.3" y="355" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">1.00% 超 15 ms</text>
+<line x1="474.7" y1="369" x2="825.3" y2="369" stroke="#EFF0F1" stroke-width="1"/>
+<text x="474.7" y="393" font-size="14" fill="#646A73">单跳读 p99</text>
+<text x="825.3" y="393" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">15.00 ms (1.00x)</text>
+<line x1="474.7" y1="407" x2="825.3" y2="407" stroke="#EFF0F1" stroke-width="1"/>
+<text x="474.7" y="431" font-size="14" fill="#646A73">适用场景</text>
+<text x="825.3" y="431" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">跨分区高并发检索</text>
+<rect x="869.3" y="128" width="390.7" height="333" rx="12" fill="#F0F4FF" stroke="#C9CDD4" stroke-width="1.5" data-role="card"/>
+<rect x="881.3" y="127" width="366.7" height="3" rx="1.5" fill="#3370FF" data-role="colorline"/>
+<circle cx="900.3" cy="157" r="11" fill="#FFFFFF" stroke="#3370FF" stroke-width="2" data-role="card-id"/>
+<text x="900.3" y="162" font-size="13" fill="#245BDB" font-weight="bold" text-anchor="middle">③</text>
+<text x="919.3" y="168.5" font-size="20" fill="#245BDB" font-weight="bold" data-role="card-title">✓ 同分区键局部索引（LSI）</text>
+<rect x="919.3" y="181" width="98.3" height="24" rx="12" fill="#E1EAFF" stroke="#82A7FC" stroke-width="1" data-role="pill"/>
+<text x="968.5" y="197.2" font-size="12" fill="#245BDB" text-anchor="middle" data-role="pill">零跨节点推荐</text>
+<text x="919.3" y="223.6" font-size="13" fill="#646A73">ScyllaDB LSI / 宽行建模</text>
+<line x1="889.3" y1="245" x2="1240" y2="245" stroke="#EFF0F1" stroke-width="1"/>
+<text x="889.3" y="279" font-size="14" fill="#646A73">写路径</text>
+<rect x="1102.4" y="264" width="137.6" height="24" rx="8" fill="#F0FBEF" stroke="#8EE085" stroke-width="1" data-role="value-chip"/>
+<text x="1232" y="279" font-size="14" fill="#2EA121" font-weight="bold" text-anchor="end">同节点同步更新</text>
+<line x1="889.3" y1="293" x2="1240" y2="293" stroke="#EFF0F1" stroke-width="1"/>
+<text x="889.3" y="317" font-size="14" fill="#646A73">读路径</text>
+<rect x="1102.4" y="302" width="137.6" height="24" rx="8" fill="#F0FBEF" stroke="#8EE085" stroke-width="1" data-role="value-chip"/>
+<text x="1232" y="317" font-size="14" fill="#2EA121" font-weight="bold" text-anchor="end">单节点本地命中</text>
+<line x1="889.3" y1="331" x2="1240" y2="331" stroke="#EFF0F1" stroke-width="1"/>
+<text x="889.3" y="355" font-size="14" fill="#646A73">读慢查率</text>
+<text x="1240" y="355" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">1.00% 超 15 ms</text>
+<line x1="889.3" y1="369" x2="1240" y2="369" stroke="#EFF0F1" stroke-width="1"/>
+<text x="889.3" y="393" font-size="14" fill="#646A73">读 p99</text>
+<text x="1240" y="393" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">15.00 ms (1.00x)</text>
+<line x1="889.3" y1="407" x2="1240" y2="407" stroke="#EFF0F1" stroke-width="1"/>
+<text x="889.3" y="431" font-size="14" fill="#646A73">适用场景</text>
+<text x="1240" y="431" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">查询必带分区键</text>
+<rect x="40" y="479" width="1220" height="38" rx="8" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1" stroke-dasharray="6 4" data-role="footline"/>
+<text x="60" y="500.9" font-size="14" fill="#1F2329">结论：在线热路径禁止对大集群做无分区键全环 Scatter-Gather；优先同分区建模或独立反查表</text>
+<text x="40" y="557" font-size="12" fill="#646A73" data-role="source">来源：calc/23.py Model 3a、Cassandra 2i/SAI 与 ScyllaDB GSI/LSI 官方文档</text>
+</svg>

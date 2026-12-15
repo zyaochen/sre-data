@@ -1,0 +1,58 @@
+{
+  "type": "compare",
+  "aspect": "wide",
+  "title": "Kappa 借日志压缩实现单一代码回溯，规避 Lambda 双链漂移",
+  "subtitle": "对照 DDIA Ch.11 与 Jay Kreps 架构论断，比较三类批流融合范式在代码维护、重算与存量存储上的工程代价",
+  "source": "来源：DDIA Ch.11（Kleppmann, 2017）与 Jay Kreps（O'Reilly Radar, 2014）整理",
+  "cards": [
+    {
+      "id": "①",
+      "title": "Lambda 双链路架构",
+      "subtitle": "批处理层 + 速度层查询拼接",
+      "tone": "risk",
+      "icon": "✗",
+      "verdict": "双代码必然漂移",
+      "rows": [
+        { "k": "代码维护", "v": "批流两套独立逻辑", "tone": "risk" },
+        { "k": "口径一致性", "v": "边界窗口拼接易差", "tone": "risk" },
+        { "k": "历史重算", "v": "离线批重跑覆盖" },
+        { "k": "运维负担", "v": "双引擎双排障体系", "tone": "risk" },
+        { "k": "适用场景", "v": "批流算法本质不同" }
+      ]
+    },
+    {
+      "id": "②",
+      "title": "Kappa 单流重放架构",
+      "subtitle": "不可变压缩日志 + 并行新作业",
+      "tone": "main",
+      "primary": true,
+      "icon": "✓",
+      "verdict": "单一真源推荐",
+      "rows": [
+        { "k": "代码维护", "v": "仅维护一套流代码", "tone": "good" },
+        { "k": "口径一致性", "v": "实时与回溯同口径", "tone": "good" },
+        { "k": "历史重算", "v": "起新版本并行追平", "tone": "good" },
+        { "k": "存储代价", "v": "切换期双倍输出表" },
+        { "k": "适用场景", "v": "CDC 物化与实时分析" }
+      ]
+    },
+    {
+      "id": "③",
+      "title": "湖仓一体流批统一",
+      "subtitle": "Flink + Iceberg/Paimon 分层",
+      "tone": "contrast",
+      "verdict": "PB 级冷历史最优",
+      "rows": [
+        { "k": "代码维护", "v": "同一 SQL/算子图", "tone": "good" },
+        { "k": "口径一致性", "v": "事件时间语义统一", "tone": "good" },
+        { "k": "历史重算", "v": "直读列存免灌 Kafka", "tone": "good" },
+        { "k": "延迟边界", "v": "秒级流 + 分钟级湖" },
+        { "k": "适用场景", "v": "超长周期回溯分析" }
+      ]
+    }
+  ],
+  "footline": {
+    "text": "结论：在线衍生视图优先采用 Kappa 单流 + 压缩主题；PB 级数年历史重算以湖仓列存承接回溯源",
+    "dashed": true
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "type": "table",
+  "title": "双流 Join 窗口拉长至 7 天，RocksDB 增量检查点越过 60 s 红线",
+  "subtitle": "50,000 ev/s（21.97 MiB/s 原始流入，RocksDB 净乘数 1.155，上传 1.60 GiB/s，下载 2.40 GiB/s）",
+  "source": "来源：calc/24.py Model 2（增量含 1.98 GiB 新写放大 + 每 60 s 0.8% 存量 Compaction 改写）",
+  "columns": ["Join 保留窗口 / TTL", "活跃状态体积", "全量 CP 耗时", "增量 CP 体积", "增量 CP 耗时", "冷恢复下载"],
+  "rows": [
+    [
+      "15 min (0.25 h)",
+      "22.31 GiB",
+      "13.9 s",
+      "2.16 GiB",
+      "1.35 s",
+      "0.15 min"
+    ],
+    [
+      "1 h",
+      "89.22 GiB",
+      "55.8 s",
+      "2.70 GiB",
+      "1.69 s",
+      "0.62 min"
+    ],
+    [
+      "6 h",
+      "535.33 GiB",
+      "334.6 s",
+      "6.27 GiB",
+      "3.92 s",
+      "3.72 min"
+    ],
+    [
+      { "text": "24 h（推荐上限）", "tone": "good", "bold": true },
+      { "text": "2.09 TiB (2,141 GiB)", "tone": "good" },
+      "1,338.3 s",
+      "19.11 GiB",
+      { "text": "11.95 s (OK)", "tone": "good", "bold": true },
+      "14.87 min"
+    ],
+    [
+      { "text": "7 d (168 h)", "tone": "contrast", "bold": true },
+      "14.64 TiB",
+      "9,368.2 s",
+      "121.90 GiB",
+      { "text": "76.18 s (>60 s)", "tone": "risk", "bold": true },
+      "104.09 min"
+    ],
+    [
+      { "text": "30 d（无 TTL 泄漏）", "tone": "risk", "bold": true },
+      { "text": "62.73 TiB", "tone": "risk" },
+      "40,149.5 s",
+      "515.90 GiB",
+      { "text": "322.43 s (超时)", "tone": "risk", "bold": true },
+      { "text": "446.11 min", "tone": "risk" }
+    ]
+  ],
+  "highlight_row": 3,
+  "tone": "good"
+}

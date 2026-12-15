@@ -1,0 +1,49 @@
+{
+  "type": "tree",
+  "title": "无主集群陈旧读、修复风暴与索引长尾四路排障定界树",
+  "subtitle": "按故障现象分四路切入，优先区分仲裁破口、墓碑反熵、二级索引扇出与 LWT 成员变更",
+  "source": "来源：本文第 6 章 12 步排障清单汇总",
+  "root": {
+    "label": "无主集群异常告警",
+    "sub": "脏读 / p99 飙升 / 修复打满 / LWT 超时",
+    "tone": "base",
+    "children": [
+      {
+        "label": "1. 陈旧读与静默丢写",
+        "sub": "一致性异常",
+        "tone": "risk",
+        "children": [
+          { "label": "核查 W/R 与 Hints 堆积", "sub": "防 Sloppy Quorum 破交集" },
+          { "label": "审计 chronyc 与 LWW 冲突", "sub": "禁用 LWW 承接余额/去重" }
+        ]
+      },
+      {
+        "label": "2. 墓碑复活与修复风暴",
+        "sub": "I/O 与数据回归",
+        "tone": "contrast",
+        "children": [
+          { "label": "核对 repair 周期 vs gc_grace", "sub": "严禁超 10 天窗口未修" },
+          { "label": "限流流复制与扫墓碑占比", "sub": "拦截 100,000 墓碑报错" }
+        ]
+      },
+      {
+        "label": "3. 索引长尾与双宕失联",
+        "sub": "拓扑与查询扇出",
+        "tone": "main",
+        "children": [
+          { "label": "排查无分区键 2i 扇出", "sub": "收敛 Scatter-Gather" },
+          { "label": "审计 num_tokens 与热分区", "sub": "新集群压至 4-16 或 Tablets" }
+        ]
+      },
+      {
+        "label": "4. LWT 冲突与分区失稳",
+        "sub": "Paxos 与成员变更",
+        "tone": "extra",
+        "children": [
+          { "label": "隔离热点 CAS 键与读 SERIAL", "sub": "避免 4-RTT 跨区争用" },
+          { "label": "禁止故障期并发拓扑变更", "sub": "防 Gossip 视图分裂" }
+        ]
+      }
+    ]
+  }
+}

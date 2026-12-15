@@ -1,0 +1,21 @@
+{
+  "type": "bars",
+  "title": "背压降速令对齐检查点超时，非对齐配去膨胀稳守 12.6 s",
+  "subtitle": "3 阶段 Shuffle、32 并发、基础状态快照 12.0 s 下的单次检查点总耗时（秒）对比",
+  "source": "来源：calc/24.py Model 3（集群缓冲上限 3.00 GiB，Buffer Debloating 目标 1.0 s）",
+  "unit": " s",
+  "series": [
+    { "name": "对齐检查点 (Aligned)", "tone": "risk" },
+    { "name": "非对齐（无去膨胀）", "tone": "contrast" },
+    { "name": "非对齐 + 去膨胀", "tone": "good" }
+  ],
+  "rows": [
+    { "label": "稳态 20.0 MiB/s", "values": [12.24, 12.69, 12.69] },
+    { "label": "轻抖 10.0 MiB/s", "values": [14.4, 13.44, 12.88] },
+    { "label": "中压 4.0 MiB/s", "values": [31.2, 15.5, 12.88] },
+    { "label": "倾斜 1.0 MiB/s", "values": [108.0, 16.25, 12.62] },
+    { "label": "重压 0.50 MiB/s", "values": [204.0, 16.25, 12.56] },
+    { "label": "濒停 0.25 MiB/s", "values": [396.0, 16.25, 12.53] }
+  ],
+  "ref": { "value": 180, "label": "检查点超时红线 180 s" }
+}

@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 819" width="1200" height="819">
+<rect x="0" y="0" width="1200" height="819" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">读写并发下 W+R＞N 仍会先读新值再读旧值破坏线性一致</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">N=3、W=2、R=2 且未启用阻塞读修复时，写入尚未落满 2 副本的窗口内出现非原子可见性（概率 22.22%）</text>
+<line x1="133.3" y1="186" x2="133.3" y2="755" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="52" y="128" width="162.7" height="58" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="actor"/>
+<text x="133.3" y="153" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">写客户端</text>
+<text x="133.3" y="172" font-size="12" fill="#646A73" text-anchor="middle">写入 v=2</text>
+<line x1="320" y1="186" x2="320" y2="755" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="238.7" y="128" width="162.7" height="58" rx="8" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="actor"/>
+<text x="320" y="153" font-size="14" fill="#245BDB" font-weight="bold" text-anchor="middle">读客户端 A</text>
+<text x="320" y="172" font-size="12" fill="#646A73" text-anchor="middle">先完成读</text>
+<line x1="506.7" y1="186" x2="506.7" y2="755" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="425.3" y="128" width="162.7" height="58" rx="8" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1.5" data-role="actor"/>
+<text x="506.7" y="153" font-size="14" fill="#D83931" font-weight="bold" text-anchor="middle">读客户端 B</text>
+<text x="506.7" y="172" font-size="12" fill="#646A73" text-anchor="middle">后发起读</text>
+<line x1="693.3" y1="186" x2="693.3" y2="755" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="612" y="128" width="162.7" height="58" rx="8" fill="#F0FBEF" stroke="#8EE085" stroke-width="1.5" data-role="actor"/>
+<text x="693.3" y="153" font-size="14" fill="#2EA121" font-weight="bold" text-anchor="middle">副本 R1</text>
+<text x="693.3" y="172" font-size="12" fill="#646A73" text-anchor="middle">快副本</text>
+<line x1="880" y1="186" x2="880" y2="755" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="798.7" y="128" width="162.7" height="58" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="actor"/>
+<text x="880" y="153" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">副本 R2</text>
+<text x="880" y="172" font-size="12" fill="#646A73" text-anchor="middle">慢副本</text>
+<line x1="1066.7" y1="186" x2="1066.7" y2="755" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="985.3" y="128" width="162.7" height="58" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="actor"/>
+<text x="1066.7" y="153" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">副本 R3</text>
+<text x="1066.7" y="172" font-size="12" fill="#646A73" text-anchor="middle">慢副本</text>
+<rect x="40" y="204" width="247.6" height="24" rx="12" fill="#F5F6F7" stroke="#DEE0E3" stroke-width="1" data-role="pill"/>
+<text x="163.8" y="220.2" font-size="12" fill="#646A73" text-anchor="middle" data-role="pill">阶段一：写请求在途，仅 R1 已落盘 v=2</text>
+<line x1="295.6" y1="216" x2="1160" y2="216" stroke="#EFF0F1" stroke-width="1"/>
+<text x="143.3" y="254.6" font-size="13" fill="#1F2329">put(v=2) 已落盘</text>
+<polyline points="133.3,263 681.3,263" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="681.3,257 691.3,263 681.3,269" fill="#8F959E"/>
+<text x="143.3" y="295.6" font-size="13" fill="#1F2329">put(v=2) 网络在途</text>
+<polyline points="133.3,304 868,304" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="868,298 878,304 868,310" fill="#8F959E"/>
+<text x="143.3" y="336.6" font-size="13" fill="#1F2329">put(v=2) 网络在途</text>
+<polyline points="133.3,345 1054.7,345" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="1054.7,339 1064.7,345 1054.7,351" fill="#8F959E"/>
+<rect x="40" y="361" width="260.3" height="24" rx="12" fill="#F5F6F7" stroke="#DEE0E3" stroke-width="1" data-role="pill"/>
+<text x="170.2" y="377.2" font-size="12" fill="#646A73" text-anchor="middle" data-role="pill">阶段二：A 在 R1+R2 读到新值 v=2 并结束</text>
+<line x1="308.3" y1="373" x2="1160" y2="373" stroke="#EFF0F1" stroke-width="1"/>
+<text x="330" y="411.6" font-size="13" fill="#1F2329">get() R=2</text>
+<polyline points="320,420 681.3,420" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="681.3,414 691.3,420 681.3,426" fill="#8F959E"/>
+<text x="330" y="452.6" font-size="13" fill="#1F2329">get() R=2</text>
+<polyline points="320,461 868,461" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="868,455 878,461 868,467" fill="#8F959E"/>
+<text x="683.3" y="493.6" font-size="13" fill="#1F2329" text-anchor="end">返回 v=2</text>
+<polyline points="693.3,502 332,502" fill="none" stroke="#8F959E" stroke-width="2" stroke-dasharray="6 4"/>
+<polygon points="332,496 322,502 332,508" fill="#8F959E"/>
+<text x="870" y="534.5" font-size="13" fill="#1F2329" text-anchor="end">返回 v=1（A 取 v=2）</text>
+<polyline points="880,543 332,543" fill="none" stroke="#8F959E" stroke-width="2" stroke-dasharray="6 4"/>
+<polygon points="332,537 322,543 332,549" fill="#8F959E"/>
+<rect x="40" y="559" width="297.5" height="24" rx="12" fill="#F5F6F7" stroke="#DEE0E3" stroke-width="1" data-role="pill"/>
+<text x="188.8" y="575.2" font-size="12" fill="#646A73" text-anchor="middle" data-role="pill">阶段三：B 在 A 结束后读 R2+R3 却退回旧值 v=1</text>
+<line x1="345.5" y1="571" x2="1160" y2="571" stroke="#EFF0F1" stroke-width="1"/>
+<text x="516.7" y="609.5" font-size="13" fill="#1F2329">get() R=2</text>
+<polyline points="506.7,618 868,618" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="868,612 878,618 868,624" fill="#8F959E"/>
+<text x="516.7" y="650.5" font-size="13" fill="#1F2329">get() R=2</text>
+<polyline points="506.7,659 1054.7,659" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="1054.7,653 1064.7,659 1054.7,665" fill="#8F959E"/>
+<text x="870" y="691.5" font-size="13" fill="#1F2329" text-anchor="end">返回 v=1</text>
+<polyline points="880,700 518.7,700" fill="none" stroke="#8F959E" stroke-width="2" stroke-dasharray="6 4"/>
+<polygon points="518.7,694 508.7,700 518.7,706" fill="#8F959E"/>
+<text x="1056.7" y="732.5" font-size="13" fill="#1F2329" text-anchor="end">返回 v=1（退回旧值）</text>
+<polyline points="1066.7,741 518.7,741" fill="none" stroke="#8F959E" stroke-width="2" stroke-dasharray="6 4"/>
+<polygon points="518.7,735 508.7,741 518.7,747" fill="#8F959E"/>
+<text x="40" y="795" font-size="12" fill="#646A73" data-role="source">来源：DDIA Ch.5（Kleppmann, 2017）与 calc/23.py Model 1 并发窗口算术</text>
+</svg>

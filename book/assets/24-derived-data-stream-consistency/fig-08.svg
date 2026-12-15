@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 568" width="1200" height="568">
+<rect x="0" y="0" width="1200" height="568" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">重尾乱序下 Watermark 过紧丢数 18.7%，过长令状态翻 6 倍</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">95% 常规网络（中位 0.8 s/p99 6 s）+ 5% 端侧重传（中位 18 s/p99 180 s）混合乱序的迟到丢数率曲线</text>
+<text x="40" y="140" font-size="12" fill="#646A73">未配侧流时的迟到丢数率（%）</text>
+<line x1="72.4" y1="452" x2="977.3" y2="452" stroke="#C9CDD4" stroke-width="1"/>
+<text x="62.4" y="456" font-size="12" fill="#646A73" text-anchor="end">0</text>
+<line x1="72.4" y1="392" x2="977.3" y2="392" stroke="#EFF0F1" stroke-width="1"/>
+<text x="62.4" y="396" font-size="12" fill="#646A73" text-anchor="end">5</text>
+<line x1="72.4" y1="332" x2="977.3" y2="332" stroke="#EFF0F1" stroke-width="1"/>
+<text x="62.4" y="336" font-size="12" fill="#646A73" text-anchor="end">10</text>
+<line x1="72.4" y1="272" x2="977.3" y2="272" stroke="#EFF0F1" stroke-width="1"/>
+<text x="62.4" y="276" font-size="12" fill="#646A73" text-anchor="end">15</text>
+<line x1="72.4" y1="212" x2="977.3" y2="212" stroke="#EFF0F1" stroke-width="1"/>
+<text x="62.4" y="216" font-size="12" fill="#646A73" text-anchor="end">20</text>
+<line x1="72.4" y1="152" x2="977.3" y2="152" stroke="#EFF0F1" stroke-width="1"/>
+<text x="62.4" y="156" font-size="12" fill="#646A73" text-anchor="end">25</text>
+<text x="72.4" y="474" font-size="12" fill="#646A73" text-anchor="middle">2 s</text>
+<text x="223.2" y="474" font-size="12" fill="#646A73" text-anchor="middle">5 s</text>
+<text x="374" y="474" font-size="12" fill="#646A73" text-anchor="middle">10 s</text>
+<text x="524.9" y="474" font-size="12" fill="#646A73" text-anchor="middle">30 s</text>
+<text x="675.7" y="474" font-size="12" fill="#646A73" text-anchor="middle">60 s</text>
+<text x="826.5" y="474" font-size="12" fill="#646A73" text-anchor="middle">180 s</text>
+<text x="977.3" y="474" font-size="12" fill="#646A73" text-anchor="middle">300 s</text>
+<text x="524.9" y="498" font-size="12" fill="#646A73" text-anchor="middle">Watermark 固定乱序容忍度 delta</text>
+<polyline points="72.4,227.4 223.2,378.3 374,406.6 524.9,433.8 675.7,445.3 826.5,451.4 977.3,451.9" fill="none" stroke="#F54A45" stroke-width="2.5"/>
+<circle cx="72.4" cy="227.4" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="80.4" y="217.4" font-size="12" fill="#D83931" font-weight="bold">18.713%</text>
+<circle cx="223.2" cy="378.3" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="223.2" y="400.3" font-size="12" fill="#D83931" font-weight="bold" text-anchor="middle">6.143%</text>
+<circle cx="374" cy="406.6" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="374" y="394.6" font-size="12" fill="#D83931" font-weight="bold" text-anchor="middle">3.787%</text>
+<circle cx="524.9" cy="433.8" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="524.9" y="421.8" font-size="12" fill="#D83931" font-weight="bold" text-anchor="middle">1.516%</text>
+<circle cx="675.7" cy="445.3" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="675.7" y="433.3" font-size="12" fill="#D83931" font-weight="bold" text-anchor="middle">0.56%</text>
+<circle cx="826.5" cy="451.4" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="826.5" y="439.4" font-size="12" fill="#D83931" font-weight="bold" text-anchor="middle">0.05%</text>
+<circle cx="977.3" cy="451.9" r="4" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="series-point"/>
+<text x="989.3" y="452.9" font-size="13" fill="#D83931" font-weight="bold">迟到事件丢弃比例 (%)</text>
+<text x="989.3" y="468.9" font-size="12" fill="#D83931">0.011%</text>
+<text x="40" y="544" font-size="12" fill="#646A73" data-role="source">来源：calc/24.py Model 4a（50,000 ev/s、60 s 滚动窗口基线状态 1.65 GiB）</text>
+</svg>

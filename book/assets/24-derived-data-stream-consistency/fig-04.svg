@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1300 581" width="1300" height="581">
+<rect x="0" y="0" width="1300" height="581" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">Kappa 借日志压缩实现单一代码回溯，规避 Lambda 双链漂移</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">对照 DDIA Ch.11 与 Jay Kreps 架构论断，比较三类批流融合范式在代码维护、重算与存量存储上的工程代价</text>
+<rect x="40" y="128" width="390.7" height="333" rx="12" fill="#FEF1F1" stroke="#C9CDD4" stroke-width="1.5" data-role="card"/>
+<circle cx="71" cy="157" r="11" fill="#FFFFFF" stroke="#F54A45" stroke-width="2" data-role="card-id"/>
+<text x="71" y="162" font-size="13" fill="#D83931" font-weight="bold" text-anchor="middle">①</text>
+<text x="90" y="168.5" font-size="20" fill="#D83931" font-weight="bold" data-role="card-title">✗ Lambda 双链路架构</text>
+<rect x="90" y="181" width="111" height="24" rx="12" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1" data-role="pill"/>
+<text x="145.5" y="197.2" font-size="12" fill="#D83931" text-anchor="middle" data-role="pill">双代码必然漂移</text>
+<text x="90" y="223.6" font-size="13" fill="#646A73">批处理层 + 速度层查询拼接</text>
+<line x1="60" y1="245" x2="410.7" y2="245" stroke="#EFF0F1" stroke-width="1"/>
+<text x="60" y="279" font-size="14" fill="#646A73">代码维护</text>
+<rect x="256.3" y="264" width="154.4" height="24" rx="8" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1" data-role="value-chip"/>
+<text x="402.7" y="279" font-size="14" fill="#D83931" font-weight="bold" text-anchor="end">批流两套独立逻辑</text>
+<line x1="60" y1="293" x2="410.7" y2="293" stroke="#EFF0F1" stroke-width="1"/>
+<text x="60" y="317" font-size="14" fill="#646A73">口径一致性</text>
+<rect x="256.3" y="302" width="154.4" height="24" rx="8" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1" data-role="value-chip"/>
+<text x="402.7" y="317" font-size="14" fill="#D83931" font-weight="bold" text-anchor="end">边界窗口拼接易差</text>
+<line x1="60" y1="331" x2="410.7" y2="331" stroke="#EFF0F1" stroke-width="1"/>
+<text x="60" y="355" font-size="14" fill="#646A73">历史重算</text>
+<text x="410.7" y="355" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">离线批重跑覆盖</text>
+<line x1="60" y1="369" x2="410.7" y2="369" stroke="#EFF0F1" stroke-width="1"/>
+<text x="60" y="393" font-size="14" fill="#646A73">运维负担</text>
+<rect x="256.3" y="378" width="154.4" height="24" rx="8" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1" data-role="value-chip"/>
+<text x="402.7" y="393" font-size="14" fill="#D83931" font-weight="bold" text-anchor="end">双引擎双排障体系</text>
+<line x1="60" y1="407" x2="410.7" y2="407" stroke="#EFF0F1" stroke-width="1"/>
+<text x="60" y="431" font-size="14" fill="#646A73">适用场景</text>
+<text x="410.7" y="431" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">批流算法本质不同</text>
+<rect x="454.7" y="128" width="390.7" height="333" rx="12" fill="#F0F4FF" stroke="#C9CDD4" stroke-width="1.5" data-role="card"/>
+<rect x="466.7" y="127" width="366.7" height="3" rx="1.5" fill="#3370FF" data-role="colorline"/>
+<circle cx="485.7" cy="157" r="11" fill="#FFFFFF" stroke="#3370FF" stroke-width="2" data-role="card-id"/>
+<text x="485.7" y="162" font-size="13" fill="#245BDB" font-weight="bold" text-anchor="middle">②</text>
+<text x="504.7" y="168.5" font-size="20" fill="#245BDB" font-weight="bold" data-role="card-title">✓ Kappa 单流重放架构</text>
+<rect x="504.7" y="181" width="98.3" height="24" rx="12" fill="#E1EAFF" stroke="#82A7FC" stroke-width="1" data-role="pill"/>
+<text x="553.8" y="197.2" font-size="12" fill="#245BDB" text-anchor="middle" data-role="pill">单一真源推荐</text>
+<text x="504.7" y="223.6" font-size="13" fill="#646A73">不可变压缩日志 + 并行新作业</text>
+<line x1="474.7" y1="245" x2="825.3" y2="245" stroke="#EFF0F1" stroke-width="1"/>
+<text x="474.7" y="279" font-size="14" fill="#646A73">代码维护</text>
+<rect x="670.9" y="264" width="154.4" height="24" rx="8" fill="#F0FBEF" stroke="#8EE085" stroke-width="1" data-role="value-chip"/>
+<text x="817.3" y="279" font-size="14" fill="#2EA121" font-weight="bold" text-anchor="end">仅维护一套流代码</text>
+<line x1="474.7" y1="293" x2="825.3" y2="293" stroke="#EFF0F1" stroke-width="1"/>
+<text x="474.7" y="317" font-size="14" fill="#646A73">口径一致性</text>
+<rect x="670.9" y="302" width="154.4" height="24" rx="8" fill="#F0FBEF" stroke="#8EE085" stroke-width="1" data-role="value-chip"/>
+<text x="817.3" y="317" font-size="14" fill="#2EA121" font-weight="bold" text-anchor="end">实时与回溯同口径</text>
+<line x1="474.7" y1="331" x2="825.3" y2="331" stroke="#EFF0F1" stroke-width="1"/>
+<text x="474.7" y="355" font-size="14" fill="#646A73">历史重算</text>
+<rect x="670.9" y="340" width="154.4" height="24" rx="8" fill="#F0FBEF" stroke="#8EE085" stroke-width="1" data-role="value-chip"/>
+<text x="817.3" y="355" font-size="14" fill="#2EA121" font-weight="bold" text-anchor="end">起新版本并行追平</text>
+<line x1="474.7" y1="369" x2="825.3" y2="369" stroke="#EFF0F1" stroke-width="1"/>
+<text x="474.7" y="393" font-size="14" fill="#646A73">存储代价</text>
+<text x="825.3" y="393" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">切换期双倍输出表</text>
+<line x1="474.7" y1="407" x2="825.3" y2="407" stroke="#EFF0F1" stroke-width="1"/>
+<text x="474.7" y="431" font-size="14" fill="#646A73">适用场景</text>
+<text x="825.3" y="431" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">CDC 物化与实时分析</text>
+<rect x="869.3" y="128" width="390.7" height="333" rx="12" fill="#FFF5EB" stroke="#C9CDD4" stroke-width="1.5" data-role="card"/>
+<circle cx="900.3" cy="157" r="11" fill="#FFFFFF" stroke="#FF8800" stroke-width="2" data-role="card-id"/>
+<text x="900.3" y="162" font-size="13" fill="#D46B08" font-weight="bold" text-anchor="middle">③</text>
+<text x="919.3" y="168.5" font-size="20" fill="#D46B08" font-weight="bold" data-role="card-title">湖仓一体流批统一</text>
+<rect x="919.3" y="181" width="118.2" height="24" rx="12" fill="#FFF1E0" stroke="#FFBA6B" stroke-width="1" data-role="pill"/>
+<text x="978.5" y="197.2" font-size="12" fill="#D46B08" text-anchor="middle" data-role="pill">PB 级冷历史最优</text>
+<text x="919.3" y="223.6" font-size="13" fill="#646A73">Flink + Iceberg/Paimon 分层</text>
+<line x1="889.3" y1="245" x2="1240" y2="245" stroke="#EFF0F1" stroke-width="1"/>
+<text x="889.3" y="279" font-size="14" fill="#646A73">代码维护</text>
+<rect x="1083.4" y="264" width="156.6" height="24" rx="8" fill="#F0FBEF" stroke="#8EE085" stroke-width="1" data-role="value-chip"/>
+<text x="1232" y="279" font-size="14" fill="#2EA121" font-weight="bold" text-anchor="end">同一 SQL/算子图</text>
+<line x1="889.3" y1="293" x2="1240" y2="293" stroke="#EFF0F1" stroke-width="1"/>
+<text x="889.3" y="317" font-size="14" fill="#646A73">口径一致性</text>
+<rect x="1085.6" y="302" width="154.4" height="24" rx="8" fill="#F0FBEF" stroke="#8EE085" stroke-width="1" data-role="value-chip"/>
+<text x="1232" y="317" font-size="14" fill="#2EA121" font-weight="bold" text-anchor="end">事件时间语义统一</text>
+<line x1="889.3" y1="331" x2="1240" y2="331" stroke="#EFF0F1" stroke-width="1"/>
+<text x="889.3" y="355" font-size="14" fill="#646A73">历史重算</text>
+<rect x="1061.9" y="340" width="178.1" height="24" rx="8" fill="#F0FBEF" stroke="#8EE085" stroke-width="1" data-role="value-chip"/>
+<text x="1232" y="355" font-size="14" fill="#2EA121" font-weight="bold" text-anchor="end">直读列存免灌 Kafka</text>
+<line x1="889.3" y1="369" x2="1240" y2="369" stroke="#EFF0F1" stroke-width="1"/>
+<text x="889.3" y="393" font-size="14" fill="#646A73">延迟边界</text>
+<text x="1240" y="393" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">秒级流 + 分钟级湖</text>
+<line x1="889.3" y1="407" x2="1240" y2="407" stroke="#EFF0F1" stroke-width="1"/>
+<text x="889.3" y="431" font-size="14" fill="#646A73">适用场景</text>
+<text x="1240" y="431" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">超长周期回溯分析</text>
+<rect x="40" y="479" width="1220" height="38" rx="8" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1" stroke-dasharray="6 4" data-role="footline"/>
+<text x="60" y="500.9" font-size="14" fill="#1F2329">结论：在线衍生视图优先采用 Kappa 单流 + 压缩主题；PB 级数年历史重算以湖仓列存承接回溯源</text>
+<text x="40" y="557" font-size="12" fill="#646A73" data-role="source">来源：DDIA Ch.11（Kleppmann, 2017）与 Jay Kreps（O'Reilly Radar, 2014）整理</text>
+</svg>

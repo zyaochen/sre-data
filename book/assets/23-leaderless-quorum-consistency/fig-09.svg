@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 836" width="1200" height="836">
+<rect x="0" y="0" width="1200" height="836" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">无主集群陈旧读、修复风暴与索引长尾四路排障定界树</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">按故障现象分四路切入，优先区分仲裁破口、墓碑反熵、二级索引扇出与 LWT 成员变更</text>
+<rect x="88.8" y="420.5" width="240" height="59" rx="8" fill="#F5F6F7" stroke="#BBBFC4" stroke-width="2" data-role="node"/>
+<text x="208.8" y="445.4" font-size="14" fill="#646A73" font-weight="bold" text-anchor="middle">无主集群异常告警</text>
+<text x="208.8" y="465.2" font-size="12" fill="#646A73" text-anchor="middle">脏读 / p99 飙升 / 修复打满 / LWT 超时</text>
+<polyline points="328.8,450 408.8,450" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="408.8,198.5 408.8,701.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="408.8,198.5 488.8,198.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="488.8" y="169" width="222.4" height="59" rx="8" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1" data-role="node"/>
+<text x="600" y="193.9" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">1. 陈旧读与静默丢写</text>
+<text x="600" y="213.7" font-size="12" fill="#646A73" text-anchor="middle">一致性异常</text>
+<polyline points="711.2,198.5 791.2,198.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="791.2,157.5 791.2,239.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="791.2,157.5 871.2,157.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="871.2" y="128" width="240" height="59" rx="8" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="node"/>
+<text x="991.2" y="152.9" font-size="14" fill="#1F2329" text-anchor="middle">核查 W/R 与 Hints 堆积</text>
+<text x="991.2" y="172.7" font-size="12" fill="#646A73" text-anchor="middle">防 Sloppy Quorum 破交集</text>
+<polyline points="791.2,239.5 871.2,239.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="871.2" y="199" width="240" height="81" rx="8" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="node"/>
+<text x="991.2" y="223.9" font-size="14" fill="#1F2329" text-anchor="middle">审计 chronyc 与 LWW</text>
+<text x="991.2" y="245.9" font-size="14" fill="#1F2329" text-anchor="middle">冲突</text>
+<text x="991.2" y="265.7" font-size="12" fill="#646A73" text-anchor="middle">禁用 LWW 承接余额/去重</text>
+<polyline points="408.8,373.5 488.8,373.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="488.8" y="344" width="222.4" height="59" rx="8" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1" data-role="node"/>
+<text x="600" y="368.9" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">2. 墓碑复活与修复风暴</text>
+<text x="600" y="388.7" font-size="12" fill="#646A73" text-anchor="middle">I/O 与数据回归</text>
+<polyline points="711.2,373.5 791.2,373.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="791.2,332.5 791.2,414.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="791.2,332.5 871.2,332.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="871.2" y="292" width="240" height="81" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="node"/>
+<text x="991.2" y="316.9" font-size="14" fill="#1F2329" text-anchor="middle">核对 repair 周期 vs</text>
+<text x="991.2" y="338.9" font-size="14" fill="#1F2329" text-anchor="middle">gc_grace</text>
+<text x="991.2" y="358.7" font-size="12" fill="#646A73" text-anchor="middle">严禁超 10 天窗口未修</text>
+<polyline points="791.2,414.5 871.2,414.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="871.2" y="385" width="240" height="59" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="node"/>
+<text x="991.2" y="409.9" font-size="14" fill="#1F2329" text-anchor="middle">限流流复制与扫墓碑占比</text>
+<text x="991.2" y="429.7" font-size="12" fill="#646A73" text-anchor="middle">拦截 100,000 墓碑报错</text>
+<polyline points="408.8,526.5 488.8,526.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="488.8" y="497" width="222.4" height="59" rx="8" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1" data-role="node"/>
+<text x="600" y="521.9" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">3. 索引长尾与双宕失联</text>
+<text x="600" y="541.7" font-size="12" fill="#646A73" text-anchor="middle">拓扑与查询扇出</text>
+<polyline points="711.2,526.5 791.2,526.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="791.2,485.5 791.2,567.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="791.2,485.5 871.2,485.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="871.2" y="456" width="240" height="59" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="node"/>
+<text x="991.2" y="480.9" font-size="14" fill="#1F2329" text-anchor="middle">排查无分区键 2i 扇出</text>
+<text x="991.2" y="500.7" font-size="12" fill="#646A73" text-anchor="middle">收敛 Scatter-Gather</text>
+<polyline points="791.2,567.5 871.2,567.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="871.2" y="527" width="240" height="81" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="node"/>
+<text x="991.2" y="551.9" font-size="14" fill="#1F2329" text-anchor="middle">审计 num_tokens 与热</text>
+<text x="991.2" y="573.9" font-size="14" fill="#1F2329" text-anchor="middle">分区</text>
+<text x="991.2" y="593.7" font-size="12" fill="#646A73" text-anchor="middle">新集群压至 4-16 或 Tablets</text>
+<polyline points="408.8,701.5 488.8,701.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="488.8" y="672" width="222.4" height="59" rx="8" fill="#F6F1FE" stroke="#AD82F7" stroke-width="1" data-role="node"/>
+<text x="600" y="696.9" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">4. LWT 冲突与分区失稳</text>
+<text x="600" y="716.7" font-size="12" fill="#646A73" text-anchor="middle">Paxos 与成员变更</text>
+<polyline points="711.2,701.5 791.2,701.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="791.2,660.5 791.2,742.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="791.2,660.5 871.2,660.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="871.2" y="620" width="240" height="81" rx="8" fill="#FFFFFF" stroke="#AD82F7" stroke-width="1" data-role="node"/>
+<text x="991.2" y="644.9" font-size="14" fill="#1F2329" text-anchor="middle">隔离热点 CAS 键与读</text>
+<text x="991.2" y="666.9" font-size="14" fill="#1F2329" text-anchor="middle">SERIAL</text>
+<text x="991.2" y="686.7" font-size="12" fill="#646A73" text-anchor="middle">避免 4-RTT 跨区争用</text>
+<polyline points="791.2,742.5 871.2,742.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="871.2" y="713" width="240" height="59" rx="8" fill="#FFFFFF" stroke="#AD82F7" stroke-width="1" data-role="node"/>
+<text x="991.2" y="737.9" font-size="14" fill="#1F2329" text-anchor="middle">禁止故障期并发拓扑变更</text>
+<text x="991.2" y="757.7" font-size="12" fill="#646A73" text-anchor="middle">防 Gossip 视图分裂</text>
+<text x="40" y="812" font-size="12" fill="#646A73" data-role="source">来源：本文第 6 章 12 步排障清单汇总</text>
+</svg>

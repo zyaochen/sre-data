@@ -2,7 +2,7 @@
 # Local preview: pip install -r docs-site/requirements.txt && mkdocs serve
 site_name: SRE-Data
 site_url: https://zyaochen.github.io/sre-data/
-site_description: SRE 的有状态数据工程体系：从单机存储引擎（B+Tree/LSM、MVCC、Compaction/Vacuum、连接池、PITR）、多数派共识与时钟护栏（Raft、TrueTime/Fencing、etcd、Outbox/Saga）、主从高可用与分布式数据库多活、高并发缓存与消息流存储（Redis、Kafka、ClickHouse/ES），讲到 AI 数据底座的对象存储纠删码、数据湖仓与向量/KV 存储池。22 篇，附排障清单与复算脚本。
+site_description: SRE 的有状态数据工程体系：从单机存储引擎（B+Tree/LSM、MVCC、Compaction/Vacuum、连接池、PITR）、多数派共识与无主复制一致性谱系（Raft、Dynamo/Cassandra、TrueTime/Fencing、etcd、Outbox/Saga）、主从高可用与分布式数据库多活、高并发缓存与消息流/派生数据（Redis、Kafka、Flink/CDC、ClickHouse/ES），讲到 AI 数据底座的对象存储纠删码、数据湖仓与向量/KV 存储池。24 篇，附排障清单与复算脚本。
 repo_url: https://github.com/zyaochen/sre-data
 repo_name: zyaochen/sre-data
 edit_uri: blob/main/book/
