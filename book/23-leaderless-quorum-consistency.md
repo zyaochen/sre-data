@@ -1,20 +1,17 @@
 # DATA-23｜共识与协调｜无主复制、仲裁幻觉与一致性谱系：Dynamo/Cassandra 读写修复、版本向量、线性一致与因果序
 
-> **一句话**：无主复制集群配成 $`W + R > N`$ 并不等于线性一致——宽松仲裁写 Hint 丢交集、物理时钟漂移触发 LWW 静默丢写、读写并发制造 `22.22%` 非原子时间倒流、漏跑反熵越过 `10` 天 `gc_grace_seconds` 令墓碑复活，以及局部二级索引向 `128` 分片扇出使 `72.37%` 查询慢于 `15.00 ms`，都要求运维以 PBS 陈旧度量化、受控 Merkle 增量修复、点状版本向量（DVV）或同分区建模，并沿一致性谱系在本地 `3.2 ms` 因果一致与跨区 `143.2 ms` 线性一致间做明确分层。
->
-> 🎯 **这篇文档解决什么问题**：运维 Apache Cassandra、ScyllaDB、Riak、DynamoDB 等无主存储时，高频踩中五类故障——盲信 `LOCAL_QUORUM`（`W=2, R=2, N=3`）等于强一致，在节点降级写 Hint 或并发读写瞬间吐出旧值与静默丢写；漏跑 `nodetool repair -pr` 超 `10` 天令已删数据复活，或单分区积压数万墓碑将读延迟从 `1.20 ms` 拖垮至 `251.20 ms` 触发 `TombstoneOverwhelmingException`；沿用过浅 Merkle 树或旧默认 `num_tokens = 256`，把 `9.77 MiB` 差异放大为 `16.83 GiB` 流同步，且令 `48` 节点集群任意双机故障 `100.00%` 丢仲裁；在线热路径使用文档分区局部二级索引触发全环 Scatter-Gather 令 `p99` 放大 `3.52x` 至 `52.82 ms`；混淆线性一致、可串行化与因果一致，要么拿 LWW 扛唯一约束，要么跨区滥用 `4-RTT` Paxos LWT 把单键吞吐锁死在 `7.0 ops/s`。本篇对照《Designing Data-Intensive Applications》（DDIA）Ch.5/6/9，以纯标准库脚本 `calc/23.py` 给出可复算工程护栏。
->
-> 使用方式：第 1 章剖析 Dynamo/Cassandra 读写路径、六大仲裁破口与 PBS 陈旧度算术（Model 1）；第 2 章拆解 Read Repair、Merkle 分桶重传（Model 2a）、墓碑扫读（Model 2b）与 DVV 冲突收敛；第 3 章对比三类二级索引、Scatter-Gather 尾延迟（Model 3a）与 `num_tokens` 双宕风险（Model 3b）；第 4 章厘清线性一致、可串行化、CAP/PACELC、会话保证、因果一致与全序广播等价性及跨区延迟矩阵（Model 4）；第 5 章复盘三起公开案例与 `48` 节点复合故障推演（Model 5）。应急请直翻第 6 章执行 12 步清单。公开资料核对于 2026 年 12 月。
+> 无主复制集群即使配成 $`W + R > N`$ 也不等于线性一致：宽松仲裁写 Hint 丢交集、物理时钟漂移触发 LWW 丢写、读写并发制造 `22.22%` 时间倒流、漏跑反熵越过 `10` 天 `gc_grace_seconds` 令墓碑复活，以及局部二级索引扇出拉垮尾延迟，都会在高负载或降级期暴露。
+> 本文对照《Designing Data-Intensive Applications》（DDIA）Ch.5/6/9，结合纯标准库脚本 `calc/23.py` 给出 PBS 陈旧度量化、受控 Merkle 修复、墓碑与 DVV 收敛、二级索引与 `num_tokens` 风险核算、跨区一致性延迟对比及 `12` 步应急清单。公开资料核对于 2026 年 12 月。
 
-## 导读 · 先给结论
+## 核心结论
 
-- **$`W + R > N`$ 仅保证无并发、无降级时的静态交集，线上存在六大破口**。`N=3, W=2, R=2` 下，宽松仲裁用 `1` 个 Hint 节点替代主副本后，仅落 `1` 主 + `1` Hint 的写入被读主副本漏读的概率达 `33.33%`（瞬态竞争 `t=0 ms` 达 `10.82%`）[[1]](https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf) [[2]](https://dataintensive.net/)；读写并发且无阻塞读修复时，连续两次 `R=2` 读先见新值后退回旧值的概率为 `22.22%`；部分仲裁 `LOCAL_ONE`（`W=1, R=1`）静态 `k=1` 陈旧概率 `66.67%`，本地 SSD 写后即读仍达 `38.02%` [[3]](https://arxiv.org/abs/1204.6082)。
-- **反熵修复是防止墓碑复活的生命线，Merkle 树深与墓碑堆积决定其 I/O 爆炸半径**。`64 GiB` 主令牌段上，早期默认 `d=15`（Cassandra 1.2/2.0 上限 `32,768` 叶桶，单叶 `2.000 MiB`）对 `1` 个 `1 KiB` 坏键放大 `2,048x`，对 `10,000` 个离散差异键（真实增量 `9.77 MiB`）标脏 `26.30%` 叶桶并重传 `16.83 GiB`（`1,765x`）；过浅 `d=10` 更退化为整段 `64.00 GiB` 全传 [[4]](https://cassandra.apache.org/doc/latest/cassandra/managing/operating/repair.html) [[35]](https://cassandra.apache.org/doc/latest/cassandra/managing/configuration/cass_yaml_file.html)。单分区 `100` 活行叠加 `35,000` 墓碑令扫描放大 `351.0x`、读延升至 `88.70 ms`，触及 `100,000` 阈值即抛异常中止 [[5]](https://cassandra.apache.org/doc/latest/cassandra/managing/operating/compaction/tombstones.html) [[35]](https://cassandra.apache.org/doc/latest/cassandra/managing/configuration/cass_yaml_file.html)。
+- **$`W + R > N`$ 仅保证无并发、无降级时的静态交集，线上存在六大破口**。`N=3, W=2, R=2` 下，宽松仲裁用 `1` 个 Hint 节点替代主副本后，仅落 `1` 主 + `1` Hint 的写入被读主副本漏读的概率达 `33.33%`（瞬态竞争 `t=0 ms` 达 `10.82%`）[[1]](https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf) [[2]](https://dataintensive.net/)。读写并发且无阻塞读修复时，连续两次 `R=2` 读先见新值后退回旧值的概率为 `22.22%`；部分仲裁 `LOCAL_ONE`（`W=1, R=1`）静态 `k=1` 陈旧概率 `66.67%`，本地 SSD 写后即读仍达 `38.02%` [[3]](https://arxiv.org/abs/1204.6082)。
+- **反熵修复是防止墓碑复活的生命线，Merkle 树深与墓碑堆积决定其 I/O 爆炸半径**。在 `64 GiB` 主令牌段上，早期默认 `d=15`（`32,768` 叶桶，单叶 `2.000 MiB`）对 `1` 个 `1 KiB` 坏键放大 `2,048x`。对 `10,000` 个离散差异键（真实增量 `9.77 MiB`），该深度标脏 `26.30%` 叶桶并重传 `16.83 GiB`（`1,765x`），过浅 `d=10` 更退化为整段 `64.00 GiB` 全传 [[4]](https://cassandra.apache.org/doc/latest/cassandra/managing/operating/repair.html) [[35]](https://cassandra.apache.org/doc/latest/cassandra/managing/configuration/cass_yaml_file.html)。单分区 `100` 活行叠加 `35,000` 墓碑令扫描放大 `351.0x`、读延升至 `88.70 ms`，触及 `100,000` 阈值即抛异常中止 [[5]](https://cassandra.apache.org/doc/latest/cassandra/managing/operating/compaction/tombstones.html) [[35]](https://cassandra.apache.org/doc/latest/cassandra/managing/configuration/cass_yaml_file.html)。
 - **物理时钟 LWW 是高危丢写源，精确因果追踪需点状版本向量（DVV）**。Jepsen 实测 Riak 在默认 LWW（`allow-mult = false`）下，甚至无分区的健康集群中并发写即丢失 `71.7%` 已确认写 [[7]](https://aphyr.com/posts/285-call-me-maybe-riak)。DVV 将每个兄弟值的诞生点 `{server_id, counter}` 与全局因果上下文解耦，把元数据锁死在副本数 $`O(N)`$ 内并杜绝虚假兄弟值爆炸 [[8]](https://arxiv.org/abs/1011.5808) [[9]](https://docs.riak.com/riak/kv/latest/learn/concepts/causal-context/index.html)。
 - **文档分区局部二级索引与 `num_tokens = 256` 是隐藏的尾延迟与双宕杀手**。单分片 `p50=2.00 ms`、`p99=15.00 ms` 时，向 `128` 分片 Scatter-Gather 令 `72.37%` 查询慢于 `15.00 ms`、P99 升至 `52.82 ms`（`3.52x`），`512` 分片达 `99.42%` 与 `70.42 ms` [[10]](https://research.google/pubs/the-tail-at-scale/)。`RF=3`、`QUORUM` 下 `num_tokens=256` 让 `48` 节点集群任意双机宕机丢仲裁概率高达 `100.00%`，降至 `num_tokens=4` 配预测分配可压回 `28.87%`（`96` 节点 `15.50%`）[[34]](https://cassandra.apache.org/doc/latest/cassandra/getting-started/production.html) [[12]](https://thelastpickle.com/blog/2019/02/21/set-up-a-cluster-with-even-token-distribution.html)。
-- **跨区一致性分水岭在 PACELC 延迟税与共识墙**。同城 `1.5 ms`、跨区 `35.0 ms` 下，`LOCAL_QUORUM` 叠因果上下文稳守 `3.2 ms`（P99 `8.5 ms`，单键 `312.5 ops/s`）且分区可写，是不牺牲可用性的理论最强模型 [[13]](https://www.cs.umd.edu/~abadi/papers/abadi-pacelc.pdf) [[14]](https://www.cs.utexas.edu/~lorenzo/papers/cac-tr.pdf)；跨过边界追求线性一致时，Cassandra 默认 `4-RTT` Paxos v1 LWT 跨区写 P50 飙至 `143.2 ms`（P99 `192.0 ms`，单键 `7.0 ops/s`），ScyllaDB `3-RTT` 仍达 `107.4 ms`（`9.3 ops/s`）[[15]](https://cassandra.apache.org/doc/latest/cassandra/developing/cql/dml.html) [[35]](https://cassandra.apache.org/doc/latest/cassandra/managing/configuration/cass_yaml_file.html) [[16]](https://docs.scylladb.com/manual/stable/features/lwt.html)。共识、全序广播与线性一致 CAS 彼此等价，仅留给唯一约束与锁 [[17]](https://www.cs.utexas.edu/~lorenzo/corsi/cs380d/papers/p225-chandra.pdf)。
+- **跨区一致性分水岭在 PACELC 延迟税与共识墙**。同城 `1.5 ms`、跨区 `35.0 ms` 下，`LOCAL_QUORUM` 叠因果上下文稳守 `3.2 ms`（P99 `8.5 ms`，单键 `312.5 ops/s`）且分区可写，是不牺牲可用性的理论最强模型 [[13]](https://www.cs.umd.edu/~abadi/papers/abadi-pacelc.pdf) [[14]](https://www.cs.utexas.edu/~lorenzo/papers/cac-tr.pdf)。跨过边界追求线性一致时，Cassandra 默认 `4-RTT` Paxos v1 LWT 跨区写 P50 升至 `143.2 ms`（P99 `192.0 ms`，单键 `7.0 ops/s`），ScyllaDB `3-RTT` 仍达 `107.4 ms`（`9.3 ops/s`）[[15]](https://cassandra.apache.org/doc/latest/cassandra/developing/cql/dml.html) [[35]](https://cassandra.apache.org/doc/latest/cassandra/managing/configuration/cass_yaml_file.html) [[16]](https://docs.scylladb.com/manual/stable/features/lwt.html)。共识、全序广播与线性一致 CAS 彼此等价，仅留给唯一约束与锁 [[17]](https://www.cs.utexas.edu/~lorenzo/corsi/cs380d/papers/p225-chandra.pdf)。
 
-本文与强主多数派共识（[DATA-06](./06-raft-paxos-quorum.md)）、物理时钟与租约（[DATA-07](./07-clock-lease-fencing.md)）、多对象事务隔离（[DATA-02](./02-mvcc-locks-isolation.md)）、LSM 回收（[DATA-03](./03-compaction-gc-stall.md)）、水平分片（[DATA-11](./11-sharding-online-ddl.md)）及异地单元化 CRDT（[DATA-13](./13-multi-region-data-reconcile.md)）清晰错位并形成完整数据面闭环。
+本文与强主多数派共识（[DATA-06](./06-raft-paxos-quorum.md)）、物理时钟与租约（[DATA-07](./07-clock-lease-fencing.md)）、多对象事务隔离（[DATA-02](./02-mvcc-locks-isolation.md)）、LSM 回收（[DATA-03](./03-compaction-gc-stall.md)）、水平分片（[DATA-11](./11-sharding-online-ddl.md)）及异地单元化 CRDT（[DATA-13](./13-multi-region-data-reconcile.md)）清晰分工，覆盖完整数据面协作链路。
 
 ![无主存储靠仲裁、反熵、版本向量与一致性选型闭合数据面](assets/23-leaderless-quorum-consistency/fig-01.svg)
 
@@ -28,7 +25,7 @@
 
 ## 第 1 章 · 无主复制与仲裁幻觉：为什么 $`W + R > N`$ 依然保证不了线性一致
 
-主从复制（[DATA-10](./10-mysql-pg-replication-ha.md)）与 Raft 强主共识（[DATA-06](./06-raft-paxos-quorum.md)）依赖单一 Leader 为写入排定全序，选主或断网期间分片停写。Amazon Dynamo（SOSP 2007）[[1]](https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf) 彻底取消主节点：任意协调者将写请求并行发往全部 $`N`$ 个副本，收齐 $`W`$ 个确认即返回成功；读请求收集 $`R`$ 个副本响应按版本选出最新值。Apache Cassandra [[18]](https://www.cs.cornell.edu/projects/ladis2009/papers/lakshman-ladis2009.pdf)、ScyllaDB 与 Riak 沿袭这一模型。但 DDIA 第 5 章指出，即使配成 $`W + R > N`$，无主仲裁依然存在六类破口，无法自动兑现线性一致性 [[2]](https://dataintensive.net/)。
+主从复制（[DATA-10](./10-mysql-pg-replication-ha.md)）与 Raft 强主共识（[DATA-06](./06-raft-paxos-quorum.md)）依赖单一 Leader 为写入排定全序，选主或断网期间分片停写。Amazon Dynamo（SOSP 2007）[[1]](https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf) 取消主节点：任意协调者将写请求并行发往全部 $`N`$ 个副本，收齐 $`W`$ 个确认即返回成功；读请求收集 $`R`$ 个副本响应按版本选出最新值。Apache Cassandra [[18]](https://www.cs.cornell.edu/projects/ladis2009/papers/lakshman-ladis2009.pdf)、ScyllaDB 与 Riak 沿袭这一模型。但 DDIA 第 5 章指出，即使配成 $`W + R > N`$，无主仲裁依然存在六类破口，无法自动兑现线性一致性 [[2]](https://dataintensive.net/)。
 
 ### 1.1 Dynamo / Cassandra / ScyllaDB / Riak 的无主读写路径
 
@@ -40,11 +37,11 @@
 
 ### 1.2 六大仲裁破口：为什么 $`W + R > N`$ 依然会脏读、丢写与时间倒流
 
-对照 DDIA 第 5 章 [[2]](https://dataintensive.net/)，以下六条破口彼此独立，触发任一条即击穿仲裁交集假设：
+对照 DDIA 第 5 章 [[2]](https://dataintensive.net/)，以下六条破口彼此独立，触发任一条即破坏仲裁交集假设：
 
 1. **破口一 · 宽松仲裁（Sloppy Quorum）与提示移交（Hinted Handoff）丢交集**：当主副本 `{P1, P2, P3}` 有节点不可达时，Dynamo 与 Riak 默认允许协调者将写入暂存到哈希环下游备用节点 `H1` 并计入 $`W`$ 确认，待主节点恢复后经 Hint 补发 [[1]](https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf) [[7]](https://aphyr.com/posts/285-call-me-maybe-riak)。此时仅落盘 `{P1, H1}` 的写入，被读 `{P1, P2, P3}` 的 `R=2` 读请求抽中 `{P2, P3}` 漏读的概率精确为 $`\binom{2}{2}/\binom{3}{2} = 33.33\%`$；若写落 `{H1, H2}` 则漏读 `100.00%`。Apache Cassandra 标准 `LOCAL_QUORUM` 不把 Hint 计入 $`W`$（仅 `ANY` 级别计入），但 Hints 仍只保留 `3` 小时（`max_hint_window`），超时丢弃后全靠反熵兜底 [[21]](https://cassandra.apache.org/doc/latest/cassandra/managing/operating/hints.html)。
 2. **破口二 · 并发写与物理时钟 LWW 静默丢写**：无主写没有全局排号，Cassandra 与 ScyllaDB 默认按墙上时间戳执行最后写入胜出（LWW）[[18]](https://www.cs.cornell.edu/projects/ladis2009/papers/lakshman-ladis2009.pdf)。NTP 数毫秒至数十毫秒偏移（见 [DATA-07](./07-clock-lease-fencing.md)）会让快时钟节点的旧写静默覆盖慢时钟节点的新写；同微秒碰撞时按字节序决胜，还会把并发更新的不同列拼成半脏行，破坏行级隔离 [[22]](https://jepsen.io/analyses/scylla-4.2-rc3)。
-3. **破口三 · 读写并发非原子可见性（先读新值、再读旧值）**：即使无故障、无时钟偏斜、无宽松仲裁，无主读写并发依然破坏线性一致 [[2]](https://dataintensive.net/)。如图 3 所示，写客户端并发写入 `v=2`，`R1` 先落盘而 `R2, R3` 在途。读客户端 `A`（`R=2`）读 `R1, R2` 拿到 `(v=2, v=1)` 返回新值 `v=2` 并结束；紧随 `A` 之后发起的读客户端 `B`（`R=2`）若命中 `R2, R3` 拿到 `(v=1, v=1)`，向用户返回旧值 `v=1`。在仅 `1/3` 副本落盘且无阻塞读修复的窗口内，连续两次随机 `R=2` 读出现时间倒流的概率为 $`(2/3) \times (1/3) = 22.22\%`$。
+3. **破口三 · 读写并发非原子可见性（先读新值、再读旧值）**：即使无故障、无时钟偏斜、无宽松仲裁，无主读写并发依然破坏线性一致 [[2]](https://dataintensive.net/)。如图 3 所示，写客户端并发写入 `v=2`，`R1` 先落盘而 `R2, R3` 在途。读客户端 `A`（`R=2`）读 `R1, R2` 拿到 `(v=2, v=1)` 返回新值 `v=2` 并结束；紧随 `A` 之后发起的读客户端 `B`（`R=2`）若命中 `R2, R3` 拿到 `(v=1, v=1)`，则会向用户返回旧值 `v=1`。在仅 `1/3` 副本落盘且无阻塞读修复的窗口内，连续两次随机 `R=2` 读出现时间倒流的概率为 $`(2/3) \times (1/3) = 22.22\%`$。
 
 ![读写并发下 W+R>N 仍会先读新值再读旧值破坏线性一致](assets/23-leaderless-quorum-consistency/fig-03.svg)
 
@@ -54,11 +51,11 @@
 
 ### 1.3 量化算术（Model 1）：PBS 概率有界陈旧度与仲裁延迟分布
 
-Bailis 等人（PVLDB 2012）提出概率有界陈旧度（PBS）[[3]](https://arxiv.org/abs/1204.6082)，用静态 $`k`$-陈旧度闭式解与动态 WARS（写传播 $`W`$、确认 $`A`$、读请求 $`R`$、读响应 $`S`$）$`t`$-可见性模型量化部分仲裁与降级仲裁的真实风险：
+Bailis 等人（PVLDB 2012）提出概率有界陈旧度（PBS）[[3]](https://arxiv.org/abs/1204.6082)，用静态 $`k`$-陈旧度闭式解与动态 WARS $`t`$-可见性模型（涵盖写传播 $`W`$、确认 $`A`$、读请求 $`R`$ 与响应 $`S`$）量化部分仲裁与降级仲裁的真实风险：
 
 $$p_{\text{stale}}(k=1) = \frac{\binom{N - W}{R}}{\binom{N}{R}}, \qquad p_{\text{stale}}(k) = \left(\frac{\binom{N - W}{R}}{\binom{N}{R}}\right)^k \quad (W + R \le N)$$
 
-用 `calc/23.py` 复算 `N=3` 本地 SSD 集群（写落盘中位 `2.0 ms`/p99 `12.0 ms`，确认 `0.6 ms`/`3.0 ms`，读单跳 `1.8 ms`/`10.0 ms`，跨区次近地域 RTT `35.0 ms`/`48.0 ms`，`50,000` 次蒙特卡洛模拟）：
+用 `calc/23.py` 对 `N=3` 本地 SSD 集群跑 `50,000` 次蒙特卡洛模拟：写落盘中位 `2.0 ms`/p99 `12.0 ms`，确认 `0.6 ms`/`3.0 ms`，读单跳 `1.8 ms`/`10.0 ms`，跨区次近地域 RTT `35.0 ms`/`48.0 ms`：
 
 ```bash
 $ python3 calc/23.py | sed -n '/MODEL 1:/,/MODEL 2a/p'
@@ -82,7 +79,7 @@ $ python3 calc/23.py | sed -n '/MODEL 1:/,/MODEL 2a/p'
 
 ![部分仲裁与宽松仲裁在毫秒窗口内仍存高概率陈旧读](assets/23-leaderless-quorum-consistency/fig-02.svg)
 
-四条量化判据由此落地：`LOCAL_ONE` 写后即读（`t=0 ms`）陈旧率达 `38.02%`（静态 `66.67%`），`W=2, R=1` 仍达 `17.64%`，须过 `10–20 ms` 才压入 `0.52%–0.05%`；宽松仲裁 `1` 节点写 Hint 令 `W=2, R=2` 瞬态陈旧率升至 `10.82%`（静态仅落 `1` 主 + `1` Hint 时达 `33.33%`）；`ALL / ONE` 将写 P99 从 `7.58 ms` 推高至 `17.09 ms` 且零故障容忍；双中心 `EACH_QUORUM` 写 P50 跃升至 `37.59 ms`（P99 `46.91 ms`），换取两地本地 `LOCAL_QUORUM` 读（P99 `5.68 ms`）零跨区陈旧。
+四条量化判据由此落地：`LOCAL_ONE` 写后即读（`t=0 ms`）陈旧率达 `38.02%`（静态 `66.67%`），`W=2, R=1` 仍达 `17.64%`，须过 `10–20 ms` 才压入 `0.52%–0.05%`。宽松仲裁 `1` 节点写 Hint 令 `W=2, R=2` 瞬态陈旧率升至 `10.82%`（静态仅落 `1` 主 + `1` Hint 时达 `33.33%`）。`ALL / ONE` 将写 P99 从 `7.58 ms` 推高至 `17.09 ms` 且零故障容忍；双中心 `EACH_QUORUM` 写 P50 跃升至 `37.59 ms`（P99 `46.91 ms`），换取两地本地 `LOCAL_QUORUM` 读（P99 `5.68 ms`）零跨区陈旧。
 
 ## 第 2 章 · 反熵修复、墓碑复活与并发冲突收敛：Read Repair、Merkle Tree 与版本向量
 
@@ -92,10 +89,10 @@ $ python3 calc/23.py | sed -n '/MODEL 1:/,/MODEL 2a/p'
 
 Apache Cassandra 4.0 移除了旧版概率后台读修复（`read_repair_chance`，CASSANDRA-13910），改为表级显式二选一 [[20]](https://cassandra.apache.org/doc/latest/cassandra/managing/operating/read_repair.html)：
 
-1. **`BLOCKING`（默认）**：摘要失配时，协调者阻塞当前读，待最新版本回写落后副本并凑齐本次读一致性级别的写确认后才返回。它彻底封住第 `1.2` 节“先新后旧”的时间倒流，保障单调仲裁读（Monotonic Quorum Reads），代价是失配读额外增加 `1` 轮全量拉取与 `1` 轮写盘尾延迟（可通过 Speculative Retry 缓解慢副本），且部分行查询只修复子集会破坏整分区的写原子性。
+1. **`BLOCKING`（默认）**：摘要失配时，协调者阻塞当前读，待最新版本回写落后副本并凑齐本次读一致性级别的写确认后才返回。它封住了第 `1.2` 节“先新后旧”的时间倒流，保障单调仲裁读（Monotonic Quorum Reads）。代价是失配读额外增加 `1` 轮全量拉取与 `1` 轮写盘尾延迟（可通过 Speculative Retry 缓解慢副本），且部分行查询只修复子集会破坏整分区的写原子性。
 2. **`NONE`**：仅内存归并返回最新值、不回写副本，保留分区写原子性且免除读路径写盘毛刺，但放弃单调仲裁读。
 
-读修复本质上是机会主义的——长期不被读取的冷键永不触发读修复，绝不可替代主动反熵修复 [[4]](https://cassandra.apache.org/doc/latest/cassandra/managing/operating/repair.html)。
+读修复本质上是机会主义的：长期不被读取的冷键永不触发读修复，绝不可替代主动反熵修复 [[4]](https://cassandra.apache.org/doc/latest/cassandra/managing/operating/repair.html)。
 
 ### 2.2 Merkle Tree 反熵分桶放大与增量修复风暴（Model 2a）
 
@@ -119,11 +116,11 @@ $ python3 calc/23.py | sed -n '/MODEL 2a/,/MODEL 2b/p'
 
 ![Merkle 树深过浅放大千倍重传，过深则推高内存开销](assets/23-leaderless-quorum-consistency/fig-04.svg)
 
-在早期 Cassandra 1.2/2.0 默认上限 `d=15`（`32,768` 叶桶，单叶 `2.000 MiB`）下，单个坏键放大 `2,048x`，`9.77 MiB` 离散增量标脏 `26.30%` 叶桶并重传 `16.83 GiB`（`1,765x`）；过浅 `d=10` 更令 `99.99%` 叶桶标脏退化为整段 `64.00 GiB` 全量拷贝（`6,711x`）；过深 `d=20` 虽压至 `0.61 GiB`（`64x`），但单树占 `128.00 MiB` 内存，叠加高 vnodes 与并发校验易挤爆堆触发长 STW GC。工程甜点在 `d=18`（Cassandra 3.11 默认 `repair_session_max_tree_depth = 18`，单叶 `0.250 MiB`、重传 `2.40 GiB`、单树 `32.00 MiB`）或 Cassandra 4.0+ 按 `repair_session_space` 动态限深（CASSANDRA-14096）配合增量修复 [[35]](https://cassandra.apache.org/doc/latest/cassandra/managing/configuration/cass_yaml_file.html)。操作上全环各节点必须执行 `nodetool repair -pr`（仅修主负责令牌段，消除 `3x` 重复校验），日常增量修复减少 I/O，同时周期性补跑 `nodetool repair --full` 兜底静默盘错 [[4]](https://cassandra.apache.org/doc/latest/cassandra/managing/operating/repair.html)。
+在早期 Cassandra 1.2/2.0 默认上限 `d=15`（`32,768` 叶桶，单叶 `2.000 MiB`）下，单个坏键放大 `2,048x`，`9.77 MiB` 离散增量标脏 `26.30%` 叶桶并重传 `16.83 GiB`（`1,765x`）。过浅 `d=10` 更令 `99.99%` 叶桶标脏，退化为整段 `64.00 GiB` 全量拷贝（`6,711x`）。过深 `d=20` 虽压至 `0.61 GiB`（`64x`），但单树占 `128.00 MiB` 内存，叠加高 vnodes 与并发校验易挤爆堆触发长 STW GC。工程甜点在 `d=18`，即 Cassandra 3.11 默认的 `repair_session_max_tree_depth = 18`（单叶 `0.250 MiB`、重传 `2.40 GiB`、单树 `32.00 MiB`），或 Cassandra 4.0+ 按 `repair_session_space` 动态限深（CASSANDRA-14096）配合增量修复 [[35]](https://cassandra.apache.org/doc/latest/cassandra/managing/configuration/cass_yaml_file.html)。操作上全环各节点必须执行 `nodetool repair -pr`（仅修主负责令牌段，消除 `3x` 重复校验），日常用增量修复降低 I/O，同时周期性补跑 `nodetool repair --full` 兜底静默盘错 [[4]](https://cassandra.apache.org/doc/latest/cassandra/managing/operating/repair.html)。
 
 ### 2.3 墓碑复活与读扫描放大算术（Model 2b）
 
-`DELETE`、写 `NULL` 与 `TTL` 过期都会向 SSTable 追加墓碑。墓碑彻底清除须同时满足三道门禁：存活时长超过 `gc_grace_seconds`（默认 `864,000 s` = `10` 天）；所有含更旧同分区数据的 SSTable 共同参与本次 Compaction（旧大 SSTable 压底会无限期阻断墓碑清理）；若启用 `only_purge_repaired_tombstones` 则还须已完成增量修复 [[5]](https://cassandra.apache.org/doc/latest/cassandra/managing/operating/compaction/tombstones.html) [[6]](https://thelastpickle.com/blog/2016/07/27/about-deletes-and-tombstones.html)。
+`DELETE`、写 `NULL` 与 `TTL` 过期都会向 SSTable 追加墓碑。墓碑物理清除须同时满足三道条件：存活时长超过 `gc_grace_seconds`（默认 `864,000 s` = `10` 天）；所有含更旧同分区数据的 SSTable 共同参与本次 Compaction（旧大 SSTable 压底会长期阻断清理）；若启用 `only_purge_repaired_tombstones` 则还须已完成增量修复 [[5]](https://cassandra.apache.org/doc/latest/cassandra/managing/operating/compaction/tombstones.html) [[6]](https://thelastpickle.com/blog/2016/07/27/about-deletes-and-tombstones.html)。
 
 由此立下两条硬红线：全集群 `nodetool repair -pr` 周期必须严控在 `gc_grace_seconds` 以内（如每 `7` 天一轮），离线超 `10` 天节点禁直接重启回归须清盘替换；其次严禁把无主表当单分区高频删改队列。用 `calc/23.py` Model 2b 复算 `100` 条活行叠加 `0..100,000` 墓碑的读扫描放大（基线 `1.20 ms`，单墓碑 `2.5 μs` 与 `128 B` 瞬态堆）：
 
@@ -138,7 +135,7 @@ $ python3 calc/23.py | sed -n '/MODEL 2b/,/MODEL 3a/p'
   T=100000 | scan_amp=1001.0x | read_lat=251.20 ms | heap=12.21 MiB | abort_exception
 ```
 
-墓碑越过默认告警线 `1,000` 时扫描放大 `11.0x`（`3.70 ms`）；堆至 `35,000` 条时放大 `351.0x`、延迟飙至 `88.70 ms`（`4.27 MiB` 堆分配）；撞上 `100,000` 条熔断线（`1,001.0x`、`251.20 ms`、`12.21 MiB`）引擎直接抛出 `TombstoneOverwhelmingException` 护机 [[35]](https://cassandra.apache.org/doc/latest/cassandra/managing/configuration/cass_yaml_file.html)。治本需按时间桶分片并配 `TWCS` 整文件过期丢弃（见 [DATA-03](./03-compaction-gc-stall.md)）。
+墓碑越过默认告警线 `1,000` 时扫描放大 `11.0x`（`3.70 ms`）；堆至 `35,000` 条时放大 `351.0x`、延迟飙至 `88.70 ms`（`4.27 MiB` 堆分配）。撞上 `100,000` 条熔断线（`1,001.0x`、`251.20 ms`、`12.21 MiB`）时，引擎直接抛出 `TombstoneOverwhelmingException` 护机 [[35]](https://cassandra.apache.org/doc/latest/cassandra/managing/configuration/cass_yaml_file.html)。治本需按时间桶分片并配 `TWCS` 整文件过期丢弃（见 [DATA-03](./03-compaction-gc-stall.md)）。
 
 ### 2.4 从 LWW 静默丢写到 Lamport 时钟、版本向量与 Dotted Version Vectors
 
@@ -147,7 +144,7 @@ $ python3 calc/23.py | sed -n '/MODEL 2b/,/MODEL 3a/p'
 1. **物理时间戳 LWW**：每列仅占 `8 B`、天然收敛，但抹平了因果覆写与并发冲突，时钟偏移或并发写必然静默丢更新；若某节点时钟跳前 `1` 小时写入墓碑，随后整整 `1` 小时内的正常写入全被该未来墓碑吞噬 [[23]](https://aphyr.com/posts/294-call-me-maybe-cassandra)。
 2. **Lamport 逻辑时钟**：每节点维护单调对 `(counter, node_id)`，收消息时置 `max(local, remote) + 1` [[24]](https://lamport.azurewebsites.net/pubs/time-clocks.pdf)。若 `a -> b` 必有 `L(a) < L(b)`，可给出与因果一致的全序，但无法从 `L(x) < L(y)` 反推两事件究竟是因果先后还是并发冲突。
 3. **版本向量（Version Vectors）与兄弟值（Siblings）**：为每个键记录各副本计数向量 $`V = \{r_1: c_1, \dots, r_N: c_N\}`$ [[1]](https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf)。若 $`V_b`$ 逐维支配 $`V_a`$ 则安全覆写；若互不包含则保留双份兄弟值交由客户端或 CRDT 合并（多主 CRDT 衔接 [DATA-13](./13-multi-region-data-reconcile.md)）。
-4. **点状版本向量（Dotted Version Vectors, DVV）**：经典服务端版本向量让多客户端经同一协调节点并发写时共享单一对象向量，分不清新写看过哪份旧兄弟值，诱发“兄弟值爆炸” [[8]](https://arxiv.org/abs/1011.5808) [[9]](https://docs.riak.com/riak/kv/latest/learn/concepts/causal-context/index.html)。Preguiça 等人（2010）提出的 DVV（Riak 2.0 起引入，新桶类型推荐启用 `dvv_enabled = true`）将每个兄弟值的唯一诞生点 Dot `{server_id, counter}` 与全局已知因果过去（Summary Vector）分离：写入到达时，凡被请求上下文涵盖的旧 Dot 立刻淘汰，仅保留真正并发的 Dot，既杜绝虚假兄弟值爆炸，又将元数据严格锁在副本数 $`O(N)`$ 内 [[8]](https://arxiv.org/abs/1011.5808) [[9]](https://docs.riak.com/riak/kv/latest/learn/concepts/causal-context/index.html)。
+4. **点状版本向量（Dotted Version Vectors, DVV）**：经典服务端版本向量让多客户端经同一协调节点并发写时共享单一对象向量，分不清新写看过哪份旧兄弟值，诱发“兄弟值爆炸” [[8]](https://arxiv.org/abs/1011.5808) [[9]](https://docs.riak.com/riak/kv/latest/learn/concepts/causal-context/index.html)。Preguiça 等人（2010）提出的 DVV（Riak 2.0 起引入，新桶类型推荐启用 `dvv_enabled = true`）将每个兄弟值的唯一诞生点 Dot `{server_id, counter}` 与全局已知因果过去（Summary Vector）分离。写入到达时，凡被请求上下文涵盖的旧 Dot 立刻淘汰，仅保留真正并发的 Dot，既杜绝虚假兄弟值爆炸，又将元数据严格锁在副本数 $`O(N)`$ 内 [[8]](https://arxiv.org/abs/1011.5808) [[9]](https://docs.riak.com/riak/kv/latest/learn/concepts/causal-context/index.html)。
 
 ## 第 3 章 · 分区二级索引与再平衡的隐藏尾延迟：Local Index vs Global Index 与 vnodes 代价
 
@@ -157,13 +154,13 @@ DDIA 第 6 章指出，分布式分区的两类隐藏尾延迟常在集群从个
 
 ![局部二级索引拖垮读尾延迟，全局二级索引转嫁异步写滞后](assets/23-leaderless-quorum-consistency/fig-05.svg)
 
-1. **文档分区局部二级索引（Local Index）**：以 Cassandra `2i` [[25]](https://cassandra.apache.org/doc/latest/cassandra/developing/cql/indexing/2i/2i-overview.html) 与 Cassandra 5.0 存储附着索引 `SAI` [[26]](https://cassandra.apache.org/doc/latest/cassandra/developing/cql/indexing/sai/sai-overview.html) 为代表。每个节点仅为本地主数据分区维护独立索引（SAI 深度集成 Memtable/SSTable，压低磁盘开销并支持组合谓词与向量检索）。写入完全在单分片同步完成；但只要查询未带主表分区键，协调者必须向全部 $`P`$ 个分片执行 Scatter-Gather 广播再归并。
-2. **词项分区全局二级索引（Global Index）**：以 ScyllaDB 默认 GSI（基于物化视图，以索引列为分区键、原主键为聚簇键）[[27]](https://docs.scylladb.com/manual/stable/cql/secondary-indexes.html) 与手动反查映射表（见 [DATA-11](./11-sharding-online-ddl.md)）为代表。查询直奔 `1` 个索引分片再回表点查，彻底消除全环广播；代价是跨分片写更新默认异步执行，引入毫秒级索引滞后及异常分区下的基表-视图失步风险 [[27]](https://docs.scylladb.com/manual/stable/cql/secondary-indexes.html) [[22]](https://jepsen.io/analyses/scylla-4.2-rc3)。
+1. **文档分区局部二级索引（Local Index）**：以 Cassandra `2i` [[25]](https://cassandra.apache.org/doc/latest/cassandra/developing/cql/indexing/2i/2i-overview.html) 与 Cassandra 5.0 存储附着索引 `SAI` [[26]](https://cassandra.apache.org/doc/latest/cassandra/developing/cql/indexing/sai/sai-overview.html) 为代表。每个节点仅为本地主数据分区维护独立索引，其中 SAI 深度集成 Memtable/SSTable，压低磁盘开销并支持组合谓词与向量检索。写入完全在单分片同步完成；但只要查询未带主表分区键，协调者必须向全部 $`P`$ 个分片执行 Scatter-Gather 广播再归并。
+2. **词项分区全局二级索引（Global Index）**：以 ScyllaDB 默认 GSI（基于物化视图，以索引列为分区键、原主键为聚簇键）[[27]](https://docs.scylladb.com/manual/stable/cql/secondary-indexes.html) 与手动反查映射表（见 [DATA-11](./11-sharding-online-ddl.md)）为代表。查询直奔 `1` 个索引分片再回表点查，消除全环广播；代价是跨分片写更新默认异步执行，引入毫秒级索引滞后及异常分区下的基表-视图失步风险 [[27]](https://docs.scylladb.com/manual/stable/cql/secondary-indexes.html) [[22]](https://jepsen.io/analyses/scylla-4.2-rc3)。
 3. **同分区键局部二级索引（LSI）**：ScyllaDB 支持用双括号让二级索引共享基表分区键 [[28]](https://docs.scylladb.com/manual/stable/features/local-secondary-indexes.html)。基表与索引视图物理共置同一节点，Token-Aware 驱动实现零跨节点单跳本地读，且写入时同步更新索引（视图写失败即报错），是查询必带业务分区键（如租户/频道）时的最优解。
 
 ### 3.2 量化算术（Model 3a）：Scatter-Gather 扇出尾延迟放大
 
-按 Dean & Barroso《The Tail at Scale》[[10]](https://research.google/pubs/the-tail-at-scale/) 极值定律，设单分片查询耗时独立同分布（对数正态 `p50 = 2.00 ms`，`p99 = 15.00 ms`，超 `15.00 ms` 概率 $`p = 0.01`$），向 $`P`$ 个分片扇出等待最慢者返回时：
+按 Dean & Barroso《The Tail at Scale》[[10]](https://research.google/pubs/the-tail-at-scale/) 极值定律，设单分片查询耗时独立同分布且服从对数正态分布，`p50 = 2.00 ms`、`p99 = 15.00 ms`、超 `15.00 ms` 概率 $`p = 0.01`$，向 $`P`$ 个分片扇出等待最慢者返回时：
 
 $$P(L_{\max} > 15.00\text{ ms}) = 1 - (1 - 0.01)^P, \qquad F_{L_{\max}}(x) = [F_L(x)]^P \implies x_q = F_L^{-1}\!\left(q^{1/P}\right)$$
 
@@ -180,7 +177,7 @@ $ python3 calc/23.py | sed -n '/MODEL 3a/,/MODEL 3b/p'
   P=512 | P(>15ms)= 99.42% | p50=26.87 ms | p99=70.42 ms (4.69x)
 ```
 
-扇出至 `32` 分片时已有 `27.50%` 请求超 `15.00 ms`（P99 `38.65 ms`，`2.58x`）；至 `128` 分片时连 P50（`18.19 ms`）都超过原单分片 P99，`72.37%` 踩中慢分片、P99 达 `52.82 ms`（`3.52x`）；至 `512` 分片达 `99.42%` 与 `70.42 ms`（`4.69x`）。在线热路径必须禁止大集群无分区键局部索引广播。
+扇出至 `32` 分片时已有 `27.50%` 请求超 `15.00 ms`（P99 `38.65 ms`，`2.58x`）。至 `128` 分片时连 P50（`18.19 ms`）都超过原单分片 P99，`72.37%` 踩中慢分片、P99 达 `52.82 ms`（`3.52x`）；至 `512` 分片达 `99.42%` 与 `70.42 ms`（`4.69x`）。在线热路径必须禁止大集群无分区键局部索引广播。
 
 ### 3.3 虚拟节点（vnodes）再平衡陷阱与双宕不可用概率（Model 3b）
 
@@ -204,7 +201,7 @@ $ python3 calc/23.py | sed -n '/MODEL 3b/,/MODEL 4/p'
 
 ![num_tokens=256 让 48 节点集群双宕机必丢仲裁](assets/23-leaderless-quorum-consistency/fig-06.svg)
 
-`num_tokens = 256` 使 `48` 与 `96` 节点集群任意两机同时故障丢仲裁概率恒为 `100.00%`。因此 Cassandra 4.0（CASSANDRA-13701）将默认降至 `16`，并建议超 `50` 节点停用 `16`、超 `30` 节点压至 `num_tokens = 4` 配预测令牌分配（`allocate_tokens_for_local_replication_factor = 3`），将 `48` 节点风险压回 `28.87%`（`96` 节点 `15.50%`）[[34]](https://cassandra.apache.org/doc/latest/cassandra/getting-started/production.html) [[35]](https://cassandra.apache.org/doc/latest/cassandra/managing/configuration/cass_yaml_file.html)。存量集群无法原地改 `num_tokens`，须借新数据中心迁环；ScyllaDB 则以 Raft 调度的动态 Tablets 模型从架构层替代静态令牌环 [[29]](https://docs.scylladb.com/manual/stable/architecture/tablets.html)。
+`num_tokens = 256` 使 `48` 与 `96` 节点集群任意两机同时故障丢仲裁概率恒为 `100.00%`。因此 Cassandra 4.0（CASSANDRA-13701）将默认降至 `16`，并建议超 `50` 节点停用 `16`、超 `30` 节点压至 `num_tokens = 4`。配合预测令牌分配 `allocate_tokens_for_local_replication_factor = 3`，可把 `48` 节点风险压回 `28.87%`（`96` 节点 `15.50%`）[[34]](https://cassandra.apache.org/doc/latest/cassandra/getting-started/production.html) [[35]](https://cassandra.apache.org/doc/latest/cassandra/managing/configuration/cass_yaml_file.html)。存量集群无法原地改 `num_tokens`，须借新数据中心迁环；ScyllaDB 则以 Raft 调度的动态 Tablets 模型从架构层替代静态令牌环 [[29]](https://docs.scylladb.com/manual/stable/architecture/tablets.html)。
 
 ## 第 4 章 · 一致性谱系与工程选型：线性一致性、因果一致性、会话保证与全序广播
 
@@ -212,15 +209,15 @@ DDIA 第 9 章将分布式一致性拉成一条清晰坐标轴，让架构评审
 
 ### 4.1 严格区分线性一致性与可串行化
 
-- **线性一致性（Linearizability）**：Herlihy & Wing（1990）定义的单对象实时新鲜度属性 [[30]](https://cs.brown.edu/people/mph/HerlihyW90/p463-herlihy.pdf)。系统对外呈现“单副本且每次读写瞬间生效”错觉：写 `x=2` 返回后或任一读观察到 `x=2` 后，后续所有读都必须看到 `x=2` 或更新值。适用于锁、选主、全局唯一约束与跨通道依赖，但不防多键写偏斜。
+- **线性一致性（Linearizability）**：Herlihy & Wing（1990）定义的单对象实时新鲜度属性 [[30]](https://cs.brown.edu/people/mph/HerlihyW90/p463-herlihy.pdf)。系统对外呈现“单副本且每次读写立即生效”语义：写 `x=2` 返回后或任一读观察到 `x=2` 后，后续所有读都必须看到 `x=2` 或更新值。适用于锁、选主、全局唯一约束与跨通道依赖，但不防多键写偏斜。
 - **可串行化（Serializability）**：多对象事务隔离属性（见 [DATA-02](./02-mvcc-locks-isolation.md)），要求并发事务等价于某种串行顺序，但不强求该顺序匹配真实物理时间。
 - **严格可串行化（Strict Serializability）**：线性一致 + 可串行化叠加（如 Spanner / CockroachDB，见 [DATA-07](./07-clock-lease-fencing.md)、[DATA-12](./12-newsql-distributed-sql.md)）。
 
 ### 4.2 CAP 误读辨析与 PACELC 真实代价
 
-Gilbert & Lynch（2002）证明异步网络分区（P）下线性一致（C）与每非崩溃节点必有非错响应（A）不可兼得 [[31]](https://users.ece.cmu.edu/~adrian/731-sp04/readings/GL-cap.pdf)。工程界常把 CAP 误读为“三选二（选 CA）”，但分区是物理现实无法勾选关闭。Abadi（2012）的 PACELC 更贴近日常运维：发生分区（P）时权衡 A 与 C；平时无分区（E）时权衡延迟（L）与一致性（C）[[13]](https://www.cs.umd.edu/~abadi/papers/abadi-pacelc.pdf)。Dynamo / Cassandra / Riak 属 `PA/EL`，跨区 Raft 与 Paxos LWT 属 `PC/EC`——即便全年不断网，线性一致仍必付跨区同步 RTT。
+Gilbert & Lynch（2002）证明异步网络分区（P）下线性一致（C）与每非崩溃节点必有非错响应（A）不可兼得 [[31]](https://users.ece.cmu.edu/~adrian/731-sp04/readings/GL-cap.pdf)。工程界常把 CAP 误读为“三选二（选 CA）”，但分区是物理现实无法勾选关闭。Abadi（2012）的 PACELC 更贴近日常运维：发生分区（P）时权衡 A 与 C，平时无分区（E）时权衡延迟（L）与一致性（C）[[13]](https://www.cs.umd.edu/~abadi/papers/abadi-pacelc.pdf)。Dynamo / Cassandra / Riak 属 `PA/EL`，跨区 Raft 与 Paxos LWT 属 `PC/EC`：即便全年不断网，线性一致仍必付跨区同步 RTT。
 
-### 4.3 高性价比护栏：会话保证与因果一致性
+### 4.3 低开销一致性保证：会话保证与因果一致性
 
 Terry 等人（1994）在 Bayou 中提出四条可组合会话保证，能在无主副本上以低代价堵住大部分体验漏洞 [[32]](https://www.cs.utexas.edu/~lorenzo/corsi/cs380d/papers/SessionGuaranteesBayou.pdf)：
 
@@ -233,13 +230,13 @@ Terry 等人（1994）在 Bayou 中提出四条可组合会话保证，能在无
 
 ### 4.4 全序广播、线性一致存储与共识的等价性
 
-Chandra & Toueg（1996）[[17]](https://www.cs.utexas.edu/~lorenzo/corsi/cs380d/papers/p225-chandra.pdf) 与 DDIA 第 9 章 [[2]](https://dataintensive.net/) 确立了压轴等价定理：共识（Paxos / Raft / ZAB）、全序广播（所有节点可靠同序投递）与线性一致 CAS 寄存器三者在数学上彼此等价——多轮共识构成全序日志；向全序日志追加唯一性声明或读栅栏即可实现线性一致 CAS；反过来，凭线性一致自增 CAS 分配序号即得全序广播，竞争写入首个值即解决共识。因此任何宣称“无共识协调却跨机房零延迟提供线性一致锁”的方案在理论上必有破口。
+Chandra & Toueg（1996）[[17]](https://www.cs.utexas.edu/~lorenzo/corsi/cs380d/papers/p225-chandra.pdf) 与 DDIA 第 9 章 [[2]](https://dataintensive.net/) 确立了核心等价定理：共识（Paxos / Raft / ZAB）、全序广播（所有节点可靠同序投递）与线性一致 CAS 寄存器三者在数学上彼此等价。多轮共识构成全序日志，向全序日志追加唯一性声明或读栅栏即可实现线性一致 CAS；反过来，凭线性一致自增 CAS 分配序号即得全序广播，竞争写入首个值即解决共识。因此任何宣称“无共识协调却跨机房零延迟提供线性一致锁”的方案在理论上必有破口。
 
 ![共识、全序广播与线性一致存储三者在理论上彼此等价](assets/23-leaderless-quorum-consistency/fig-08.svg)
 
 ### 4.5 量化算术（Model 4）：跨区域线性一致 vs 因果一致的延迟与吞吐上限
 
-设同城 RTT `1.5 ms`、本地 Commit Log `fsync` `0.8 ms`、跨三区次近地域仲裁 RTT `35.0 ms`。Cassandra 单分区 LWT（`IF NOT EXISTS`）默认走 `4-RTT` Paxos v1（`Prepare → Read → Propose → Commit`；4.1+/5.0 可选 `paxos_variant: v2` 压至 `2-RTT`）[[15]](https://cassandra.apache.org/doc/latest/cassandra/developing/cql/dml.html) [[35]](https://cassandra.apache.org/doc/latest/cassandra/managing/configuration/cass_yaml_file.html)，ScyllaDB 将旧行读搭便车合进 `Prepare` 压至 `3-RTT` 并强制同步刷 Commit Log [[16]](https://docs.scylladb.com/manual/stable/features/lwt.html) [[36]](https://docs.scylladb.com/manual/stable/kb/lwt-differences.html)。用 `calc/23.py` Model 4 复算五档延迟与单热键串行吞吐上限：
+设同城 RTT `1.5 ms`、本地 Commit Log `fsync` `0.8 ms`、跨三区次近地域仲裁 RTT `35.0 ms`。Cassandra 单分区 LWT（`IF NOT EXISTS`）默认走 `4-RTT` Paxos v1（`Prepare → Read → Propose → Commit`），4.1+/5.0 可选 `paxos_variant: v2` 压至 `2-RTT` [[15]](https://cassandra.apache.org/doc/latest/cassandra/developing/cql/dml.html) [[35]](https://cassandra.apache.org/doc/latest/cassandra/managing/configuration/cass_yaml_file.html)。ScyllaDB 将旧行读搭便车合进 `Prepare`，压至 `3-RTT` 并强制同步刷 Commit Log [[16]](https://docs.scylladb.com/manual/stable/features/lwt.html) [[36]](https://docs.scylladb.com/manual/stable/kb/lwt-differences.html)。用 `calc/23.py` Model 4 复算五档延迟与单热键串行吞吐上限：
 
 ```bash
 $ python3 calc/23.py | sed -n '/MODEL 4/,/MODEL 5/p'
@@ -259,19 +256,19 @@ $ python3 calc/23.py | sed -n '/MODEL 4/,/MODEL 5/p'
 
 ### 5.1 【公开事件·审计报告】Jepsen 对 Scylla 4.2-rc3 的一致性审计（2020-12-23）
 
-2020 年 12 月 23 日，Jepsen 发布社区版 Scylla `4.2-rc3` 审计报告，披露 `7` 项缺陷 [[22]](https://jepsen.io/analyses/scylla-4.2-rc3)：其一，健康无故障集群中 LWT 仍因行哈希不完整等缺陷出现陈旧读与多时间线脑裂（`4.2` / `4.3.rc1` 修复）；其二，虽 LWT 自身走 Paxos，但集群拓扑仍沿用最终一致的 Gossip 协议，节点变更或 `nodetool remove` 与网络分区并发时各节点对法定人数成员看法分裂引发 LWT 脑裂，直接推动 ScyllaDB 将成员管理全面迁往 Raft；其三，普通非 LWT 并发写哪怕配 `QUORUM` 或 `ALL`，仍因 LWW 时间戳仲裁与碰撞混杂不同操作的列值，不具备原文档宣称的隔离性（审计后文档移除该声明），此外还检出 LWT 中止读（`4.2.1` 修复）与批处理漏返行（`4.3.rc1` 修复）[[22]](https://jepsen.io/analyses/scylla-4.2-rc3)。
+2020 年 12 月 23 日，Jepsen 发布社区版 Scylla `4.2-rc3` 审计报告，披露 `7` 项缺陷 [[22]](https://jepsen.io/analyses/scylla-4.2-rc3)。其一，健康无故障集群中 LWT 仍因行哈希不完整等缺陷出现陈旧读与多时间线脑裂（`4.2` / `4.3.rc1` 修复）。其二，虽 LWT 自身走 Paxos，但集群拓扑仍沿用最终一致的 Gossip 协议，节点变更或 `nodetool remove` 与网络分区并发时各节点对法定人数成员看法分裂引发 LWT 脑裂，直接推动 ScyllaDB 将成员管理全面迁往 Raft。其三，普通非 LWT 并发写哪怕配 `QUORUM` 或 `ALL`，仍因 LWW 时间戳仲裁与碰撞混杂不同操作的列值，不具备原文档宣称的隔离性（审计后文档移除该声明）；报告还检出 LWT 中止读（`4.2.1` 修复）与批处理漏返行（`4.3.rc1` 修复）[[22]](https://jepsen.io/analyses/scylla-4.2-rc3)。
 
 ### 5.2 【厂商公告】Discord 从 177 节点 Cassandra 迁移至 72 节点 ScyllaDB（2023-03-06）
 
-2023 年 3 月 6 日，Discord 工程团队公布将数万亿消息库从 `177` 台 Cassandra（单机 `4 TB`）迁至 `72` 台 C++ Shard-per-Core ScyllaDB（单机 `9 TB`）的复盘 [[33]](https://discord.com/blog/how-discord-stores-trillions-of-messages)。原集群按 `(channel_id, bucket)` 分区，大频道热分区并发读叠加 JVM GC 停顿与昂贵 Compaction 导致频繁告警与尾延迟抖动；迁移末尾更撞上 Cassandra 中从未合并掉的巨型墓碑令牌段导致迁移器反复超时，手动 Compaction 清理墓碑后数秒内即收官。配合 Rust 数据服务层按一致性哈希路由做同键请求合并（Request Coalescing），历史消息读 `p99` 从 `40–125 ms` 降至平稳 `15 ms`，消息写 `p99` 从 `5–70 ms` 收敛至 `5 ms` [[33]](https://discord.com/blog/how-discord-stores-trillions-of-messages)。
+2023 年 3 月 6 日，Discord 工程团队公布将数万亿消息库从 `177` 台 Cassandra（单机 `4 TB`）迁至 `72` 台 C++ Shard-per-Core ScyllaDB（单机 `9 TB`）的复盘 [[33]](https://discord.com/blog/how-discord-stores-trillions-of-messages)。原集群按 `(channel_id, bucket)` 分区，大频道热分区并发读叠加 JVM GC 停顿与昂贵 Compaction 导致频繁告警与尾延迟抖动。迁移末尾更撞上 Cassandra 中从未合并掉的巨型墓碑令牌段导致迁移器反复超时，手动 Compaction 清理墓碑后数秒内即收官。配合 Rust 数据服务层按一致性哈希路由做同键请求合并（Request Coalescing），历史消息读 `p99` 从 `40–125 ms` 降至平稳 `15 ms`，消息写 `p99` 从 `5–70 ms` 收敛至 `5 ms` [[33]](https://discord.com/blog/how-discord-stores-trillions-of-messages)。
 
 ### 5.3 【公开事件·审计报告】Jepsen 对 Riak 宽松仲裁 / LWW 与 Cassandra 2.0 早期 LWT 的审计（2013）
 
-2013 年 Jepsen 故障注入实测留下两条教科书级基线：在 Riak `lww-sloppy-quorum`（默认 `allow-mult = false`）测试中，甚至在无分区的健康集群里并发写入 `2,000` 条全部返回成功确认，最终仅存活 `566` 条、永久丢失 `1,434` 条（`71.7%` 丢写率），改开兄弟值（`allow-mult = true`）并用 CRDT 合并才实现 `100%` 保留 [[7]](https://aphyr.com/posts/285-call-me-maybe-riak)；在 Cassandra 2.0.0 审计中，普通 LWW 集合写丢掉 `285 / 1,009` 条确认写（`28.25%`），而早期 `4-RTT` Paxos LWT 在无分区下即触发死锁并暴露 `#6012`（单轮 Paxos 接受多提案致 `1%–5%` 丢写）与 `#6013`（高假阴性率）两个实现缺陷（后在社区修复）[[23]](https://aphyr.com/posts/294-call-me-maybe-cassandra)。
+2013 年 Jepsen 故障注入实测留下两条典型基线。在 Riak `lww-sloppy-quorum`（默认 `allow-mult = false`）测试中，甚至在无分区的健康集群里并发写入 `2,000` 条全部返回成功确认，最终仅存活 `566` 条、永久丢失 `1,434` 条（`71.7%` 丢写率），改开兄弟值（`allow-mult = true`）并用 CRDT 合并才实现 `100%` 保留 [[7]](https://aphyr.com/posts/285-call-me-maybe-riak)。在 Cassandra 2.0.0 审计中，普通 LWW 集合写丢掉 `285 / 1,009` 条确认写（`28.25%`）。早期 `4-RTT` Paxos LWT 在无分区下即触发死锁，并暴露 `#6012`（单轮 Paxos 接受多提案致 `1%–5%` 丢写）与 `#6013`（高假阴性率）两个实现缺陷，后续均在社区修复 [[23]](https://aphyr.com/posts/294-call-me-maybe-cassandra)。
 
 ### 5.4 【示意】48 节点无主 KV 集群复合故障量化推演（Model 5）
 
-设某 `48` 节点无主集群（`RF=3`、`LOCAL_QUORUM`、遗留 `num_tokens=256`、允许 Hint 顶替仲裁、活跃订单表建无分区键局部 `2i`）因凭证过期连续 `14` 天漏跑 `nodetool repair -pr`（越过 `10` 天 `gc_grace_seconds`），叠加定时批删与 `4` 分钟（`240 s`）跨机架端口抖动。按 `calc/23.py` Model 5 对比加固前后：
+设某 `48` 节点无主集群采用 `RF=3`、`LOCAL_QUORUM`、遗留 `num_tokens=256`，允许 Hint 顶替仲裁，并在活跃订单表上建了无分区键局部 `2i`。因凭证过期，集群连续 `14` 天漏跑 `nodetool repair -pr`（越过 `10` 天 `gc_grace_seconds`），叠加定时批删与 `4` 分钟（`240 s`）跨机架端口抖动。按 `calc/23.py` Model 5 对比加固前后：
 
 | 故障维度 | 加固前（高风险组合） | 加固后（工程基线） | 量化改善（`calc/23.py`） |
 |---|---|---|---|
@@ -291,7 +288,7 @@ $ python3 calc/23.py | sed -n '/MODEL 4/,/MODEL 5/p'
 - [ ] **3. 核验全环时钟偏移防 LWW 丢写与未来墓碑**：全节点跑 `chronyc tracking`。判据：`System time` 偏移 `< 5 ms`，零时钟前跳。动作：偏移超 `50 ms` 节点立即摘离协调入口并排查未来时间戳墓碑；余额与唯一约束表禁用普通 LWW。
 - [ ] **4. 核对 `BLOCKING` 读修复与摘要失配率**：运行 `cqlsh -e "DESCRIBE TABLE <ks>.<table>;"` 及 PromQL `rate(cassandra_client_request_read_repair_blocking_total[5m])`。判据：单调仲裁读表配 `read_repair = 'BLOCKING'`，稳态读修复触发率 `< 0.5%`。动作：超 `5%` 时排查底层网络丢包与节点丢写，勿盲改 `NONE`。
 - [ ] **5. 巡检反熵修复新鲜度 vs `gc_grace_seconds`**：比对最近 `nodetool repair -pr` 完成时间与 `cqlsh -e "SELECT table_name, gc_grace_seconds FROM system_schema.tables WHERE keyspace_name='<ks>';"`。判据：最久未修节点距今 `< 0.7 * gc_grace_seconds`（默认 `<= 7` 天）。动作：距红线不足 `48 h` 立即优先补跑 `-pr` 并在必要时临时上调 `gc_grace_seconds`。
-- [ ] **6. 限流 Merkle 树修复 I/O 与过修复风暴**：运行 `nodetool netstats`、`nodetool getstreamthroughput` 与 `iostat -xz 1`。判据：修复期网卡 `< 60%`、磁盘 `%util < 75%`、Old Gen `< 75%`。动作：遇数十 GiB 过修复风暴立刻执行 `nodetool setstreamthroughput -m 100`（MiB/s；Cassandra 4.0 及更早版本默认单位为 Mb/s，不带 `-m` 设 `800`）并切分令牌段错峰增量修复。
+- [ ] **6. 限流 Merkle 树修复 I/O 与过修复风暴**：运行 `nodetool netstats`、`nodetool getstreamthroughput` 与 `iostat -xz 1`。判据：修复期网卡 `< 60%`、磁盘 `%util < 75%`、Old Gen `< 75%`。动作：遇数十 GiB 过修复风暴立刻执行 `nodetool setstreamthroughput -m 100`（单位 MiB/s），Cassandra 4.0 及更早版本默认单位为 Mb/s（不带 `-m` 设 `800`），并切分令牌段错峰增量修复。
 - [ ] **7. 定位高墓碑表与队列反模式**：运行 `nodetool tablestats <ks>.<table>` 核对 `Maximum tombstones per slice` 及日志 `Read .* tombstone cells`。判据：均值 `< 100`、峰值 `< 1,000`，零 `100,000` 熔断报错。动作：紧急对目标段跑 `nodetool compact <ks> <table>` 清过期墓碑，长期改时间桶分区 + `TWCS`。
 - [ ] **8. 拦截无分区键局部二级索引 Scatter-Gather**：在 `cqlsh` 开启 `TRACING ON;` 复现慢查或审 `ALLOW FILTERING` / `2i` 日志。判据：热路径扇出分片数 `P == 1`（硬上限 `<= 4`），P99 偏离单分片 `< 1.5x`。动作：限流或下线全环广播查询，迁至同分区键 LSI 或全局反查表。
 - [ ] **9. 治理热点分区与并发读放大**：运行 `nodetool toppartitions <ks> <table> 30000` 与 `nodetool tablehistograms <ks> <table>`。判据：单分区 `< 100 MiB`（红线 `< 1 GiB`），Top-1 热分区占单机 QPS `< 5%`。动作：在无状态数据服务层加一致性哈希与同键请求合并（Request Coalescing），并拆分时间桶。
@@ -301,10 +298,10 @@ $ python3 calc/23.py | sed -n '/MODEL 4/,/MODEL 5/p'
 
 ## 延伸阅读
 
-- 📎 [DATA-02｜存储引擎｜MVCC、锁矩阵与事务隔离：PostgreSQL 快照读、InnoDB 间隙锁死锁与写偏斜防线](./02-mvcc-locks-isolation.md) 与 [DATA-03｜存储引擎｜后台回收与尾延迟雪崩：RocksDB Compaction 写停顿、PostgreSQL XID 回卷与 InnoDB Purge](./03-compaction-gc-stall.md)：对照多对象可串行化隔离与 LSM 墓碑覆影回收机制。
-- 📎 [DATA-06｜共识与协调｜多数派共识算术：Raft 选主与日志提交、ReadIndex 线性一致读、Pre-Vote 与网络分区行为](./06-raft-paxos-quorum.md) 与 [DATA-07｜共识与协调｜物理时钟、租约与脑裂防护：NTP/PTP 跃变、GC 停顿越界、Fencing Token 与 TrueTime 误差界](./07-clock-lease-fencing.md)：对照强主 Raft `1-RTT` 提交、NTP 频偏击穿 LWW 与 TrueTime / HLC 外部一致。
-- 📎 [DATA-11｜数据库与多活｜水平分片与无锁变更：一致性哈希与双写迁移、gh-ost 在线 DDL 与元数据锁（MDL）阻塞链](./11-sharding-online-ddl.md) 与 [DATA-13｜数据库与多活｜异地多活数据面：单元化分片路由、CRDT/LWW 双向同步冲突、CDC 延迟护栏与跨地域对账](./13-multi-region-data-reconcile.md)：反查表两跳寻址、单元化锚定与多主 CRDT 收敛。
-- 📎 [DATA-21｜索引｜数据面排障 Runbook 总表与数据故障案例库](./21-data-runbook-index.md) 与 [DATA-22｜索引｜数据工程算术速查：七组公式、适用条件与复算脚本](./22-data-arithmetic.md)：速查全书 Runbook 与本篇 `calc/23.py` 算术模型。
+- [DATA-02｜存储引擎｜MVCC、锁矩阵与事务隔离：PostgreSQL 快照读、InnoDB 间隙锁死锁与写偏斜防线](./02-mvcc-locks-isolation.md) 与 [DATA-03｜存储引擎｜后台回收与尾延迟雪崩：RocksDB Compaction 写停顿、PostgreSQL XID 回卷与 InnoDB Purge](./03-compaction-gc-stall.md)：对照多对象可串行化隔离与 LSM 墓碑覆影回收机制。
+- [DATA-06｜共识与协调｜多数派共识算术：Raft 选主与日志提交、ReadIndex 线性一致读、Pre-Vote 与网络分区行为](./06-raft-paxos-quorum.md) 与 [DATA-07｜共识与协调｜物理时钟、租约与脑裂防护：NTP/PTP 跃变、GC 停顿越界、Fencing Token 与 TrueTime 误差界](./07-clock-lease-fencing.md)：对照强主 Raft `1-RTT` 提交、NTP 频偏破坏 LWW 与 TrueTime / HLC 外部一致。
+- [DATA-11｜数据库与多活｜水平分片与无锁变更：一致性哈希与双写迁移、gh-ost 在线 DDL 与元数据锁（MDL）阻塞链](./11-sharding-online-ddl.md) 与 [DATA-13｜数据库与多活｜异地多活数据面：单元化分片路由、CRDT/LWW 双向同步冲突、CDC 延迟护栏与跨地域对账](./13-multi-region-data-reconcile.md)：反查表两跳寻址、单元化锚定与多主 CRDT 收敛。
+- [DATA-21｜索引｜数据面排障 Runbook 总表与数据故障案例库](./21-data-runbook-index.md) 与 [DATA-22｜索引｜数据工程算术速查：七组公式、适用条件与复算脚本](./22-data-arithmetic.md)：速查全书 Runbook 与本篇 `calc/23.py` 算术模型。
 
 ## 参考文献
 

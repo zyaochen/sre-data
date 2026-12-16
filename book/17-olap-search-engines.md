@@ -1,20 +1,16 @@
 # DATA-17｜缓存与流存储｜列式分析与检索存储运维：ClickHouse MergeTree 合并超限、Elasticsearch 分片膨胀与冷热分层
 
-> **一句话**：ClickHouse 与 Elasticsearch 能在百亿行日志与宽表上跑出亚秒级聚合与检索，靠的是放弃原地单行覆盖、将每次写入固化为不可变列式目录（Part）或倒排段（Segment）并交由后台持续归并——一旦上游照搬 OLTP 微批直写、按天切出上万碎分片或跨过 `31 GiB` JVM 指针压缩边界，合并写放大与常驻元数据会迅速耗尽磁盘带宽与堆内存，把集群推入拒写与掉线。
->
-> 🎯 **这篇文档解决什么问题**：大规模日志、追踪与实时分析落地时最常见的四类存储故障是——每秒数百次百行微批直写突破 ClickHouse `parts_to_throw_insert` 水线（23.6 起默认 `3000`，此前 `300`）抛 `Code: 252 (Too many parts)` 拒写，或高频 `ALTER UPDATE` 触发全副本磁盘重写风暴；Elasticsearch 按天建碎索引攒出数万分片，耗尽 JVM 堆与 Master `ClusterState` 带宽；误配 `32 GiB` 堆触发指针压缩失效倒挂，叠加 `text fielddata` 或高基数 `GROUP BY` 占满内存；`90` 天以上历史数据滞留昂贵 NVMe，迁移时被 `forcemerge` 与磁盘 `85%`/`90%` 水位锁阻塞。本篇拆解两套引擎物理布局，给出分片合并算术、参数护栏与止血规程。
->
-> 使用方式：第 1 章拆解列式颗粒裁剪与 Lucene 不可变段内存边界；第 2 章推演 ClickHouse `Too many parts`、Keeper 协调与 Mutation 止血；第 3 章用 `arith.py es_shards` 复算分片膨胀与 `31 GiB` 堆指针倒挂；第 4 章给出 `refresh_interval` 调优与四级冷热分层；第 5 章剖析查询内存隔离与工程案例复盘。线上排障请直翻第 6 章执行 12 步 Runbook。文中公开资料核对于 2026 年 12 月。
+> ClickHouse 与 Elasticsearch 能在百亿行日志与宽表上实现亚秒级聚合与检索，核心在于放弃原地单行覆盖，把写入固化为不可变列式目录（Part）或倒排段（Segment）并交由后台归并。若上游沿用 OLTP 微批直写、按天切出上万碎分片或跨过 `31 GiB` JVM 指针压缩阈值，合并写放大与常驻元数据就会耗尽磁盘带宽与堆内存。本篇拆解两套引擎的物理布局、分片与合并算术、冷热分层边界以及 12 步止血规程（公开资料核对于 2026 年 12 月）。
 
-## 导读 · 先给结论
+## 核心结论
 
-- **列式分析与倒排检索共享「不可变段 + 后台归并」骨架，但常驻内存索引决定了扩容边界**。ClickHouse `MergeTree` 按 `8192` 行切分颗粒（Granule），仅驻留稀疏主键 `primary.idx` [[1]](https://www.vldb.org/pvldb/vol17/p3731-schulze.pdf)；Elasticsearch 底层 Lucene 维护前缀压缩词典（FST）、倒排表与列式 `DocValues` [[12]](https://lucene.apache.org/core/9_11_0/core/org/apache/lucene/codecs/lucene99/package-summary.html)，每多一个分片与段都增加常驻元数据。
-- **ClickHouse 宜避免微批直写，单批攒够 `10,000–100,000` 行或开启 `async_insert = 1`** [[25]](https://clickhouse.com/docs/concepts/features/operations/insert/bulkinserts)。单分区活跃 Part 跨过 `parts_to_delay_insert`（23.6 起默认 `1000`，此前 `150`）注入最高 `1 s` 慢写节流，触碰 `parts_to_throw_insert`（23.6 起默认 `3000`，此前 `300`）直接抛 `Too many parts`（`Code: 252`）拒写 [[5]](https://clickhouse.com/docs/reference/settings/merge-tree-settings) [[6]](https://clickhouse.com/docs/concepts/features/operations/insert/asyncinserts)。
-- **Elasticsearch 单分片锚定 `10–50 GiB`（本文取 `30 GiB` 为目标），每节点非冻结分片默认不超过 `1000`；7.x 文档另有每 `GiB` 堆不超过 `20` 个分片的经验值**。`1800 GiB` 数据切成 `20,000` 个碎分片（`0.09 GiB`/片）若按每片 `4.0 MiB` 元数据估算（本文假设），就占去 `78.12 GiB` 堆；按 `30 GiB` 归并为 `60` 片后仅占 `0.23 GiB` [[14]](https://www.elastic.co/docs/deploy-manage/production-guidance/optimize-performance/size-shards)。
-- **ES 节点宜锁定 `-Xms` = `-Xmx`，且低于压缩指针阈值（官方：多数系统 `26 GB` 安全，部分系统可到 `30 GB`）**。跨过 `31 GiB` 后 32 位 Compressed OOPs 失效退回 `64` 位指针，按引用开销约 `18%` 估算，`32 GiB` 堆等效容量只有约 `26.2 GiB`（比 `31 GiB` 少约 `4.8 GiB`），估算要到约 `38 GiB` 才追平；Elastic 旧版指南的估计更保守，要 `40–50 GB` 堆 [[27]](https://www.elastic.co/guide/en/elasticsearch/guide/current/heap-sizing.html) [[15]](https://www.elastic.co/docs/reference/elasticsearch/jvm-settings)。
+- **列式分析与倒排检索共享「不可变段 + 后台归并」骨架，但常驻内存索引决定了扩容边界**。ClickHouse `MergeTree` 按 `8192` 行切分颗粒（Granule），仅驻留稀疏主键 `primary.idx` [[1]](https://www.vldb.org/pvldb/vol17/p3731-schulze.pdf)；Elasticsearch 底层 Lucene 维护前缀压缩词典（FST）、倒排表与列式 `DocValues` [[12]](https://lucene.apache.org/core/9_11_0/core/org/apache/lucene/codecs/lucene99/package-summary.html)，每增加一个分片与段都会抬高常驻元数据开销。
+- **ClickHouse 宜避免微批直写，单批攒够 `10,000–100,000` 行或开启 `async_insert = 1`** [[25]](https://clickhouse.com/docs/concepts/features/operations/insert/bulkinserts)。单分区活跃 Part 跨过 `parts_to_delay_insert`（23.6 起默认 `1000`，此前 `150`）后注入最高 `1 s` 慢写节流，触碰 `parts_to_throw_insert`（23.6 起默认 `3000`，此前 `300`）时直接抛 `Too many parts`（`Code: 252`）拒写 [[5]](https://clickhouse.com/docs/reference/settings/merge-tree-settings) [[6]](https://clickhouse.com/docs/concepts/features/operations/insert/asyncinserts)。
+- **Elasticsearch 单分片锚定 `10–50 GiB`（本文取 `30 GiB` 为目标），每节点非冻结分片默认不超过 `1000`；7.x 文档另有每 `GiB` 堆不超过 `20` 个分片的经验值**。`1800 GiB` 数据切成 `20,000` 个碎分片（`0.09 GiB`/片）时，按本文假设的每片 `4.0 MiB` 元数据估算就占去 `78.12 GiB` 堆；按 `30 GiB` 归并为 `60` 片后仅占 `0.23 GiB` [[14]](https://www.elastic.co/docs/deploy-manage/production-guidance/optimize-performance/size-shards)。
+- **ES 节点宜锁定 `-Xms` = `-Xmx`，且低于压缩指针阈值（官方：多数系统 `26 GB` 安全，部分系统可到 `30 GB`）**。跨过 `31 GiB` 后 32 位 Compressed OOPs 失效并退回 `64` 位指针：按引用开销约 `18%` 估算，`32 GiB` 堆等效容量只有约 `26.2 GiB`（比 `31 GiB` 少约 `4.8 GiB`），约到 `38 GiB` 才追平；Elastic 旧版指南估计更保守，需 `40–50 GB` 堆 [[27]](https://www.elastic.co/guide/en/elasticsearch/guide/current/heap-sizing.html) [[15]](https://www.elastic.co/docs/reference/elasticsearch/jvm-settings)。
 - **日志流可把 `refresh_interval` 放宽到 `30s` 提升写入速度，四级冷热分层把旧数据按时间下沉到更便宜的介质** [[17]](https://www.elastic.co/docs/deploy-manage/production-guidance/optimize-performance/indexing-speed) [[20]](https://www.elastic.co/docs/manage-data/lifecycle/index-lifecycle-management)。
 
-本文主守全书四个数据维度的吞吐与放大（MergeTree 归并、Lucene Tiered 合并、`refresh_interval` 与 Mutation 写放大）和分片与恢复（分片膨胀收敛、ILM 冷热迁移、对象存储可搜索快照），联动持久与事务（攒批与 `translog` 刷盘 RPO，见 [DATA-01](./01-btree-lsm-wal.md)）及复制与共识（Keeper 块去重与 Master `ClusterState`，见 [DATA-06](./06-raft-paxos-quorum.md)、[DATA-08](./08-etcd-zk-controlplane.md)），承接消息流削峰（见 [DATA-16](./16-kafka-pulsar-log-stream.md)）并铺垫对象存储与湖仓底座（见 [DATA-18](./18-object-storage-ec-cache.md)、[DATA-19](./19-lakehouse-training-data.md)）；采集管线见 [`SRE-Observability`](https://zyaochen.github.io/sre-observability/)。
+本文重点覆盖全书四个数据维度中的吞吐与放大（MergeTree 归并、Lucene 合并与 Mutation 写放大）和分片与恢复（分片膨胀收敛、ILM 冷热迁移与可搜索快照）。同时联动持久与事务，涵盖攒批与 `translog` 刷盘 RPO（见 [DATA-01](./01-btree-lsm-wal.md)），以及复制与共识中的 Keeper 块去重与 Master `ClusterState`（见 [DATA-06](./06-raft-paxos-quorum.md)、[DATA-08](./08-etcd-zk-controlplane.md)）。全篇上承消息流削峰（见 [DATA-16](./16-kafka-pulsar-log-stream.md)），下接对象存储与湖仓架构（见 [DATA-18](./18-object-storage-ec-cache.md)、[DATA-19](./19-lakehouse-training-data.md)），采集管线见 [`SRE-Observability`](https://zyaochen.github.io/sre-observability/)。
 
 ![列式颗粒与倒排段各司其职，写合并与分片元数据是核心瓶颈](assets/17-olap-search-engines/fig-01.svg)
 
@@ -30,7 +26,7 @@
 
 日增数十 `TB` 的日志与分析宽表会让传统行存 B+Tree（见 [DATA-01](./01-btree-lsm-wal.md)）遇到两道瓶颈：查询仅读 `100` 列中的 `3–5` 列时，读整行 `16 KiB` 页的有效 I/O 只有约 `3%–5%`（按列数比例估算）；多列稠密二级索引还会带来大量随机页分裂。ClickHouse 论文的说法是：B 树、基数树、哈希表这类逐行索引在大数据量、高写入速率下空间与更新开销过高 [[1]](https://www.vldb.org/pvldb/vol17/p3731-schulze.pdf)。ClickHouse 与 Elasticsearch 均以类 LSM（见 [DATA-03](./03-compaction-gc-stall.md)）的不可变段 + 后台归并化随机写为顺序写，但在内存索引与读取路径上明显分野。
 
-### 1.1 为什么同一套存储底座撑不起百亿行聚合与毫秒级全文检索
+### 1.1 为什么同一套存储引擎撑不起百亿行聚合与毫秒级全文检索
 
 如图 1 所示，两套引擎从接入到底层冷存形成四层对照：
 1. **攒批接入层**：ClickHouse 靠 `10,000–100,000` 行/批客户端攒批或服务端 `async_insert = 1` 控频；ES 靠内存缓冲并在日志流将 Refresh 窗口调至 `30s`。
@@ -52,7 +48,7 @@
 $$M_{\text{idx}} = \left\lceil \frac{10^{11}}{8192} \right\rceil \times 8\text{ B} = 12,207,032 \times 8\text{ B} \approx 93.13\text{ MiB}$$
 
 相比稠密 B+Tree 叶子层（按 `16 B`、填充率 `0.7` 计约 `2.08 TiB`）省内存逾 `22,000` 倍 [[3]](https://clickhouse.com/docs/guides/clickhouse/data-modelling/sparse-primary-indexes)。
-2. **列标记 `.mrk2` / `.mrk3` 与压缩列 `.bin`**：列数据 `.bin` 按 `64 KiB–1 MiB` 压缩块用 `LZ4` 或 `ZSTD` 分块压缩；`.mrk2`（Wide）或 `.mrk3`（Compact）为每个颗粒记录 `(块文件偏移, 解压内偏移)` 双坐标，使引擎经 `primary.idx` 二分命中颗粒号后直跳目标压缩块送入 `SIMD` 向量算子。
+2. **列标记 `.mrk2` / `.mrk3` 与压缩列 `.bin`**：列数据 `.bin` 按 `64 KiB–1 MiB` 压缩块用 `LZ4` 或 `ZSTD` 分块压缩。`.mrk2`（Wide）或 `.mrk3`（Compact）为每个颗粒记录 `(块文件偏移, 解压内偏移)` 双坐标，引擎经 `primary.idx` 二分命中颗粒号后直跳目标压缩块并送入 `SIMD` 向量算子。
 3. **跳数索引（Data Skipping Indexes）**：当过滤条件未命中排序键前缀时，可声明每 `K` 个颗粒汇总的 `minmax`、`set` 或 `bloom_filter` 跳数索引跳过无关块 [[4]](https://clickhouse.com/docs/concepts/features/performance/skip-indexes/skipping-indexes)。但若高基数 `trace_id` 均匀随机散布在每个颗粒块内，`bloom_filter` 将因每块皆命中而退化为额外读负担。线上通过 `system.parts_columns` 核验各列压缩比：
 
 ```sql
@@ -101,15 +97,15 @@ SELECT database, table, partition, count() AS active_parts, round(avg(rows), 0) 
 FROM system.parts WHERE active GROUP BY 1, 2, 3 HAVING active_parts >= 80 ORDER BY active_parts DESC LIMIT 10;
 ```
 
-治本手段有两条 [[6]](https://clickhouse.com/docs/concepts/features/operations/insert/asyncinserts) [[25]](https://clickhouse.com/docs/concepts/features/operations/insert/bulkinserts)：一是在消费端攒够 `10,000–100,000` 行/批（每 `1–5 s` 一批，按天/月分区），稳态维持 `< 50 Parts`；二是开启服务端 `async_insert=1`（保持默认 `wait_for_async_insert = 1` 等刷盘后再返回以守住 `RPO = 0` 持久边界）。
+治本手段有两条 [[6]](https://clickhouse.com/docs/concepts/features/operations/insert/asyncinserts) [[25]](https://clickhouse.com/docs/concepts/features/operations/insert/bulkinserts)：一是在消费端攒够 `10,000–100,000` 行/批（每 `1–5 s` 一批，按天/月分区），稳态维持 `< 50 Parts`；二是开启服务端 `async_insert=1`，同时保持默认 `wait_for_async_insert = 1` 等刷盘后再返回，守住 `RPO = 0` 持久边界。
 
 ### 2.2 `ReplicatedMergeTree` 块级幂等去重与 `ClickHouse Keeper` 协调瓶颈
 
-生产高可用采用 `ReplicatedMergeTree` 配合无 GC 停顿的 C++ Raft 协调器 `ClickHouse Keeper` [[7]](https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/replication) [[8]](https://clickhouse.com/docs/guides/oss/deployment-and-scaling/keeper)。列数据不进 Keeper；合并由 Keeper `log` 排定，默认各副本按同一决议在本地独立归并，网络上只传插入的原始数据（满足 `prefer_fetch_merged_part_*` 条件或开启 `always_fetch_merged_part` 时，副本也会直接拉取已合并的 Part）。
+生产高可用采用 `ReplicatedMergeTree` 配合无 GC 停顿的 C++ Raft 协调器 `ClickHouse Keeper` [[7]](https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/replication) [[8]](https://clickhouse.com/docs/guides/oss/deployment-and-scaling/keeper)。列数据不进 Keeper；合并由 Keeper `log` 排定，默认各副本按同一决议在本地独立归并，网络上只传插入的原始数据。只有在满足 `prefer_fetch_merged_part_*` 条件或开启 `always_fetch_merged_part` 时，副本才会直接拉取已合并的 Part。
 
 ![ReplicatedMergeTree 靠 Keeper 排定日志，重型变更触发全副本重写](assets/17-olap-search-engines/fig-04.svg)
 
-如图 4 阶段一所示：写入副本 `R1` 落盘临时 Part 并算块哈希，事务写入 Keeper `blocks/`（按 `replicated_deduplication_window` 保留最近一批块哈希：早期默认 `100`，23.11 起 `1000`，现行文档为 `10000`，另受 `replicated_deduplication_window_seconds` 限制；网络重试重复块直接幂等跳过）与 `log` 队列；Keeper 经 Watch 推送对等副本 `R2`，`R2` 通过内部 HTTP 拉取缺失 Part 并本地校验（强一致写可设 `insert_quorum = 2`）。若微批占满 Keeper Raft `fsync` 致会话超时，表会切入 `is_readonly = 1` 保护态。
+如图 4 阶段一所示：写入副本 `R1` 落盘临时 Part 并计算块哈希，事务写入 Keeper `blocks/` 与 `log` 队列。Keeper 按 `replicated_deduplication_window` 保留最近一批块哈希，早期默认 `100`、23.11 起为 `1000`、现行文档为 `10000`，同时受 `replicated_deduplication_window_seconds` 限制，网络重试带来的重复块会直接幂等跳过。随后 Keeper 经 Watch 推送对等副本 `R2`，`R2` 通过内部 HTTP 拉取缺失 Part 并本地校验（强一致写可设 `insert_quorum = 2`）。若微批占满 Keeper Raft `fsync` 致会话超时，表会切入 `is_readonly = 1` 保护态。
 
 ### 2.3 为什么高频 `ALTER UPDATE` 会拉起全副本重写风暴：Mutation 止血与轻量删除演进
 
@@ -120,15 +116,15 @@ SELECT database, table, mutation_id, command, parts_to_do, latest_fail_reason FR
 KILL MUTATION WHERE database = 'trade' AND table = 'orders' AND mutation_id = '000001';
 ```
 
-替代方案按频次分级 [[9]](https://clickhouse.com/docs/reference/statements/alter/update)：高频状态流转改用 `ReplacingMergeTree` / `CollapsingMergeTree` 追加写新版本行；低频合规点删用 23.3+ 轻量删除 `DELETE FROM`（仅写 `_row_exists = 0` 掩码列）；过期清理统一走 `DROP PARTITION` 或分区级 `TTL` 直接 `unlink` 目录。
+替代方案按频次分级 [[9]](https://clickhouse.com/docs/reference/statements/alter/update)。高频状态流转改用 `ReplacingMergeTree` / `CollapsingMergeTree` 追加写新版本行；低频合规点删用 23.3+ 轻量删除 `DELETE FROM`（仅写 `_row_exists = 0` 掩码列）；过期清理统一走 `DROP PARTITION` 或分区级 `TTL` 直接 `unlink` 目录。
 
 ## 第 3 章 · Elasticsearch 分片膨胀与 JVM 堆边界：元数据算术、`31 GiB` 指针压缩倒挂与父熔断器
 
-Elasticsearch 集群失稳的常见主因是碎分片膨胀（Oversharding） [[14]](https://www.elastic.co/docs/deploy-manage/production-guidance/optimize-performance/size-shards)。按「每服务每天 `5` 主 × `1` 副 = `10` 分片」建索引，`200` 个服务留存 `10` 天即制造出 `20,000` 个分片——即便总数据不到 `2 TiB`，也会引发频繁 GC 停顿与 Master `ClusterState` 同步超时。
+Elasticsearch 集群失稳的常见主因是碎分片膨胀（Oversharding） [[14]](https://www.elastic.co/docs/deploy-manage/production-guidance/optimize-performance/size-shards)。按「每服务每天 `5` 主 × `1` 副 = `10` 分片」建索引，`200` 个服务留存 `10` 天即制造出 `20,000` 个分片，即便总数据不到 `2 TiB`，也会引发频繁 GC 停顿与 Master `ClusterState` 同步超时。
 
 ### 3.1 【示意】分片膨胀算术：`tools/arith.py es_shards` 复算 `20,000` 个碎分片的堆内存代价
 
-每个活跃分片都是完整 Lucene 实例，需在 JVM 堆内常驻维护段目录、Field Mappings、FST 引用与句柄表（本文取均值 $`m_{\text{meta}} \approx 4.0\text{ MiB}`$/片作估算；官方文档只说每个索引、分片、段和字段都有堆开销，没有给出每片数值）[[14]](https://www.elastic.co/docs/deploy-manage/production-guidance/optimize-performance/size-shards)。设总数据量为 $`D`$（`GiB`）、分片数为 $`S`$、数据节点总堆为 $`H`$（`GiB`）、目标单分片容量 $`G_{\text{target}} = 30\text{ GiB}`$（官方推荐 `10–50 GiB`），则均值大小、堆分片密度、元数据总堆开销与推荐分片数为：
+每个活跃分片都是完整 Lucene 实例，需在 JVM 堆内常驻维护段目录、Field Mappings、FST 引用与句柄表 [[14]](https://www.elastic.co/docs/deploy-manage/production-guidance/optimize-performance/size-shards)。官方文档只说明每个索引、分片、段和字段都有堆开销而未给出单片数值，本文取均值 $`m_{\text{meta}} \approx 4.0\text{ MiB}`$/片作估算。设总数据量为 $`D`$（`GiB`）、分片数为 $`S`$、数据节点总堆为 $`H`$（`GiB`）、目标单分片容量 $`G_{\text{target}} = 30\text{ GiB}`$（官方推荐 `10–50 GiB`），则均值大小、堆分片密度、元数据总堆开销与推荐分片数为：
 
 $$\bar{g} = \frac{D}{S}, \quad \rho_{\text{heap}} = \frac{S}{H}, \quad M_{\text{meta}} = \frac{S \cdot m_{\text{meta}}}{1024}, \quad S_{\text{rec}} = \left\lceil \frac{D}{G_{\text{target}}} \right\rceil$$
 
@@ -147,19 +143,19 @@ avg 30.00 GiB/shard, 0.9 shards/GiB-heap, metadata 0.23 GiB, recommended 60 shar
 
 ![20000 个碎分片吃掉 78.12 GiB 堆内存，按 30 GiB 归并仅需 60 个](assets/17-olap-search-engines/fig-05.svg)
 
-如图 5 所示：`20,000` 分片（平均 `0.09 GiB`/片）即便配 `124 GiB` 总堆，密度仍达 `161.3` 片/GiB 堆（是 7.x 文档「每 GiB 堆不超过 `20` 个分片」经验值的 `8` 倍 [[28]](https://www.elastic.co/guide/en/elasticsearch/reference/7.17/size-your-shards.html)），静态元数据独占 `78.12 GiB`；按天建索引的 `3,600` 分片（平均 `0.50 GiB`/片，`64 GiB` 堆）密度为 `56.2` 片/GiB 堆，占 `14.06 GiB`；收敛至 `300` 分片（`6.00 GiB`/片，占 `1.17 GiB`）乃至按 `30 GiB` 目标推算的 `60` 分片（平均 `30.00 GiB`/片，`0.9` 片/GiB 堆）后，元数据降至 `0.23 GiB`。治理上增量改走 Data Stream + ILM `30 GiB` `rollover` 并设置 `cluster.max_shards_per_node: 1000`，存量只读碎索引批量调用 `POST /<index>/_shrink/<target>` 硬链接缩片或低峰 `_reindex` 合并。
+如图 5 所示：`20,000` 分片（平均 `0.09 GiB`/片）即便配 `124 GiB` 总堆，密度仍达 `161.3` 片/GiB 堆（是 7.x 文档「每 GiB 堆不超过 `20` 个分片」经验值的 `8` 倍 [[28]](https://www.elastic.co/guide/en/elasticsearch/reference/7.17/size-your-shards.html)），静态元数据独占 `78.12 GiB`。按天建索引的 `3,600` 分片（平均 `0.50 GiB`/片，`64 GiB` 堆）密度为 `56.2` 片/GiB 堆，占 `14.06 GiB`。收敛至 `300` 分片（`6.00 GiB`/片，占 `1.17 GiB`）乃至按 `30 GiB` 目标推算的 `60` 分片（平均 `30.00 GiB`/片，`0.9` 片/GiB 堆）后，元数据降至 `0.23 GiB`。治理上增量改走 Data Stream + ILM `30 GiB` `rollover` 并设 `cluster.max_shards_per_node: 1000`，存量只读碎索引批量调用 `POST /<index>/_shrink/<target>` 硬链接缩片或低峰 `_reindex` 合并。
 
 ### 3.2 `31 GiB` JVM 堆上限准则：Compressed OOPs 指针压缩失效与 `32 GiB` 容量倒挂
 
-在 `128 GiB` 物理机上把 ES `-Xmx` 从 `30 GiB` 调到 `32 GiB`，按下文约 `18%` 引用开销估算，可用对象空间反而缩水约 `3.8 GiB`（`30` → `26.2 GiB`） [[15]](https://www.elastic.co/docs/reference/elasticsearch/jvm-settings) [[16]](https://wiki.openjdk.org/display/HotSpot/CompressedOops)。OpenJDK 利用对象 `8 B`（$`2^3`$）对齐特性启用 32 位 Compressed OOPs，以 `4 B` 偏移左移 `3` 位寻址 $`2^{32} \times 8\text{ B} = 32\text{ GiB}`$ 空间（实际阈值因 JVM 与平台而异，Elastic 现行文档称多数系统 `26 GB` 安全、部分系统可到 `30 GB`）。
+在 `128 GiB` 物理机上把 ES `-Xmx` 从 `30 GiB` 调到 `32 GiB`，按下文约 `18%` 引用开销估算，可用对象空间反而缩水约 `3.8 GiB`（`30` → `26.2 GiB`） [[15]](https://www.elastic.co/docs/reference/elasticsearch/jvm-settings) [[16]](https://wiki.openjdk.org/display/HotSpot/CompressedOops)。OpenJDK 利用对象 `8 B`（$`2^3`$）对齐特性启用 32 位 Compressed OOPs，以 `4 B` 偏移左移 `3` 位寻址 $`2^{32} \times 8\text{ B} = 32\text{ GiB}`$ 空间；实际阈值因 JVM 与平台而异，Elastic 现行文档指出多数系统 `26 GB` 安全、部分系统可到 `30 GB`。
 
 ![JVM 堆跨过 31 GiB 指针压缩失效，可用对象空间在 32 GiB 处倒挂](assets/17-olap-search-engines/fig-06.svg)
 
-跨过 `32 GiB` 后指针退回 `64` 位（`8 B`），引用密集型对象图空间折损约 `15%–18%`。如图 6 所示，`-Xmx` 在 `16 GiB`、`24 GiB`、`30 GiB`、`31 GiB` 时等效对象容量线性对应 `16.0`、`24.0`、`30.0`、`31.0 GiB`；跨入 `32 GiB` 降至 `26.2 GiB`（损失约 `4.8 GiB`），`36 GiB` 仅 `29.5 GiB`，直至 `38 GiB`（`31.1 GiB`）才追平 `31 GiB`，`48 GiB` 升至 `39.3 GiB`（以上均按 `18%` 引用开销线性估算，非实测；Elastic 旧版指南估计需 `40–50 GB` 才追平 [[27]](https://www.elastic.co/guide/en/elasticsearch/guide/current/heap-sizing.html)），且大堆更易引发 `GC STW > 10 s` 心跳脱网。因此应锁定 `-Xms` = `-Xmx` 且不超过压缩指针阈值（官方：多数系统 `26 GB`，部分系统可到 `30 GB`，以节点日志 `compressed ordinary object pointers [true]` 为准），将剩余 `>= 50%` 物理内存留给 OS Page Cache 加速 `DocValues` 并开启 `bootstrap.memory_lock: true`。
+跨过 `32 GiB` 后指针退回 `64` 位（`8 B`），引用密集型对象图空间折损约 `15%–18%`。如图 6 所示，`-Xmx` 在 `16 GiB`、`24 GiB`、`30 GiB`、`31 GiB` 时等效对象容量线性对应 `16.0`、`24.0`、`30.0`、`31.0 GiB`。跨入 `32 GiB` 后降至 `26.2 GiB`（损失约 `4.8 GiB`），`36 GiB` 仅 `29.5 GiB`，直至 `38 GiB`（`31.1 GiB`）才追平 `31 GiB`，`48 GiB` 升至 `39.3 GiB`。以上均按 `18%` 引用开销线性估算，并非实测，Elastic 旧版指南估计需 `40–50 GB` 才追平 [[27]](https://www.elastic.co/guide/en/elasticsearch/guide/current/heap-sizing.html)，且大堆更易引发 `GC STW > 10 s` 心跳脱网。因此应锁定 `-Xms` = `-Xmx` 且低于压缩指针阈值，以节点日志输出 `compressed ordinary object pointers [true]` 为准，同时将剩余 `>= 50%` 物理内存留给 OS Page Cache 加速 `DocValues` 并开启 `bootstrap.memory_lock: true`。
 
 ### 3.3 内存熔断防线：父熔断器（Parent Circuit Breaker）与 `text fielddata` 陷阱
 
-Elasticsearch 通过父熔断器 `indices.breaker.total.limit`（默认真实堆 `95%`）拦截高危查询返回 `429 circuit_breaking_exception` [[18]](https://www.elastic.co/docs/reference/elasticsearch/configuration-reference/circuit-breaker-settings)。最常见的触发源是对分词 `text` 字段开启 `fielddata: true` 做聚合，迫使引擎在堆内反向构建全量词项矩阵迅速耗尽内存。凡聚合排序字段均应声明 `keyword` 走磁盘 `DocValues`，并用下述命令巡检跳闸计数：
+Elasticsearch 通过父熔断器 `indices.breaker.total.limit`（默认真实堆 `95%`）拦截高危查询返回 `429 circuit_breaking_exception` [[18]](https://www.elastic.co/docs/reference/elasticsearch/configuration-reference/circuit-breaker-settings)。最常见的触发源是对分词 `text` 字段开启 `fielddata: true` 做聚合，迫使引擎在堆内反向构建全量词项映射表迅速耗尽内存。凡聚合排序字段均应声明 `keyword` 走磁盘 `DocValues`，并用下述命令巡检跳闸计数：
 
 ```bash
 curl -s 'http://localhost:9200/_nodes/stats/breaker?human' | \
@@ -190,9 +186,13 @@ curl -s 'http://localhost:9200/_nodes/stats/breaker?human' | \
 
 ![四级冷热分层按时间把历史数据下沉到更便宜的介质](assets/17-olap-search-engines/fig-08.svg)
 
-如图 8 所示：Hot 热层（`0–3 天`，NVMe SSD，p99 `20–150 ms`）独占实时写并按 `30 GiB` 滚动切分；Warm 温层（`3–14 天`，高密 SSD，p99 `100–500 ms`）禁写迁出 Hot 节点后执行 `forcemerge(max_num_segments=1)` 回收删标压低 FST（避免对仍在写的 Hot 索引做 `forcemerge`）；Cold 冷层（`14–90 天`，HDD 或 S3 盘，p99 `0.5–3.0 s`）由 ClickHouse `TTL` 自动迁 `s3_cold`、ES 裁减冗余副本；Frozen 冰层（`90–365 天`，对象存储可搜索快照，p99 `2.0–15.0 s`）本地仅驻留元数据，查询时通过 HTTP Range 按需拉取缓存块。
+如图 8 所示，四级分层按数据冷热递进：
+- **Hot 热层（`0–3 天`，NVMe SSD，p99 `20–150 ms`）**：独占实时写并按 `30 GiB` 滚动切分。
+- **Warm 温层（`3–14 天`，高密 SSD，p99 `100–500 ms`）**：禁写迁出 Hot 节点后执行 `forcemerge(max_num_segments=1)` 回收删标压低 FST（避免对仍在写的 Hot 索引做 `forcemerge`）。
+- **Cold 冷层（`14–90 天`，HDD 或 S3 盘，p99 `0.5–3.0 s`）**：由 ClickHouse `TTL` 自动迁 `s3_cold`，ES 裁减冗余副本。
+- **Frozen 冰层（`90–365 天`，对象存储可搜索快照，p99 `2.0–15.0 s`）**：本地仅驻留元数据，查询时通过 HTTP Range 按需拉取缓存块。
 
-### 4.3 冷热迁移暗礁：ClickHouse `22.8+` S3 元数据模式与 ES 磁盘三级水位锁
+### 4.3 冷热迁移边界：ClickHouse `22.8+` S3 元数据模式与 ES 磁盘三级水位锁
 
 落地时须把住两处边界：第一，旧式零拷贝复制 `allow_remote_fs_zero_copy_replication` 官方标注为尚未达到生产可用，`22.8` 起默认关闭（`22.7` 及更早默认开启），多副本挂 S3 应优先采用原生 S3-backed MergeTree 独立元数据模式配合本地 `filesystem_cache` [[21]](https://clickhouse.com/docs/integrations/connectors/data-ingestion/AWS/integrating-s3-with-clickhouse)：
 
@@ -216,9 +216,9 @@ curl -s 'http://localhost:9200/_nodes/stats/breaker?human' | \
 
 ## 第 5 章 · 查询内存隔离与工程案例复盘
 
-### 5.1 ClickHouse 高基数 `GROUP BY` 内存膨胀与外部溢盘聚合护栏
+### 5.1 ClickHouse 高基数 `GROUP BY` 内存膨胀与外部溢盘聚合保护
 
-无护栏的高基数 `GROUP BY trace_id` 在数十亿行上构建内存哈希表可占去数十 `GiB` 内存，招致 OS `OOM Killer` 终止整个 `clickhouse-server` 进程 [[22]](https://clickhouse.com/docs/concepts/features/configuration/settings/query-complexity)。生产 Profile 应设置双栅栏：单查询上限 `max_memory_usage = 10000000000`（`10 GB`，约 `9.31 GiB`，超限仅抛 `Code: 241` 终止单条慢 SQL），节点级总内存由服务端 `max_server_memory_usage` / `max_server_memory_usage_to_ram_ratio`（默认物理内存的 `0.9`）兜底，按用户可再设 `max_memory_usage_for_user`（旧设置 `max_memory_usage_for_all_queries` 已废弃），并开启外部溢盘聚合 `max_bytes_before_external_group_by = 5000000000`（`5 GB`，约 `4.66 GiB`）与 `max_bytes_before_external_sort = 5000000000`（`5 GB`，约 `4.66 GiB`），当单条查询哈希表或排序缓冲达到硬限一半时即自动分批溢出至本地临时盘做两阶段归并，以可控延迟换取进程存活 [[22]](https://clickhouse.com/docs/concepts/features/configuration/settings/query-complexity)。
+无内存限制的高基数 `GROUP BY trace_id` 在数十亿行上构建内存哈希表可占去数十 `GiB` 内存，招致 OS `OOM Killer` 终止整个 `clickhouse-server` 进程 [[22]](https://clickhouse.com/docs/concepts/features/configuration/settings/query-complexity)。生产 Profile 应配置两级上限：单查询设 `max_memory_usage = 10000000000`（`10 GB`，约 `9.31 GiB`），超限仅抛 `Code: 241` 终止单条慢 SQL。节点总内存由 `max_server_memory_usage` 与 `max_server_memory_usage_to_ram_ratio`（默认物理内存的 `0.9`）兜底，按用户可再设 `max_memory_usage_for_user`（旧参数 `max_memory_usage_for_all_queries` 已废弃）。同时开启外部溢盘聚合 `max_bytes_before_external_group_by = 5000000000`（`5 GB`，约 `4.66 GiB`）与 `max_bytes_before_external_sort = 5000000000`（`5 GB`，约 `4.66 GiB`）。单条查询哈希表或排序缓冲达到硬限一半时即分批溢出至本地临时盘做两阶段归并，以可控延迟换取进程存活 [[22]](https://clickhouse.com/docs/concepts/features/configuration/settings/query-complexity)。
 
 线上排查长尾内存尖刺时，可直接从 `system.query_log` 提取过去 `1` 小时内存峰值最高或触发 `Code: 241` 的查询指纹，精准定位未做时间范围裁剪或对高基数字段做全量去重聚合的异常调用方：
 
@@ -234,13 +234,13 @@ GROUP BY normalized_query_hash, user
 ORDER BY max(memory_usage) DESC LIMIT 5;
 ```
 
-同理，在 Elasticsearch 侧，除禁用 `text` 字段的 `fielddata` 外，还应保持 JVM 父熔断器（`indices.breaker.total.limit`，默认开启实时堆内存校验时为 `95%`，关闭时为 `70%`）与单请求聚合桶上限 `search.max_buckets`（默认 `65,536` [[29]](https://www.elastic.co/docs/reference/elasticsearch/configuration-reference/search-settings)）处于激活态 [[18]](https://www.elastic.co/docs/reference/elasticsearch/configuration-reference/circuit-breaker-settings)，在协调节点反序列化数十万个嵌套聚合桶耗尽老年代堆空间前提前返回 `CircuitBreakingException` 快败拦截。
+同理，在 Elasticsearch 侧，除禁用 `text` 字段的 `fielddata` 外，还应保持 JVM 父熔断器 `indices.breaker.total.limit` 处于激活态（开启实时堆校验时默认 `95%`，关闭时为 `70%`）[[18]](https://www.elastic.co/docs/reference/elasticsearch/configuration-reference/circuit-breaker-settings)，并保留单请求聚合桶上限 `search.max_buckets`（默认 `65,536`）[[29]](https://www.elastic.co/docs/reference/elasticsearch/configuration-reference/search-settings)。这样在协调节点反序列化数十万个嵌套聚合桶耗尽老年代前，引擎即可提前返回 `CircuitBreakingException` 快败拦截。
 
 ### 5.2 【公开事故】公开工程案例复盘：Cloudflare、GitLab、Uber 与 Discord
 
-- **Cloudflare `6M req/s` HTTP 分析流攒批入库治理** [[10]](https://blog.cloudflare.com/http-analytics-for-6m-requests-per-second-using-clickhouse/)：面对每秒 `600` 万条边缘 HTTP 请求日志（峰值折合数十 `Gbps`），Cloudflare 前置 Kafka 流集群承接脉冲（见 [DATA-16](./16-kafka-pulsar-log-stream.md)），每个 Kafka 分区配一个 Go 消费者（共 `106` 个），只解析出 `100+` 个字段、不再做聚合，写入 `36` 节点、三副本的 ClickHouse 非聚合请求表，再由物化视图（`ReplicatedAggregatingMergeTree`、`SummingMergeTree`）生成聚合；整个集群平均写入约 `1,100` 万行/秒（所有管线合计）。
-- **GitLab.com 全局代码搜索集群扩容、OOM 治理与路由剪枝** [[23]](https://handbook.gitlab.com/handbook/engineering/ai/search/es-rollout-timeline/)：2020-01-24，GitLab.com 给首批两家客户开启高级搜索时，Elasticsearch 节点在初始索引期间内存耗尽崩溃，高级搜索服务整体下线；01-30 在 Elastic 支持协助下查明根因：排队待写入的较大 Bulk 请求叠加偏小的堆。工程团队随后落地四项改造：引入基于 Redis ZSET 的幂等去重攒批缓冲器控制单批 Bulk 流量；调优 `index_options` 并改用前缀检索替代 SHA 字段 N-gram 分词，将主索引磁盘与词典体积直接压缩 `44.4%`；2020-03-12 在 GitLab.com 打开路由（Routing）功能，查询延迟改善 `5–6` 倍；04-07 起用索引别名做重建索引，实现零停机重建索引 [[23]](https://handbook.gitlab.com/handbook/engineering/ai/search/es-rollout-timeline/)。
-- **Uber 与 Discord 的日志与万亿消息存储分层重构** [[11]](https://web.archive.org/web/20220930114340/https://www.uber.com/blog/reducing-logging-cost-by-two-orders-of-magnitude-using-clp/) [[24]](https://discord.com/blog/how-discord-stores-trillions-of-messages)：Uber 在 PB 级日志架构演进中将结构化 JSON 微服务日志从运维与硬件开销高昂的 Elasticsearch 迁入 ClickHouse，而针对日增最高 `200 TB`（`30` 天原日志达 `5.38 PB`）的无模式 Spark 非结构化日志，则在 Log4j 侧内嵌 CLP（Compressed Log Processor）拆离静态日志模板与动态变量，作业结束后由 YARN 日志聚合上传 HDFS，取得 `169:1` 压缩比（压至 `31.4 TB`）且支持免全量解压检索 [[11]](https://web.archive.org/web/20220930114340/https://www.uber.com/blog/reducing-logging-cost-by-two-orders-of-magnitude-using-clp/)；Discord 的消息主存储于 2022 年从 Cassandra 迁到 ScyllaDB [[24]](https://discord.com/blog/how-discord-stores-trillions-of-messages)；全文检索另建在 Elasticsearch 上：消息经队列由 worker 批量写入，按应用层路由分散到一组较小的 ES 集群，且只给有人搜索过的服务器建索引 [[26]](https://discord.com/blog/how-discord-indexes-billions-of-messages)。
+- **Cloudflare `6M req/s` HTTP 分析流攒批入库治理** [[10]](https://blog.cloudflare.com/http-analytics-for-6m-requests-per-second-using-clickhouse/)：面对每秒 `600` 万条边缘 HTTP 请求日志（峰值折合数十 `Gbps`），Cloudflare 前置 Kafka 流集群承接脉冲（见 [DATA-16](./16-kafka-pulsar-log-stream.md)），每个 Kafka 分区配一个 Go 消费者（共 `106` 个），只解析 `100+` 个字段而不在消费端做聚合。解析后的原始日志批量写入 `36` 节点、三副本的 ClickHouse 非聚合请求表，再由 `ReplicatedAggregatingMergeTree` 与 `SummingMergeTree` 物化视图异步生成聚合，整个集群所有管线合计平均写入约 `1,100` 万行/秒。
+- **GitLab.com 全局代码搜索集群扩容、OOM 治理与路由剪枝** [[23]](https://handbook.gitlab.com/handbook/engineering/ai/search/es-rollout-timeline/)：2020-01-24，GitLab.com 给首批两家客户开启高级搜索时，Elasticsearch 节点在初始索引期间内存耗尽崩溃，高级搜索整体下线。01-30 在 Elastic 支持协助下查明根因：排队待写入的大 Bulk 请求叠加偏小的堆。团队随后落地四项改造：引入基于 Redis ZSET 的幂等去重攒批缓冲控制单批 Bulk 流量；调优 `index_options` 并改用前缀检索替代 SHA 字段 N-gram 分词，将主索引磁盘与词典体积压缩 `44.4%`。2020-03-12 打开路由（Routing）功能，查询延迟改善 `5–6` 倍；04-07 起改用索引别名实现零停机重建索引 [[23]](https://handbook.gitlab.com/handbook/engineering/ai/search/es-rollout-timeline/)。
+- **Uber 与 Discord 的日志与万亿消息存储分层重构** [[11]](https://web.archive.org/web/20220930114340/https://www.uber.com/blog/reducing-logging-cost-by-two-orders-of-magnitude-using-clp/) [[24]](https://discord.com/blog/how-discord-stores-trillions-of-messages)：Uber 在 PB 级日志演进中将结构化 JSON 微服务日志从运维与硬件开销高的 Elasticsearch 迁入 ClickHouse。针对日增最高 `200 TB`（`30` 天原日志达 `5.38 PB`）的无模式 Spark 非结构化日志，则在 Log4j 侧内嵌 CLP（Compressed Log Processor）拆离静态模板与动态变量，作业结束后由 YARN 上传 HDFS，获得 `169:1` 压缩比（压至 `31.4 TB`）且支持免全量解压检索 [[11]](https://web.archive.org/web/20220930114340/https://www.uber.com/blog/reducing-logging-cost-by-two-orders-of-magnitude-using-clp/)。Discord 的消息主存储于 2022 年从 Cassandra 迁至 ScyllaDB [[24]](https://discord.com/blog/how-discord-stores-trillions-of-messages)；全文检索另建在 Elasticsearch 上，消息经队列由 worker 批量写入并按应用层路由分散到一组较小的 ES 集群，且只给有人搜索过的服务器建索引 [[26]](https://discord.com/blog/how-discord-indexes-billions-of-messages)。
 
 ![列式与检索故障按写入拒收、分片内存、查询熔断、冷热迁移四路收敛](assets/17-olap-search-engines/fig-09.svg)
 
@@ -250,11 +250,11 @@ ORDER BY max(memory_usage) DESC LIMIT 5;
 
 ## 第 6 章 · Runbook：列式分析与检索存储 12 步排障清单
 
-- [ ] **1. 核查 ClickHouse 活跃 Part 防 `Code: 252`**：查 `SELECT database, table, partition, count() AS parts, round(avg(rows)) FROM system.parts WHERE active GROUP BY 1,2,3 ORDER BY parts DESC LIMIT 10;`。阈值：`Active Parts < 50`（默认 `>= 1000` 节流、`>= 3000` 拒写，23.6 前为 `150`/`300`；以 `system.merge_tree_settings` 实际值为准）。动作：禁盲调上限；改 `10,000+` 行/批攒批或开 `async_insert = 1, wait_for_async_insert = 1`。
+- [ ] **1. 核查 ClickHouse 活跃 Part 防 `Code: 252`**：查 `SELECT database, table, partition, count() AS parts, round(avg(rows)) FROM system.parts WHERE active GROUP BY 1,2,3 ORDER BY parts DESC LIMIT 10;`。阈值：`Active Parts < 50`，默认 `>= 1000` 节流、`>= 3000` 拒写；23.6 前为 `150`/`300`，以 `system.merge_tree_settings` 为准。动作：禁盲调上限；改 `10,000+` 行/批攒批或开 `async_insert = 1, wait_for_async_insert = 1`。
 - [ ] **2. 斩断重型 Mutation 磁盘风暴**：查 `SELECT database, table, mutation_id, parts_to_do FROM system.mutations WHERE NOT is_done;`。阈值：积压 `< 3` 条。动作：执行 `KILL MUTATION` 止血，业务改 `ReplacingMergeTree` 或 23.3+ 轻量 `DELETE FROM`。
 - [ ] **3. 解除 `ReplicatedMergeTree` 只读与 Keeper 滞后**：查 `system.replicas` 中 `is_readonly` 与 `absolute_delay`。阈值：`is_readonly = 0`，延迟 `< 60 s`。动作：排查 Keeper Raft `fsync < 10 ms`，损坏副本跑 `SYSTEM RESTORE REPLICA`。
 - [ ] **4. 收敛 ES 分片膨胀密度**：查 `GET /_cat/shards?v&s=store:asc` 并跑 `arith.py es_shards`。阈值：单分片 `10–50 GiB`（本文目标 `30 GiB`），每节点非冻结分片 `< 1000`（默认上限），可参考 7.x 经验值每 `GiB` 堆 `< 20` 分片。动作：增量配 ILM `30 GiB` `rollover`，存量碎索引执行 `Shrink`（`_shrink`）缩片。
-- [ ] **5. 锁死 ES `31 GiB` 堆与指针压缩**：查 `GET /_nodes/jvm?filter_path=**.using_compressed_ordinary_object_pointers`。阈值：`-Xms`=`-Xmx` 且低于压缩指针阈值（官方：多数系统 `26 GB` 安全，部分系统可到 `30 GB`），返回 `"true"`，GC STW `< 10 s`。动作：回调误配 `32–37 GiB` 节点，留 `>= 50%` 内存给 OS Page Cache。
+- [ ] **5. 锁死 ES `31 GiB` 堆与指针压缩**：查 `GET /_nodes/jvm?filter_path=**.using_compressed_ordinary_object_pointers`。阈值：`-Xms`=`-Xmx` 且低于压缩指针阈值（多数系统 `26 GB` 安全，部分可到 `30 GB`），返回 `"true"`，GC STW `< 10 s`。动作：回调误配 `32–37 GiB` 节点，留 `>= 50%` 内存给 OS Page Cache。
 - [ ] **6. 解除 ES 父熔断器与 `text fielddata`**：查 `GET /_nodes/stats/breaker?human`。阈值：父熔断 `< 85%`，`fielddata < 10%`。动作：`POST /_cache/clear?fielddata=true` 应急，禁用 `text fielddata` 改 `keyword`。
 - [ ] **7. 拦截 ClickHouse 慢查询 OOM**：查 `system.processes` 按 `memory_usage` 排序。阈值：单查询受限于 `max_memory_usage=10 GB`（约 `9.31 GiB`）。动作：`KILL QUERY` 杀失控 SQL，配置 `max_bytes_before_external_group_by = 5G` 溢盘。
 - [ ] **8. 放宽日志流 `refresh_interval`**：查 `GET /<index>/_settings` 与 `_nodes/stats/indices/merges`。阈值：日志流 `refresh_interval >= 30s`。动作：动态调至 `30s`，大批量回填期设副本为 `0` 写完恢复 `1`。
@@ -265,10 +265,10 @@ ORDER BY max(memory_usage) DESC LIMIT 5;
 
 ## 延伸阅读
 
-- 📎 [DATA-01｜存储引擎｜B+Tree 与 LSM-Tree 物理解剖：页分裂、WAL/fsync 持久性契约与写放大](./01-btree-lsm-wal.md) 与 [DATA-03｜存储引擎｜后台回收与尾延迟雪崩：RocksDB Compaction 写停顿、PostgreSQL XID 回卷与 InnoDB Purge](./03-compaction-gc-stall.md)：深入对照 LSM-Tree Leveled/Tiered 写放大模型与 MergeTree / Lucene 不可变段归并的同源物理定律。
-- 📎 [DATA-08｜共识与协调｜元数据控制面高可用：etcd BoltDB 配额锁死、碎片压缩、Watch 内存风暴与 ZooKeeper 会话闪断](./08-etcd-zk-controlplane.md)：理解 ClickHouse Keeper / ZooKeeper 会话超时、Watch 广播风暴与 Raft 快照落盘调优。
-- 📎 [DATA-16｜缓存与流存储｜分布式消息与流存储：Kafka ISR 水位与 Unclean 选主、页缓存污染、Rebalance 风暴与积压追赶](./16-kafka-pulsar-log-stream.md)：上游日志与事件流如何利用页缓存削峰，为 ClickHouse 与 Elasticsearch 提供稳定的批量攒批供给。
-- 📎 [DATA-18｜AI 数据底座｜超大规模对象存储与缓存加速：纠删码重建带宽、强一致元数据、前缀限流与 JuiceFS/Alluxio 预热](./18-object-storage-ec-cache.md) 与 [DATA-19｜AI 数据底座｜数据湖仓与训练语料供给：Parquet/Lance 列式布局、Iceberg 小文件合并、百 TB Shuffle 与样本可复现](./19-lakehouse-training-data.md)：继续下探 Cold/Frozen 层背后的对象存储前缀限流规律，以及开放湖仓列式格式（Parquet / Iceberg）的小文件治理。
+- [DATA-01｜存储引擎｜B+Tree 与 LSM-Tree 物理解剖：页分裂、WAL/fsync 持久性契约与写放大](./01-btree-lsm-wal.md) 与 [DATA-03｜存储引擎｜后台回收与尾延迟雪崩：RocksDB Compaction 写停顿、PostgreSQL XID 回卷与 InnoDB Purge](./03-compaction-gc-stall.md)：深入对照 LSM-Tree Leveled/Tiered 写放大模型与 MergeTree / Lucene 不可变段归并的同源物理定律。
+- [DATA-08｜共识与协调｜元数据控制面高可用：etcd BoltDB 配额锁死、碎片压缩、Watch 内存风暴与 ZooKeeper 会话闪断](./08-etcd-zk-controlplane.md)：理解 ClickHouse Keeper / ZooKeeper 会话超时、Watch 广播风暴与 Raft 快照落盘调优。
+- [DATA-16｜缓存与流存储｜分布式消息与流存储：Kafka ISR 水位与 Unclean 选主、页缓存污染、Rebalance 风暴与积压追赶](./16-kafka-pulsar-log-stream.md)：上游日志与事件流如何利用页缓存削峰，为 ClickHouse 与 Elasticsearch 提供稳定的批量攒批供给。
+- [DATA-18｜AI 数据底座｜超大规模对象存储与缓存加速：纠删码重建带宽、强一致元数据、前缀限流与 JuiceFS/Alluxio 预热](./18-object-storage-ec-cache.md) 与 [DATA-19｜AI 数据底座｜数据湖仓与训练语料供给：Parquet/Lance 列式布局、Iceberg 小文件合并、百 TB Shuffle 与样本可复现](./19-lakehouse-training-data.md)：继续下探 Cold/Frozen 层背后的对象存储前缀限流规律，以及开放湖仓列式格式（Parquet / Iceberg）的小文件治理。
 
 ## 参考文献
 
