@@ -1,20 +1,16 @@
 # DATA-20｜AI 数据底座｜向量检索索引与推理 KV 存储池：HNSW/DiskANN 内存算术、过滤召回退化与跨机分布式 KV 缓存池
 
-> **一句话**：在线 AI 推理热路径由近似最近邻（ANN）向量索引与跨机分布式 KV 缓存池共同承载——`1` 亿条 `1536` 维 FP32 HNSW 常驻内存峰值高达 `642.5 GiB`，`0.2%` 稀有标量过滤会把后置过滤推入 `81.8%` 空集率并把前置掩码切成平均 `0.064` 个有效邻居的断连孤岛，而在 `25 Gbps` 拥塞 TCP 下拉取 `3.66 GiB` 前缀 KV 耗时 `1,850 ms` 反慢于 `1,150 ms` 的 GPU 全量重算；把准量化/盘驻内存界、子图连通护栏、链式前缀哈希租约与 RDMA 带宽熔断线，才能守住召回率与首字延迟（TTFT）。
->
-> 🎯 **这篇文档解决什么问题**：RAG 与长上下文推理频发四类数据面故障——按裸向量体积给 HNSW 定容，因邻接表与分配器碎片突破 `512 GiB` 节点上限触发 OOM，或开慢盘 `mmap` 把点查拖成秒级抖动；套上 `tenant_id` 低选择率谓词后 `Recall@10` 跌至个位数甚至返回空集；流式 `Growing` 段与墓碑堆积抢核，或 `pgvector` 因 `maintenance_work_mem` 过小落盘占满主库 IOPS；跨机 KV 缓存池漏算父块哈希引发串台乱码，或在网络拥塞期拉取慢于重算导致 TTFT 倒挂。本篇从内存与闪存扇区布局出发给出可复算护栏。
->
-> 使用方式：第 1 章拆解 HNSW 内存算术、SQ8/PQ 量化与 DiskANN `4 KiB` 扇区共置；第 2 章推导稀有过滤双杀模型、`Growing` 段合并与 `pgvector` 构建护栏；第 3 章剖析跨机 KV 池链式哈希、`Pin` 租约、树形驱逐与 RDMA 盈亏平衡；第 4 章汇总选择率切换线、四类注意力架构（MHA/GQA/MLA）池容量表与六项黄金 SLI；第 5 章复盘四类工程案例与故障模式。应急请直翻第 6 章执行 12 步清单。公开资料核对于 2026 年 12 月。
+> 在线 AI 推理热路径由近似最近邻（ANN）向量索引与跨机分布式 KV 缓存池共同承载。`1` 亿条 `1536` 维 FP32 HNSW 常驻峰值高达 `642.5 GiB`；`0.2%` 稀有标量过滤会让后置过滤出现 `81.8%` 空集率并把前置掩码切成平均 `0.064` 个有效邻居的孤岛。在 `25 Gbps` 拥塞 TCP 下拉取 `3.66 GiB` 前缀 KV 耗时 `1,850 ms`，反而慢于 `1,150 ms` 的 GPU 全量重算。本篇从量化与盘驻内存界、子图连通性、链式前缀哈希租约与 RDMA 带宽熔断线出发，给出可复算的容量模型与 12 步止血规程（公开资料核对于 2026 年 12 月）。
 
-## 导读 · 先给结论
+## 核心结论
 
-- **HNSW 常驻内存远超裸向量体积，亿级高维场景须靠 SQ8 量化或 DiskANN 盘驻图守住单机内存边界**。经 `tools/arith.py hnsw_mem` 复算，`1` 亿条（`N=100,000,000`）`1536` 维 FP32 向量在 `M=16` 下理论裸下界达 `584.13 GiB`（向量 `572.20 GiB` + 图 `11.92 GiB`）[[1]](https://arxiv.org/abs/1603.09320)，计入高层指针与分配器碎片后常驻峰值达 `642.5 GiB`，超出 `512 GiB` 节点；切换 `SQ8` 标量量化配合重排可压至 `154.97 GiB`（降 `73.5%`，`Recall@10` `0.98+`）[[10]](https://qdrant.tech/documentation/manage-data/quantization/)，采用 `DiskANN` 共置本地 NVMe `4 KiB` 扇区更可压至 `9.6 GiB`（压降逾 `90%`）[[2]](https://papers.nips.cc/paper/2019/hash/09853c7fb1d3f8ee67a61b6bf4a7f8e6-Abstract.html)。
+- **HNSW 常驻内存远超裸向量体积，亿级高维场景须靠 SQ8 量化或 DiskANN 盘驻图守住单机内存边界**。经 `tools/arith.py hnsw_mem` 复算，`1` 亿条（`N=100,000,000`）`1536` 维 FP32 向量在 `M=16` 下理论裸下界达 `584.13 GiB`（向量 `572.20 GiB` + 图 `11.92 GiB`）[[1]](https://arxiv.org/abs/1603.09320)，计入高层指针与分配器碎片后常驻峰值达 `642.5 GiB`，超出 `512 GiB` 节点。切换 `SQ8` 标量量化配合重排可压至 `154.97 GiB`（降 `73.5%`，`Recall@10` `0.98+`）[[10]](https://qdrant.tech/documentation/manage-data/quantization/)；采用 `DiskANN` 共置本地 NVMe `4 KiB` 扇区更可压至 `9.6 GiB`（压降逾 `90%`）[[2]](https://papers.nips.cc/paper/2019/hash/09853c7fb1d3f8ee67a61b6bf4a7f8e6-Abstract.html)。
 - **谓词选择率跌破 `1%` 时，朴素后置截断与前置位图掩码双双失效**。在 `s = 0.2%`、`M = 16`、`k' = 100` 下，后置过滤有 `81.8%` 概率返回空集（期望 `Recall@10` 仅 `2%`），朴素前置掩码将第 `0` 层有效邻居砍至 `0.064` 个（`< 1`）切成孤岛。生产须按选择率路由至 `Partition Key` 子图 [[8]](https://milvus.io/docs/multi_tenancy.md) [[9]](https://qdrant.tech/documentation/manage-data/indexing/)、`ACORN` 双跳展开 [[11]](https://arxiv.org/abs/2403.04871) 或 `pgvector 0.8.0+` 迭代扫描 [[13]](https://www.postgresql.org/about/news/pgvector-080-released-2952/)。
-- **图索引不支持零代价原地删改，流式段积压与建图内存不足是长尾毛刺主因**。Milvus / Qdrant 采用 `Growing → Sealed → Indexed` 不可变分段 [[6]](https://dl.acm.org/doi/10.1145/3448016.3457550) [[7]](https://milvus.io/docs/architecture_overview.md)，`IndexNode` 饱和或墓碑超 `20%` 会迫使在线查询暴力扫段；`pgvector` 建图超出 `maintenance_work_mem`（默认 `64 MiB`）后转为逐条写入磁盘上的索引页，建图明显变慢 [[12]](https://github.com/pgvector/pgvector) [[24]](https://www.postgresql.org/docs/current/runtime-config-resource.html)。
-- **跨机 KV 池须遵守“链式前缀块哈希 + `Pin` 租约 + 树形驱逐”三项契约**。按 `256 tokens` 分块时，寻址键须递归纳入模型规格与父块哈希防错位 [[17]](https://arxiv.org/abs/2407.00079) [[21]](https://docs.vllm.ai/en/stable/design/prefix_caching/)，单边 RDMA 读持 `Pin` 租约防脏读，并自叶向根淘汰防孤儿废块 [[18]](https://arxiv.org/abs/2312.07104)。同样 `512 GiB` 池在 MHA 70B 仅存 `819` 块，在 GQA `128 KiB/token` 档存 `16,384` 块 [[19]](https://arxiv.org/abs/2305.13245)，在 DeepSeek MLA 下跃升至 `30,552` 块 [[20]](https://arxiv.org/abs/2412.19437)。
-- **跨机拉取 KV 须围绕“重算盈亏平衡线”做带宽水位熔断**。`32K` Prompt 命中前 `30K`（`3.66 GiB` / `3.93 GB`）时，`200 Gbps` RDMA 以 `180 ms` 拉取 + `70 ms` 增量算将 TTFT 从 `1,150 ms` 压至 `250 ms`（省 `78%`，第 3.3 节示意算例；Mooncake 实验中总带宽高于 `100 Gbps` 时平均 TTFT 明显低于重算基线 [[17]](https://arxiv.org/abs/2407.00079)）；而拥塞 `25 Gbps` TCP 拉取达 `1,850 ms`（总 `1,920 ms`），须在逼近本地重算耗时前熔断回退。
+- **图索引不支持零代价原地删改，流式段积压与建图内存不足是长尾毛刺主因**。Milvus / Qdrant 采用 `Growing → Sealed → Indexed` 不可变分段 [[6]](https://dl.acm.org/doi/10.1145/3448016.3457550) [[7]](https://milvus.io/docs/architecture_overview.md)，`IndexNode` 饱和或墓碑超 `20%` 会迫使在线查询暴力扫段。`pgvector` 建图超出 `maintenance_work_mem`（默认 `64 MiB`）后转为逐条写入磁盘索引页，建图明显变慢 [[12]](https://github.com/pgvector/pgvector) [[24]](https://www.postgresql.org/docs/current/runtime-config-resource.html)。
+- **跨机 KV 池须遵守「链式前缀块哈希 + `Pin` 租约 + 树形驱逐」三项契约**。按 `256 tokens` 分块时，寻址键须递归纳入模型规格与父块哈希防错位 [[17]](https://arxiv.org/abs/2407.00079) [[21]](https://docs.vllm.ai/en/stable/design/prefix_caching/)，单边 RDMA 读持 `Pin` 租约防脏读，并自叶向根淘汰防孤儿废块 [[18]](https://arxiv.org/abs/2312.07104)。同样 `512 GiB` 池在 MHA 70B 仅存 `819` 块，在 GQA `128 KiB/token` 档存 `16,384` 块 [[19]](https://arxiv.org/abs/2305.13245)，在 DeepSeek MLA 下跃升至 `30,552` 块 [[20]](https://arxiv.org/abs/2412.19437)。
+- **跨机拉取 KV 须围绕「重算盈亏平衡线」做带宽水位熔断**。`32K` Prompt 命中前 `30K`（`3.66 GiB` / `3.93 GB`）时，`200 Gbps` RDMA 以 `180 ms` 拉取加 `70 ms` 增量算将 TTFT 从 `1,150 ms` 压至 `250 ms`（省 `78%`，第 3.3 节示意算例）。Mooncake 实验亦表明总带宽高于 `100 Gbps` 时平均 TTFT 明显低于重算基线 [[17]](https://arxiv.org/abs/2407.00079)，而拥塞 `25 Gbps` TCP 拉取达 `1,850 ms`（总 `1,920 ms`），须在逼近本地重算耗时前熔断回退。
 
-本文横跨全书四个数据维度：吞吐与放大（HNSW 空间放大、DiskANN 跳读、段合并与 KV 传输带宽，见 [DATA-01](./01-btree-lsm-wal.md)、[DATA-03](./03-compaction-gc-stall.md)）、分片与恢复（租户子图拆分、前缀亲和路由与快照冷启动，见 [DATA-11](./11-sharding-online-ddl.md)、[DATA-18](./18-object-storage-ec-cache.md)）、持久与事务（流式 WAL、墓碑位图可见性与链式哈希校验，见 [DATA-02](./02-mvcc-locks-isolation.md)、[DATA-05](./05-corruption-backup-pitr.md)）及复制与共识（`Pin` 租约安全界与元数据一致，见 [DATA-07](./07-clock-lease-fencing.md)、[DATA-14](./14-redis-cache-anomalies.md)）。GPU 注意力算子、单机 PagedAttention、RoCEv2 无损网络与 NVMe 块层详见 [`从 0 开始 vLLM`](https://zyaochen.github.io/zero-to-vllm/)、[`从 0 开始 SGLang`](https://zyaochen.github.io/zero-to-sglang/)、[`从 0 开始 GPU 优化`](https://zyaochen.github.io/zero-to-gpu/)、[`SRE-Network`](https://zyaochen.github.io/sre-network/) 与 [`SRE-System`](https://zyaochen.github.io/sre-system/)。
+本文横跨全书四个数据维度：吞吐与放大涵盖 HNSW 空间放大、DiskANN 跳读、段合并与 KV 传输带宽（见 [DATA-01](./01-btree-lsm-wal.md)、[DATA-03](./03-compaction-gc-stall.md)）；分片与恢复涵盖租户子图拆分、前缀亲和路由与快照冷启动（见 [DATA-11](./11-sharding-online-ddl.md)、[DATA-18](./18-object-storage-ec-cache.md)）。持久与事务涵盖流式 WAL、墓碑位图可见性与链式哈希校验（见 [DATA-02](./02-mvcc-locks-isolation.md)、[DATA-05](./05-corruption-backup-pitr.md)）；复制与共识涵盖 `Pin` 租约安全界与元数据一致（见 [DATA-07](./07-clock-lease-fencing.md)、[DATA-14](./14-redis-cache-anomalies.md)）。GPU 注意力算子、单机 PagedAttention、RoCEv2 无损网络与 NVMe 块层详见 [`从 0 开始 vLLM`](https://zyaochen.github.io/zero-to-vllm/)、[`从 0 开始 SGLang`](https://zyaochen.github.io/zero-to-sglang/)、[`从 0 开始 GPU 优化`](https://zyaochen.github.io/zero-to-gpu/)、[`SRE-Network`](https://zyaochen.github.io/sre-network/) 与 [`SRE-System`](https://zyaochen.github.io/sre-system/)。
 
 ![向量检索与推理 KV 池共享内存、闪存与 RDMA 底座](assets/20-vector-db-kv-store/fig-01.svg)
 
@@ -23,8 +19,8 @@
 | 第 1 章 · 向量索引物理布局与内存 | 为何 `1` 亿向量 HNSW 在 `512 GiB` 节点必 OOM？DiskANN 怎样省 `90%+` 内存？ | HNSW 邻接表、`arith.py hnsw_mem`、SQ8/PQ、Vamana `4 KiB` 共置 | `arith.py hnsw_mem`、`SQ8` 重排、NVMe `O_DIRECT` |
 | 第 2 章 · 标量过滤退化与流式合并 | 为何加租户过滤后召回跌至 `2%`？导数据时点查 p99 为何升至百毫秒？ | 前后置过滤概率与度数模型、`Growing` 段合并、`pgvector` 构建内存 | `Partition Key`、ACORN、`maintenance_work_mem` |
 | 第 3 章 · 跨机分布式 KV 存储池 | 长上下文 Prefill 怎样跨机零拷贝复用？何时拉取反慢于重算？ | `256-token` 链式哈希、`Pin` 租约、树形淘汰、RDMA 盈亏方程 | 前缀亲和路由、RDMA `rkey`、带宽水位熔断 |
-| 第 4 章 · 选型护栏、定容与 SLI | 不同选择率与模型架构（MHA/GQA/MLA）怎么定容？盯哪六项指标？ | 选择率三档路由、四类注意力 KV 容量表、六项黄金 SLI | 选择率探针、池块数核算、Prometheus 分位数 |
-| 第 5–6 章 · 工程案例与 Runbook | 遭遇 OOM、召回归零或 TTFT 倒挂时，前 `5` 分钟怎么止血？ | 四类工程案例与故障模式、四路定界树与 12 步应急清单 | `pg_stat_progress_create_index`、回退护栏 |
+| 第 4 章 · 选型准则、定容与 SLI | 不同选择率与模型架构（MHA/GQA/MLA）怎么定容？盯哪六项指标？ | 选择率三档路由、四类注意力 KV 容量表、六项黄金 SLI | 选择率探针、池块数核算、Prometheus 分位数 |
+| 第 5–6 章 · 工程案例与 Runbook | 遭遇 OOM、召回归零或 TTFT 倒挂时，前 `5` 分钟怎么止血？ | 四类工程案例与故障模式、四路定界树与 12 步应急清单 | `pg_stat_progress_create_index`、回退熔断 |
 
 ## 第 1 章 · 向量索引物理布局与内存算术：HNSW 多层导航图、量化压缩与 DiskANN 盘驻跳读
 
@@ -39,7 +35,7 @@ HNSW [[1]](https://arxiv.org/abs/1603.09320) 将跳表分层跨步机制引入�
 3. **高层跳表指针与节点头**：层 $`l \ge 1`$ 额外摊销约 $`\frac{4M}{M - 1}`$ B/节点（`M=16` 约 `4.27 B`），外加邻居计数、`8 B` 外部主键映射与墓碑位图（Bitset）。
 4. **分配器碎片与构建工作集**：动态插入下 `jemalloc`/`glibc` 页碎片与预留段带来 `8%–12%` RSS 膨胀，建图线程还须维护宽度 `ef_construction`（`128–400`）的候选堆与访问位图。
 
-这决定了裸 HNSW 不宜靠慢盘 `mmap` 兜底内存缺口：一次 `ef_search = 64` 的点查需算 `300–800` 次距离，语义近邻在数百 GiB 地址空间内物理跨页随机分布；一旦热页换出，仅 `15%` 跳转触发主缺页（`50–120` 次随机 I/O），在 `100 μs` 本地 NVMe 上就增加 `5–12 ms`，在受 IOPS 限制的云盘上直接造成 `40–240 ms` 尾延迟退化。
+这决定了裸 HNSW 不宜靠慢盘 `mmap` 兜底内存缺口：一次 `ef_search = 64` 的点查需算 `300–800` 次距离，语义近邻在数百 GiB 地址空间内物理跨页随机分布。一旦热页换出，仅 `15%` 跳转触发主缺页（`50–120` 次随机 I/O），在 `100 μs` 本地 NVMe 上就增加 `5–12 ms`，在受 IOPS 限制的云盘上直接造成 `40–240 ms` 尾延迟退化。
 
 ### 1.2 HNSW 容量算术与 OOM 边界：从 `arith.py` 裸下界到进程 RSS 膨胀
 
@@ -74,17 +70,17 @@ vectors 572.20 GiB + graph 11.92 GiB = 584.13 GiB (SQ8 154.97 GiB), KV pool 16,3
 迈入十亿级（`N >= 10^9`）时，DiskANN [[2]](https://papers.nips.cc/paper/2019/hash/09853c7fb1d3f8ee67a61b6bf4a7f8e6-Abstract.html) 专为 NVMe 重构了磁盘布局：
 1. **单层 Vamana 图与长程边（$`\alpha > 1`$，论文十亿级实验取 `2`）**：松弛剪枝保留跨簇长程边，从固定入口点（Medoid）仅需 `4–6` 轮即可收敛。
 2. **`4 KiB` 扇区同页共置**：将单条全精度原向量 + `R` 个 `uint32` 邻居列表打包进同一 `4 KiB`（超长维用 `8 KiB`）NVMe 扇区，一次 `O_DIRECT` 随机读同时拿回精排向量与下一跳出边。
-3. **内存 PQ 导航 + Beam Search 并发跳读**：用内存 `PQ64` 码挑出最优 $`W`$（`4` 或 `8`）个未访节点，经 `io_uring` 并发下发 $`W`$ 个 `4 KiB` 异步读；论文在 `64 GB` 内存、`16` 核工作站加 SSD 上对十亿点实测每秒逾 `5,000` 次查询、平均延迟 `< 3 ms`、`1-recall@1` 达 `95%+` [[2]](https://papers.nips.cc/paper/2019/hash/09853c7fb1d3f8ee67a61b6bf4a7f8e6-Abstract.html)（本文按单查 `24–32` 次跳读估 p99 `3.0–10.0 ms`，属示意）（同类盘驻方案 SPANN [[14]](https://arxiv.org/abs/2111.08566) 则用内存质心导航配合磁盘大块倒排簇顺序聚合读）。
+3. **内存 PQ 导航 + Beam Search 并发跳读**：用内存 `PQ64` 码挑出最优 $`W`$（`4` 或 `8`）个未访节点，经 `io_uring` 并发下发 $`W`$ 个 `4 KiB` 异步读。论文在 `64 GB` 内存、`16` 核工作站配 SSD 上对十亿点实测每秒逾 `5,000` 次查询、平均延迟 `< 3 ms`、`1-recall@1` 达 `95%+` [[2]](https://papers.nips.cc/paper/2019/hash/09853c7fb1d3f8ee67a61b6bf4a7f8e6-Abstract.html)；本文按单查 `24–32` 次跳读估 p99 为 `3.0–10.0 ms`（示意值）。同类盘驻方案 SPANN [[14]](https://arxiv.org/abs/2111.08566) 则用内存质心导航配合磁盘大块倒排簇顺序聚合读。
 
 ![三类 ANN 索引在内存成本、NVMe 依赖与召回间的取舍](assets/20-vector-db-kv-store/fig-03.svg)
 
-对照百毫秒级服务预算：`IVF-PQ` 占原向量 `2%–5%` 内存、p99 `2–8 ms`，受限于 `0.82–0.90` 有损召回，仅作低成本粗筛 [[3]](https://arxiv.org/abs/1702.08734)；`HNSW（含 SQ8）` 占 `FP32 > 1.05x / SQ8 0.27x`，以 `0.98+` 召回与 `0.8–3.0 ms` p99 成为千万至亿级在线首选，前提是控制内存防缺页 [[10]](https://qdrant.tech/documentation/manage-data/quantization/)；`DiskANN Vamana` 占 `2%–4%` 内存、Recall@10 `0.95+`、p99 `3.0–10.0 ms`，但单查 `24–32` 次跳读（`2,000 QPS` 需约 `4.8` 万–`6.4` 万随机读 IOPS）强依赖本地直连 NVMe（块层细节见 [`SRE-System`](https://zyaochen.github.io/sre-system/)）。
+对照百毫秒级服务预算：`IVF-PQ` 占原向量 `2%–5%` 内存、p99 `2–8 ms`，受限于 `0.82–0.90` 有损召回，仅作低成本粗筛 [[3]](https://arxiv.org/abs/1702.08734)。`HNSW（含 SQ8）` 占 `FP32 > 1.05x / SQ8 0.27x`，以 `0.98+` 召回与 `0.8–3.0 ms` p99 成为千万至亿级在线首选，前提是控制内存防缺页 [[10]](https://qdrant.tech/documentation/manage-data/quantization/)。`DiskANN Vamana` 占 `2%–4%` 内存、Recall@10 `0.95+`、p99 `3.0–10.0 ms`，但单查 `24–32` 次跳读（`2,000 QPS` 需约 `4.8` 万–`6.4` 万随机读 IOPS）强依赖本地直连 NVMe（块层细节见 [`SRE-System`](https://zyaochen.github.io/sre-system/)）。
 
-## 第 2 章 · 混合标量过滤断连与流式段合并：前后置双杀、Growing 段积压与 pgvector 构建护栏
+## 第 2 章 · 混合标量过滤断连与流式段合并：前后置失效、Growing 段积压与 pgvector 构建内存
 
 线上 RAG 查询几乎全带租户、权限或时间窗标量谓词。当业务扩至数千长尾租户时，全局指标看似正常，小租户检索却大面积返回空集或无关噪声。
 
-### 2.1 稀有谓词下的前后置过滤双杀算术：81.8% 空集率与 0.064 度孤岛
+### 2.1 稀有谓词下的前后置过滤失效算术：81.8% 空集率与 0.064 度孤岛
 
 设全库 $`N = 10^8`$ 条向量求 `Top-10`，中小租户谓词选择率跌至 `s = 0.2%`（$`s = 0.002`$），传统后置过滤与朴素前置掩码同时失效 [[9]](https://qdrant.tech/documentation/manage-data/indexing/) [[11]](https://arxiv.org/abs/2403.04871)：
 
@@ -102,11 +98,14 @@ $$d_{\text{eff}} = 2M \cdot s = 32 \times 0.002 = 0.064\text{ 个}$$
 
 ![稀有标量过滤切断 HNSW 边连通性，引发前后置双杀](assets/20-vector-db-kv-store/fig-04.svg)
 
-生产引擎用三类机制重建连通导航：租户子图（Qdrant 按已建索引的载荷字段追加载荷感知边，子图度数由 `payload_m`（如 `16`）决定，`is_tenant` 另把同租户数据聚在一起存放 [[9]](https://qdrant.tech/documentation/manage-data/indexing/)；Milvus `Partition Key` 把租户按键值哈希进 `16` 个物理分区，同一分区仍混有多个租户、要靠标量过滤区分 [[8]](https://milvus.io/docs/multi_tenancy.md)）、ACORN 双跳展开（SIGMOD 2024 [[11]](https://arxiv.org/abs/2403.04871)，借道非命中跳板展开二跳邻域将有效度抬回 $`O(M^2 s)`$，在低选择率下保持高召回）以及 `pgvector 0.8.0+` 迭代扫描（`SET hnsw.iterative_scan = 'relaxed_order'` [[13]](https://www.postgresql.org/about/news/pgvector-080-released-2952/)，结果不足 `K` 时沿图自动外扩直至 `max_scan_tuples`）。
+生产引擎用三类机制重建连通导航：
+- **租户子图**：Qdrant 按已建索引的载荷字段追加载荷感知边，子图度数由 `payload_m`（如 `16`）决定，`is_tenant` 则将同租户数据聚合存放 [[9]](https://qdrant.tech/documentation/manage-data/indexing/)。Milvus `Partition Key` 将租户按键值哈希进 `16` 个物理分区，同分区仍混有多个租户，查询时由标量过滤区分 [[8]](https://milvus.io/docs/multi_tenancy.md)。
+- **ACORN 双跳展开**：SIGMOD 2024 提出的 ACORN [[11]](https://arxiv.org/abs/2403.04871) 借道非命中跳板展开二跳邻域，将有效度数抬回 $`O(M^2 s)`$，在低选择率下维持高召回。
+- **`pgvector 0.8.0+` 迭代扫描**：开启 `SET hnsw.iterative_scan = 'relaxed_order'` [[13]](https://www.postgresql.org/about/news/pgvector-080-released-2952/)，结果不足 `K` 时沿图自动外扩，直至达到 `max_scan_tuples` 上限。
 
 ### 2.2 流式写入、墓碑膨胀与索引构建停顿：Growing 段积压与 pgvector 落盘抖动
 
-图顶点原地摘除会切断入边破坏可达性（FreshDiskANN 需后台 `DeleteConsolidate` 缝合断边 [[5]](https://arxiv.org/abs/2105.09613)），故 Milvus 与 Qdrant 采用类 LSM 的不可变分段 + 删除位图架构 [[6]](https://dl.acm.org/doi/10.1145/3448016.3457550) [[7]](https://milvus.io/docs/architecture_overview.md)（类比 [DATA-03](./03-compaction-gc-stall.md)、[DATA-17](./17-olap-search-engines.md)）：实时写入经 WAL 落入内存 `Growing Segment`，封口转为只读 `Sealed` 后交 `IndexNode`（Milvus `2.6` 起并入 `DataNode`）异步建图落存对象存储（见 [DATA-18](./18-object-storage-ec-cache.md)），删改仅置位内存 Delete Bitset 墓碑。一旦导入洪峰使 `IndexNode` 饱和或建图线程与 `QueryNode` 混部抢占 AVX-512 核，数十 GiB 未建图的 `Growing` 段被迫每次做 SIMD 暴力全扫，点查 p99 从 `2 ms` 升至 `200 ms+`；而每日全量重刷文档若令墓碑率超 `20%–30%`，等效于叠加劣化前置掩码，须及时触发 Compaction 回收。
+图顶点原地摘除会切断入边破坏可达性（FreshDiskANN 需后台 `DeleteConsolidate` 缝合断边 [[5]](https://arxiv.org/abs/2105.09613)），因此 Milvus 与 Qdrant 采用类 LSM 的不可变分段加删除位图架构 [[6]](https://dl.acm.org/doi/10.1145/3448016.3457550) [[7]](https://milvus.io/docs/architecture_overview.md)（类比 [DATA-03](./03-compaction-gc-stall.md)、[DATA-17](./17-olap-search-engines.md)）。实时写入经 WAL 落入内存 `Growing Segment`，封口转为只读 `Sealed` 后交 `IndexNode`（Milvus `2.6` 起并入 `DataNode`）异步建图并落存对象存储（见 [DATA-18](./18-object-storage-ec-cache.md)），删改仅置位内存 Delete Bitset 墓碑。一旦导入洪峰使 `IndexNode` 饱和，或建图线程与 `QueryNode` 混部抢占 AVX-512 核，数十 GiB 未建图的 `Growing` 段被迫每次做 SIMD 暴力全扫，点查 p99 从 `2 ms` 升至 `200 ms+`。此外，每日全量重刷文档若使墓碑率超过 `20%–30%`，效果等同于劣化前置掩码，须及时触发 Compaction 回收。
 
 在 PostgreSQL `pgvector` 中，最大陷阱是 `CREATE INDEX CONCURRENTLY ... USING hnsw` 越过默认仅 `64 MiB` 的 `maintenance_work_mem` 触发磁盘溢出（Disk Spill）[[12]](https://github.com/pgvector/pgvector) [[24]](https://www.postgresql.org/docs/current/runtime-config-resource.html)：
 
@@ -123,7 +122,7 @@ CREATE INDEX CONCURRENTLY idx_doc_chunks_emb_hnsw
     ON doc_chunks USING hnsw (embedding vector_cosine_ops) WITH (m = 16, ef_construction = 128);
 ```
 
-落盘建图会明显拉长耗时并可能打满云盘 IOPS（README 只说图放得进 `maintenance_work_mem` 时建图快得多，没给倍数；千万条 `1536` 维从 `25` 分钟拖到 `18` 小时以上是本文示意量级），拖垮主库事务与复制延迟（见 [DATA-04](./04-pool-slowquery-overload.md)、[DATA-10](./10-mysql-pg-replication-ha.md)）；建图前须先按 `arith.py` 算足 `maintenance_work_mem` 或改用 `halfvec` 半精度类型减半内存 [[12]](https://github.com/pgvector/pgvector)。
+落盘建图会明显拉长耗时并可能打满云盘 IOPS，进而拖垮主库事务与复制延迟（见 [DATA-04](./04-pool-slowquery-overload.md)、[DATA-10](./10-mysql-pg-replication-ha.md)）。`pgvector` 官方 README 指出图放得进 `maintenance_work_mem` 时建图快得多，未给出具体倍数；按本文示意量级，千万条 `1536` 维落盘后可从 `25` 分钟拖至 `18` 小时以上。因此建图前须先按 `arith.py` 算足 `maintenance_work_mem`，或改用 `halfvec` 半精度类型减半内存 [[12]](https://github.com/pgvector/pgvector)。
 
 ## 第 3 章 · 跨机分布式 KV 存储池：链式前缀哈希、三级卸载架构与 RDMA 传输盈亏算术
 
@@ -134,8 +133,8 @@ CREATE INDEX CONCURRENTLY idx_doc_chunks_emb_hnsw
 不同于存百字节字符串的 Redis（见 [DATA-14](./14-redis-cache-anomalies.md)），KV 块单块体积达数十至数百 MiB，直接卡在首字生成关键路径上。生产级 KV 池分三级构建 [[17]](https://arxiv.org/abs/2407.00079) [[23]](https://github.com/ai-dynamo/dynamo)：
 
 1. **L1 GPU HBM 块表（`3–8 TB/s`）**：驻留活跃 Decode 会话与最热系统提示词块，算子零拷贝直读（见 [`从 0 开始 vLLM`](https://zyaochen.github.io/zero-to-vllm/)、[`从 0 开始 SGLang`](https://zyaochen.github.io/zero-to-sglang/)）。
-2. **L2 本机锁页 DRAM 池（`PCIe Gen5 x16` 约 `64 GB/s`，单机 `256 GiB–1 TiB`）**：承接 L1 换出块并注册为 RDMA `MR`。L2 须用 `cudaHostAlloc` / `mmap(MAP_LOCKED)` 或大页预锁页（Pinned）：可换页内存无法供 GPU DMA 与 RoCEv2 网卡（`lkey`/`rkey`）直读，回退内核 Bounce Buffer 会令带宽折半；同时锁页池须 `< 70%` 物理 RAM，避免挤占宿主内核内存（见 [`SRE-System`](https://zyaochen.github.io/sre-system/)）。
-3. **L3 跨机 DRAM + 本地 NVMe 共享池（`200–400 Gbps` RDMA / `6–14 GB/s` NVMe GDS，数十至数百 TiB）**：由全局目录聚合多机锁页内存与本地 NVMe（GPUDirect Storage 免页缓存），支撑跨轮次长文档共享 [[17]](https://arxiv.org/abs/2407.00079)。
+2. **L2 本机锁页 DRAM 池**：`PCIe Gen5 x16` 带宽约 `64 GB/s`，单机容量 `256 GiB–1 TiB`，承接 L1 换出块并注册为 RDMA `MR`。L2 须用 `cudaHostAlloc` / `mmap(MAP_LOCKED)` 或大页预锁页（Pinned）：可换页内存无法供 GPU DMA 与 RoCEv2 网卡（`lkey`/`rkey`）直读，回退内核 Bounce Buffer 会令带宽折半；同时锁页池须 `< 70%` 物理 RAM，避免挤占宿主内核内存（见 [`SRE-System`](https://zyaochen.github.io/sre-system/)）。
+3. **L3 跨机 DRAM + 本地 NVMe 共享池**：经 `200–400 Gbps` RDMA 与 `6–14 GB/s` NVMe GDS 汇聚数十至数百 TiB 容量，由全局目录聚合多机锁页内存与本地 NVMe（GPUDirect Storage 免页缓存），支撑跨轮次长文档共享 [[17]](https://arxiv.org/abs/2407.00079)。
 
 ### 3.2 链式前缀块哈希、Pin 引用租约与树形级联驱逐协议
 
@@ -152,39 +151,39 @@ $$H_0 = \operatorname{SHA256}\bigl(\text{ModelID} \parallel \text{QuantSpec} \pa
 
 ![链式前缀哈希与单边 RDMA 协同拉取跨机 KV 缓存块](assets/20-vector-db-kv-store/fig-06.svg)
 
-如上图所示，`32K`（`32,000 tokens`）请求经前缀亲和路由到达推理实例后，按 `256 tokens` 切块查全局目录，命中前 `30K`（单 Token `128 KiB` 下共 `3.66 GiB`）并加 `Pin` 租约拿回地址与 `rkey`；Worker 经 `200 Gbps` `RDMA READ` 拉取 `3.66 GiB` 张量校验后释放租约，仅增量算末尾 `2K`（`70 ms`），最后异步推送新增 `8` 个块入池。
+如上图所示，`32K`（`32,000 tokens`）请求经前缀亲和路由到达推理实例后，按 `256 tokens` 切块查全局目录，命中前 `30K`（单 Token `128 KiB` 下共 `3.66 GiB`）并加 `Pin` 租约拿回地址与 `rkey`。随后 Worker 经 `200 Gbps` `RDMA READ` 拉取 `3.66 GiB` 张量并校验释放租约，仅增量计算末尾 `2K`（`70 ms`），最后异步推送新增 `8` 个块入池。
 
 ### 3.3 跨机拉取与本地重算的盈亏平衡算术：200 Gbps RDMA 削峰与 25G 拥塞 TCP 倒挂
 
-KV Cache 存的是可重算激活态——一旦跨机拉取慢于本地 GPU 重算，缓存便转为负收益负担。设命中长度 $`L_{\text{hit}}`$、单 Token 体积 $`B_{\text{tok}}`$、有效吞吐 $`BW_{\text{eff}}`$（`GB/s`）、元数据耗时 $`T_{\text{meta}}`$，拉取耗时 $`T_{\text{pull}}`$ 加增量计算耗时 $`T_{\text{inc}}`$ 须小于全量重算耗时 $`T_{\text{recomp}}`$：
+KV Cache 存的是可重算激活态：一旦跨机拉取慢于本地 GPU 重算，缓存就会转为负收益负担。设命中长度 $`L_{\text{hit}}`$、单 Token 体积 $`B_{\text{tok}}`$、有效吞吐 $`BW_{\text{eff}}`$（`GB/s`）、元数据耗时 $`T_{\text{meta}}`$，拉取耗时 $`T_{\text{pull}}`$ 加增量计算耗时 $`T_{\text{inc}}`$ 须小于全量重算耗时 $`T_{\text{recomp}}`$：
 
 $$V_{\text{hit}} = L_{\text{hit}} \times B_{\text{tok}}, \qquad T_{\text{pull}} = T_{\text{meta}} + \frac{V_{\text{hit}}}{BW_{\text{eff}}}, \qquad T_{\text{pull}} + T_{\text{inc}}(L - L_{\text{hit}}) < T_{\text{recomp}}(L)$$
 
-代入示意工况（$`B_{\text{tok}} = 128\text{ KiB}`$，总长 `32K` = `32,000 tokens`，命中 `30K` = `30,000 tokens`，增量 `2K` = `2,000 tokens`）：
+代入示意工况：单 Token 体积 $`B_{\text{tok}} = 128\text{ KiB}`$，总长 `32K`（`32,000 tokens`），命中 `30K`（`30,000 tokens`），增量 `2K`（`2,000 tokens`）：
 
 - **命中载荷**：二进制 $`30,000 \times 128\text{ KiB} = 3,750\text{ MiB} \approx 3.66\text{ GiB}`$，十进制网络口径为 `3.93 GB`。
 - **无缓存全量重算**：本地 GPU 全量 Prefill `32K` 耗时 `1,150 ms`（重算盈亏平衡线）。
-- **`200 Gbps` RDMA 命中池**：有效吞吐约 `22.4 GB/s`，拉取 `180 ms` + 算末尾 `2K` `70 ms` = `TTFT 250 ms`，较 `1,150 ms` 省 `78%`（本节数字为示意；Mooncake 实验显示总带宽低于 `100 Gbps` 时 TTFT 急剧上升，建议网络带宽至少 `100 Gbps` [[17]](https://arxiv.org/abs/2407.00079)）。
-- **`25 Gbps` 拥塞 TCP 倒挂**：内核拷贝与丢包重传使单流有效吞吐跌至约 `2.12 GB/s`（未启用 CacheGen 流式压缩 [[22]](https://dl.acm.org/doi/10.1145/3651890.3672274) 直传裸张量），拉取耗时长达 `1,850 ms`，加 `70 ms` 增量算总计 `1,920 ms`，比本地重算反慢 `770 ms`。
+- **`200 Gbps` RDMA 命中池**：有效吞吐约 `22.4 GB/s`，拉取 `180 ms` 加增量计算末尾 `2K` 耗时 `70 ms`，合计 `TTFT 250 ms`，较 `1,150 ms` 省 `78%`。本节数字为示意；Mooncake 实验显示总带宽低于 `100 Gbps` 时 TTFT 急剧上升，建议网络带宽至少 `100 Gbps` [[17]](https://arxiv.org/abs/2407.00079)。
+- **`25 Gbps` 拥塞 TCP 倒挂**：内核拷贝与丢包重传使直传裸张量（未启用 CacheGen 流式压缩 [[22]](https://dl.acm.org/doi/10.1145/3651890.3672274)）的单流有效吞吐跌至约 `2.12 GB/s`。此时拉取耗时达 `1,850 ms`，加上 `70 ms` 增量计算总计 `1,920 ms`，比本地重算反慢 `770 ms`。
 
 ![32K 上下文 RDMA 拉取 KV 比全量重算省 78% 首字延迟](assets/20-vector-db-kv-store/fig-07.svg)
 
 对照上图刻度（`0, 250, 500, 1000, 1150, 1500, 1920 ms`），客户端须内置实时带宽水位熔断 [[17]](https://arxiv.org/abs/2407.00079)：依据网卡在途队列估算 $`\hat{T}_{\text{pull}} + T_{\text{inc}} \ge 0.85 \times T_{\text{recomp}}`$ 时立即放弃拉取、回退本地 GPU Prefill（RoCEv2 PFC/ECN 调优见 [`SRE-Network`](https://zyaochen.github.io/sre-network/)）。
 
-## 第 4 章 · 生产选型护栏、容量规划与黄金 SLI：自适应过滤切换线、四类架构 KV 定容与六项指标
+## 第 4 章 · 生产选型准则、容量规划与黄金 SLI：自适应过滤切换线、四类架构 KV 定容与六项指标
 
 前文算术落地为变更准入时，须固化标量过滤路由曲线与注意力架构 KV 池容量表。
 
 ### 4.1 标量过滤全选择率区间召回曲线与查询优化器切换阈值
 
-延续第 `2.1` 节 `M = 16`、`k' = 100` 基准，谓词选择率 $`s`$ 从 `50%` 收紧至 `0.05%` 时三类路径的 `Recall@10` 如下（后置过滤一条按第 `2.1` 节二项模型算出；朴素前置与 ACORN / 子图两条是按机制取的示意值，不是 [[9]](https://qdrant.tech/documentation/manage-data/indexing/) [[11]](https://arxiv.org/abs/2403.04871) 的实测）：
+延续第 `2.1` 节 `M = 16`、`k' = 100` 基准，谓词选择率 $`s`$ 从 `50%` 收紧至 `0.05%` 时三类路径的 `Recall@10` 见图 5。其中后置过滤曲线按第 `2.1` 节二项模型算出，朴素前置与 ACORN / 子图两条为按机制取的示意值，并非 [[9]](https://qdrant.tech/documentation/manage-data/indexing/) [[11]](https://arxiv.org/abs/2403.04871) 的实测结果：
 
 ![谓词选择率跌破 1% 时，传统前后置过滤召回双双跳水](assets/20-vector-db-kv-store/fig-05.svg)
 
-按横轴七档选择率（`50%`、`20%`、`10%`、`5%`、`1%`、`0.2%`、`0.05%`）划分三条路由护栏：
+按横轴七档选择率（`50%`、`20%`、`10%`、`5%`、`1%`、`0.2%`、`0.05%`）划分三条路由策略：
 1. **高选择率（`s >= 20%`）**：`50%`、`20%` 处后置过滤为 `98%`、`98%`，朴素前置为 `98%`、`96%`，ACORN / 子图为 `98%`、`98%`；直接走轻量过采样或内联位图即可。
 2. **过渡带（`5% <= s < 20%`）**：`10%`、`5%` 处后置降至 `88%`、`50%`，朴素前置跌至 `91%`、`78%`，ACORN / 子图守住 `97%`、`97%`；未拆子图时须动态放大 `ef_search` 或开 `pgvector` `iterative_scan` [[13]](https://www.postgresql.org/about/news/pgvector-080-released-2952/)。
-3. **低选择率区间（`s <= 1%`）**：`1%`、`0.2%`、`0.05%` 处朴素前置降至 `49%`、`24%`、`11%`，后置降至 `10%`、`2%`、`0.5%`；而 ACORN / `Partition Key` 子图的示意值为 `96%`、`95%`、`94%`，全区间守在 `94%` 以上。此外当满足条件的向量总体积低于 Qdrant `full_scan_threshold`（默认 `10000` KB，按 `1536` 维 FP32 每条 `6` KB 约合 `1,666` 条）时，查询规划器改走载荷索引全扫，结果为精确 Top-K [[9]](https://qdrant.tech/documentation/manage-data/indexing/)。
+3. **低选择率区间（`s <= 1%`）**：`1%`、`0.2%`、`0.05%` 处朴素前置降至 `49%`、`24%`、`11%`，后置降至 `10%`、`2%`、`0.5%`，而 ACORN / `Partition Key` 子图的示意值为 `96%`、`95%`、`94%`，全区间守在 `94%` 以上。当满足条件的向量总体积低于 Qdrant `full_scan_threshold`（默认 `10000` KB，`1536` 维 FP32 约 `1,666` 条）时，规划器改走载荷索引全扫，返回精确 Top-K [[9]](https://qdrant.tech/documentation/manage-data/indexing/)。
 
 ### 4.2 四类注意力架构单 Token KV 体积与 512 GiB 存储池容量核算
 
@@ -203,7 +202,7 @@ $$B_{\text{tok}}^{\text{MHA/GQA}} = 2 \times L \times n_{\text{kv}} \times d_h \
 
 ### 4.3 向量检索引擎与推理 KV 存储池六项黄金 SLI
 
-将两套有状态底座的运行水位收拢为六项核心 SLI（采集管线见 [`SRE-Observability`](https://zyaochen.github.io/sre-observability/)）：
+将两套有状态组件的运行水位收拢为六项核心 SLI（采集管线见 [`SRE-Observability`](https://zyaochen.github.io/sre-observability/)）：
 
 | 黄金 SLI 指标 | 采集来源与含义 | 健康水位 | 告警与熔断红线 |
 |---|---|---|---|
@@ -216,8 +215,8 @@ $$B_{\text{tok}}^{\text{MHA/GQA}} = 2 \times L \times n_{\text{kv}} \times d_h \
 
 ## 第 5 章 · 工程案例与故障模式复盘：PostgreSQL 建图溢盘、多租户过滤断连与 KV 倒挂错位
 
-- **【示意】PostgreSQL `pgvector` 越过默认 `64 MiB` 构建内存占满主库 IOPS**：设某团队对千万级 `1536` 维表跑 `CREATE INDEX CONCURRENTLY ... USING hnsw` 时漏调默认 `maintenance_work_mem = 64MB`，不到 `20` 万行便溢出落盘随机读写 [[12]](https://github.com/pgvector/pgvector) [[24]](https://www.postgresql.org/docs/current/runtime-config-resource.html)，云盘 IOPS 饱和十余小时拖慢在线事务与复制。止血方案是取消后台进程，转 `halfvec` 半精度并在会话级设 `maintenance_work_mem = '32GB'` 纯内存建完。
-- **【示意】SaaS 多租户知识库长尾租户 `Recall@10` 跌破 `10%`（`2023–2024`）**：将数千租户混入单一全局 HNSW 仅靠 `Top-100` 后置截断或朴素前置位图隔离时，占比 `0.05%–0.2%` 的小租户大面积返回空集 [[8]](https://milvus.io/docs/multi_tenancy.md) [[9]](https://qdrant.tech/documentation/manage-data/indexing/) [[11]](https://arxiv.org/abs/2403.04871)；迁至 Milvus `Partition Key` / Qdrant 租户子图及 `pgvector 0.8.0+` `iterative_scan` [[13]](https://www.postgresql.org/about/news/pgvector-080-released-2952/) 后召回恢复至 `95%+`。
+- **【示意】PostgreSQL `pgvector` 越过默认 `64 MiB` 构建内存占满主库 IOPS**：设某团队对千万级 `1536` 维表跑 `CREATE INDEX CONCURRENTLY ... USING hnsw` 时漏调默认 `maintenance_work_mem = 64MB`。建图不到 `20` 万行便溢出落盘随机读写 [[12]](https://github.com/pgvector/pgvector) [[24]](https://www.postgresql.org/docs/current/runtime-config-resource.html)，云盘 IOPS 饱和十余小时拖慢在线事务与复制。止血方案是取消后台进程，转 `halfvec` 半精度并在会话级设 `maintenance_work_mem = '32GB'` 纯内存建完。
+- **【示意】SaaS 多租户知识库长尾租户 `Recall@10` 跌破 `10%`（`2023–2024`）**：将数千租户混入单一全局 HNSW 仅靠 `Top-100` 后置截断或朴素前置位图隔离时，占比 `0.05%–0.2%` 的小租户大面积返回空集 [[8]](https://milvus.io/docs/multi_tenancy.md) [[9]](https://qdrant.tech/documentation/manage-data/indexing/) [[11]](https://arxiv.org/abs/2403.04871)。迁至 Milvus `Partition Key` / Qdrant 租户子图及 `pgvector 0.8.0+` `iterative_scan` [[13]](https://www.postgresql.org/about/news/pgvector-080-released-2952/) 后召回恢复至 `95%+`。
 - **【示意】热点前缀集中拉取致 KV 拉取慢于重算（参照 Mooncake 调度设计，FAST `2025`）**：多个长文档请求集中从同一节点拉取热点前缀 KV 时，发送端拥塞会让实际传输时间远高于理论值，拉取可能反慢于本地重算 [[17]](https://arxiv.org/abs/2407.00079)。Mooncake 的调度器对每个请求同时估算传输、排队与 Prefill 时间，远端可复用前缀不比本地长出足够多时直接本地计算，并通过增加热点 KV 块副本分散拥塞；预测达不到 SLO 的请求直接拒绝（返回 HTTP 429）。
 - **【示意】前缀块漏拼父哈希与量化版本致跨会话乱码**：仅对单块 `256 tokens` 独立算哈希或灰度更新 FP8 缩放因子未刷命名空间时，不同前文误复用错误注意力状态 [[21]](https://docs.vllm.ai/en/stable/design/prefix_caching/)；补齐父块哈希、模型量化规格、`cache_salt` 与块头 CRC32 校验后消除（见 [DATA-05](./05-corruption-backup-pitr.md)）。
 
@@ -229,7 +228,7 @@ $$B_{\text{tok}}^{\text{MHA/GQA}} = 2 \times L \times n_{\text{kv}} \times d_h \
 
 - [ ] **1. 复算 HNSW 内存水位拦截裸 FP32 越界**：跑 `python3 tools/arith.py hnsw_mem <N> <dim> <M> 4` 乘 `1.10x` 核对容器 Limit。阈值：峰值 `< 80%` 内存且 `sar -B 1` 中 `majflt/s == 0`。动作：超界禁开慢盘 `mmap`，切 `SQ8`（省 `73.5%`）或本地 NVMe `DiskANN`。
 - [ ] **2. 处置 `pgvector` HNSW 落盘慢构建**：查 `pg_stat_progress_create_index` 与日志。阈值：零 `no longer fits into maintenance_work_mem` 告警，吞吐 `> 5,000 rows/s`。动作：已落盘则 `pg_cancel_backend(pid)`，设 `SET maintenance_work_mem = '32GB'`（或转 `halfvec`）重跑。
-- [ ] **3. 定界标量过滤选择率双杀**：统计零结果请求的选择率 $`s`$。阈值：各租户 `Recall@10 >= 0.94`，非空库空集率 `< 0.5%`。动作：`s < 1%` 字段开启 Milvus `partition_key_field` / Qdrant `is_tenant: true` 子图或 `pgvector` `hnsw.iterative_scan = 'relaxed_order'`。
+- [ ] **3. 定界标量过滤低选择率失效**：统计零结果请求的选择率 $`s`$。阈值：各租户 `Recall@10 >= 0.94`，非空库空集率 `< 0.5%`。动作：`s < 1%` 字段开启 Milvus `partition_key_field` / Qdrant `is_tenant: true` 子图或 `pgvector` `hnsw.iterative_scan = 'relaxed_order'`。
 - [ ] **4. 校准 `ef_search` 与量化过采样重排**：核对近似结果与暴力 Top-K 重合度。阈值：`SQ8` 必开 `rescore = true` 且 `oversampling >= 2.0`，`ef_search >= max(64, 2 * K)`。动作：召回偏低时分档上调 `ef_search`（`64 → 128 → 256`）。
 - [ ] **5. 隔离流式 `Growing` 段积压与建图抢核**：查 `QueryNode` 未索引段大小与宿主核负载。阈值：`Growing + Unindexed < 2 GiB`，建图核占比 `<= 25%`。动作：导入限流，独立扩容 `IndexNode`（`2.6` 起为 `DataNode`）并 `cpuset` 绑核隔离。
 - [ ] **6. 回收高墓碑膨胀段**：查 `Sealed` 段 `deleted_rows / total_rows`。阈值：墓碑率 `< 20%`。动作：手动触发 `compact` 重写，业务侧将全删全插改为按内容哈希增量 `Upsert`。
@@ -242,11 +241,11 @@ $$B_{\text{tok}}^{\text{MHA/GQA}} = 2 \times L \times n_{\text{kv}} \times d_h \
 
 ## 延伸阅读
 
-- 📎 [DATA-01｜存储引擎｜B+Tree 与 LSM-Tree 物理解剖：页分裂、WAL/fsync 持久性契约与写放大](./01-btree-lsm-wal.md) 与 [DATA-03｜存储引擎｜后台回收与尾延迟雪崩：RocksDB Compaction 写停顿、PostgreSQL XID 回卷与 InnoDB Purge](./03-compaction-gc-stall.md)：对比 `Growing → Sealed` 段合并与 LSM Compaction 尾延迟隔离。
-- 📎 [DATA-05｜存储引擎｜静默损坏、逻辑误删与 PITR 恢复：端到端校验和、物理快照、日志回放速度与恢复演练算术](./05-corruption-backup-pitr.md) 与 [DATA-07｜共识与协调｜物理时钟、租约与脑裂防护：NTP/PTP 跃变、GC 停顿越界、Fencing Token 与 TrueTime 误差界](./07-clock-lease-fencing.md)：单边 RDMA `Pin` 租约安全界与块头 CRC 防脏读原理。
-- 📎 [DATA-14｜缓存与流存储｜内存缓存高可用：Redis 单线程阻塞、大 Key/热 Key、穿透击穿雪崩、fork 写时拷贝与槽迁移](./14-redis-cache-anomalies.md) 与 [DATA-17｜缓存与流存储｜列式分析与检索存储运维：ClickHouse MergeTree 合并超限、Elasticsearch 分片膨胀与冷热分层](./17-olap-search-engines.md)：倒排分片治理与热点块多副本扩散。
-- 📎 [DATA-18｜AI 数据底座｜超大规模对象存储与缓存加速：纠删码重建带宽、强一致元数据、前缀限流与 JuiceFS/Alluxio 预热](./18-object-storage-ec-cache.md) 与 [DATA-19｜AI 数据底座｜数据湖仓与训练语料供给：Parquet/Lance 列式布局、Iceberg 小文件合并、百 TB Shuffle 与样本可复现](./19-lakehouse-training-data.md)：Lance/Parquet 向量湖仓供给与对象存储索引快照冷启动。
-- 📎 [DATA-21｜索引｜数据面排障 Runbook 总表与数据故障案例库](./21-data-runbook-index.md) 与 [DATA-22｜索引｜数据工程算术速查：七组公式、适用条件与复算脚本](./22-data-arithmetic.md)：速查 `hnsw_mem` 复算公式及跨组件排障总表。
+- [DATA-01｜存储引擎｜B+Tree 与 LSM-Tree 物理解剖：页分裂、WAL/fsync 持久性契约与写放大](./01-btree-lsm-wal.md) 与 [DATA-03｜存储引擎｜后台回收与尾延迟雪崩：RocksDB Compaction 写停顿、PostgreSQL XID 回卷与 InnoDB Purge](./03-compaction-gc-stall.md)：对比 `Growing → Sealed` 段合并与 LSM Compaction 尾延迟隔离。
+- [DATA-05｜存储引擎｜静默损坏、逻辑误删与 PITR 恢复：端到端校验和、物理快照、日志回放速度与恢复演练算术](./05-corruption-backup-pitr.md) 与 [DATA-07｜共识与协调｜物理时钟、租约与脑裂防护：NTP/PTP 跃变、GC 停顿越界、Fencing Token 与 TrueTime 误差界](./07-clock-lease-fencing.md)：单边 RDMA `Pin` 租约安全界与块头 CRC 防脏读原理。
+- [DATA-14｜缓存与流存储｜内存缓存高可用：Redis 单线程阻塞、大 Key/热 Key、穿透击穿雪崩、fork 写时拷贝与槽迁移](./14-redis-cache-anomalies.md) 与 [DATA-17｜缓存与流存储｜列式分析与检索存储运维：ClickHouse MergeTree 合并超限、Elasticsearch 分片膨胀与冷热分层](./17-olap-search-engines.md)：倒排分片治理与热点块多副本扩散。
+- [DATA-18｜AI 数据底座｜超大规模对象存储与缓存加速：纠删码重建带宽、强一致元数据、前缀限流与 JuiceFS/Alluxio 预热](./18-object-storage-ec-cache.md) 与 [DATA-19｜AI 数据底座｜数据湖仓与训练语料供给：Parquet/Lance 列式布局、Iceberg 小文件合并、百 TB Shuffle 与样本可复现](./19-lakehouse-training-data.md)：Lance/Parquet 向量湖仓供给与对象存储索引快照冷启动。
+- [DATA-21｜索引｜数据面排障 Runbook 总表与数据故障案例库](./21-data-runbook-index.md) 与 [DATA-22｜索引｜数据工程算术速查：七组公式、适用条件与复算脚本](./22-data-arithmetic.md)：速查 `hnsw_mem` 复算公式及跨组件排障总表。
 
 ## 参考文献
 

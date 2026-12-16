@@ -1,12 +1,9 @@
 # DATA-22｜索引｜数据工程算术速查：七组公式、适用条件与复算脚本
 
-> **一句话**：不少有状态系统事故源于白板上的线性外推——把单次 `2.0 ms` 的 `fsync` 折算为万级串行 TPS、在 `78.1%` 连接池水位按均值预估耗时、忽略 `2048 GiB` 快照拉取期间的新写增量，或漏算命中率微跌 `4.5` 个百分点给源库砸去的 `10.00x` 穿透洪峰；把全书 `20` 条算式与失效边界固化为 `tools/arith.py`，才能十分钟完成可复核的容量核算。
->
-> 🎯 **这篇文档解决什么问题**：数据库选型、扩容与灾备评审高频踩中四类盲区——「只看裸盘带宽却被写放大与长事务死元组撑爆空间」、「把稳态均值当高水位尾延迟或忽略 PITR 追赶分母」、「只算多数派容错数却漏掉时钟漂移、GC 停顿与配额耗尽时间」、「误以为加分片就能摊平 Zipf 热键倾斜、缓存雪崩与冷盘消费风暴」。本篇收拢 `DATA-01` 至 `DATA-20` 定量模型浓缩为七组公式与 2026 数据面耗时速查表，并通过 `tools/arith.py run 23` / `run 24` 直调扩展专题 `DATA-23`（无主仲裁与一致性谱系）与 `DATA-24`（CDC 派生数据与有状态流处理）的完整仿真脚本。
->
-> 使用方式：导读给出双进制单位铁律与 `tools/arith.py` 全部 `20` 个子命令路由表；第 1–7 章逐条拆解① 数学表达式、② 物理口径、③ 适用与失效边界、④ 复算与输出；第 8 章汇总 `15 μs` 至小时级重建耗时阶梯；评审现场直接翻至第 9 章勾选 12 条核对清单。数据与脚本核对于 2026 年 12 月。
+> 有状态系统评审中常见四类估算失真：按单次 `2.0 ms` `fsync` 线性外推串行 TPS、在 `78.1%` 连接池水位按均值估耗时、漏算 `2048 GiB` 快照期间的新写增量，以及忽视命中率跌 `4.5` 个百分点引发的 `10.00x` 回源压力。
+> 本文收拢 `DATA-01` 至 `DATA-20` 的 `20` 条定量公式为七组模型、2026 数据面耗时速查表与 `12` 项评审清单，均可通过 `tools/arith.py` 复算；扩展专题 `DATA-23` 与 `DATA-24` 仿真则通过 `run 23` / `run 24` 调用。数据与脚本核对于 2026 年 12 月。
 
-## 导读 · 先给结论
+## 核心结论
 
 - **脱离失效边界套公式比不估算更危险**。B+Tree 高度假设内节点常驻内存 [[1]](https://doi.org/10.1145/356770.356776)，缓冲池失温后点查读盘从 `1` 次退化至 `height` 次；Erlang-C 假设泊松到达、服务时间服从指数分布且相互独立 [[8]](https://en.wikipedia.org/wiki/Erlang_%28unit%29#Erlang_C_formula)，遇慢 SQL 行锁阻塞则等待呈数量级跳升。
 - **二进制内存（`KiB/MiB/GiB`，$`2^{10}`$）与十进制磁盘/网络（`GB/TB`、$`10^9\text{ B/s}`$）不可混算**。`48 TB` 阵列（$`3.84 \times 10^{14}`$ bit）在 $`10^{-14}`$ 误码率下全盘扫描遇至少一次 URE 概率按泊松近似达 `97.85%`；`1` 亿条 `768` 维 `FP32` HNSW 占 `298.02 GiB` [[24]](https://doi.org/10.1109/TPAMI.2018.2889473)。
@@ -25,7 +22,7 @@
 | 二 | `pitr <snap> <rest> <wal> <rep>` | 快照、回放、追赶秒数与 `RTO` | 新写 `>=` 回放率不收敛 | [DATA-05](./05-corruption-backup-pitr.md) |
 | 二 | `bitrot <array_tb> [ber_exp]` | 期望错位数、`P(>=1 URE)` | 固件损坏须靠页校验和 | [DATA-05](./05-corruption-backup-pitr.md) |
 | 三 | `quorum <n> [w] [r] [avail%]` | 重叠数、容错数、可用率 | 同可用区共模破坏独立性 | [DATA-06](./06-raft-paxos-quorum.md) |
-| 三 | `raft_lease <ms> <ppm> <rtt> [gc]` | 漂移护栏、安全窗 `ms` | 冻结与 NTP 阶跃越界 | [DATA-07](./07-clock-lease-fencing.md) |
+| 三 | `raft_lease <ms> <ppm> <rtt> [gc]` | 漂移余量、安全窗 `ms` | 冻结与 NTP 阶跃越界 | [DATA-07](./07-clock-lease-fencing.md) |
 | 三 | `etcd_quota <qps> [b] [gib] [ovh]` | 增长率、修订数、`NOSPACE` 小时 | 只压缩不 `defrag` 不缩容 | [DATA-08](./08-etcd-zk-controlplane.md) |
 | 四 | `repl_lag <pri> <app> <min> [post]` | 积压数、洪峰结束与峰值滞后 `s`、排空 `min` | 无主键大事务令回放归零 | [DATA-10](./10-mysql-pg-replication-ha.md) |
 | 四 | `shard_hotspot <m> <qps> [zipf_s]` | 均值、最热 QPS、倾斜倍率 | 单热键加分片无效 | [DATA-11](./11-sharding-online-ddl.md) |
@@ -51,7 +48,7 @@ $$
 H = 1 + \left\lceil \log_{F}(L) \right\rceil, \qquad M_{\text{int}} = \frac{P_{\text{KiB}}}{1024^2} \sum_{k=1}^{H-1} \left\lceil \frac{L}{F^k} \right\rceil, \qquad \text{IOPS}_{\text{read}} = \text{QPS} \times \left(1 - \frac{h\%}{100}\right)
 $$
 
-- **② 物理口径**：`1` 亿行（`16 KiB` 页、行宽 `200 B`、键指针 `24 B`、填充率 `0.7`）扇出 `477`、叶页 `1,754,386`、树高 `4`，内节点仅 `0.06 GiB`（`10` 亿行 `0.56 GiB`）可全驻内存；`10,000 QPS` 在 `95%` 叶子命中率下仅需 `500.0 IOPS`（`80%` 命中升至 `2000.0 IOPS`）。
+- **② 物理口径**：`1` 亿行（`16 KiB` 页、行宽 `200 B`、键指针 `24 B`、填充率 `0.7`）扇出 `477`、叶页 `1,754,386`、树高 `4`，内节点仅 `0.06 GiB`（`10` 亿行 `0.56 GiB`）可全驻内存。`10,000 QPS` 在 `95%` 叶子命中率下仅需 `500.0 IOPS`（`80%` 命中升至 `2000.0 IOPS`）。
 - **③ 适用与失效边界**：未覆盖二级索引回表令物理读翻倍；超长复合键/UUID 拉低扇出 $`F`$ 推高内节点内存；大范围扫描与长 Undo 链会放大随机 I/O。
 - **④ 复算与输出**（见 [DATA-01](./01-btree-lsm-wal.md)）：
 
@@ -68,7 +65,7 @@ $$
 \text{WAF}_{\text{leveled}} = w_{\text{wal}} + 1 + (L - 1)T, \quad \text{SAF}_{\text{leveled}} = 1 + \frac{1}{T - 1}, \quad \text{WAF}_{\text{tiered}} = w_{\text{wal}} + L, \quad \text{SAF}_{\text{tiered}} = T
 $$
 
-- **② 物理口径**：如下图所示，`4` 层树（容量比 `T=10`，即层间容量比 `10`，WAL 因子 `1` 即 `1.0x`）下，Leveled 每层向下归并重写重叠 SSTable，`WAF` 达 `32.0x`，换取 `1.11x` 极低空间放大 [[4]](https://github.com/meta/rocksdb/wiki/RocksDB-Tuning-Guide)；Tiered 同层追加归并把 `WAF` 压至 `5.0x`，但底层全量合并前须双倍留空，最坏 `SAF` 达 `10.0x`。
+- **② 物理口径**：如下图所示，`4` 层树（容量比 `T=10`，WAL 因子 `1.0x`）下，Leveled 每层向下归并重写重叠 SSTable，`WAF` 达 `32.0x`，换取 `1.11x` 极低空间放大 [[4]](https://github.com/meta/rocksdb/wiki/RocksDB-Tuning-Guide)；Tiered 同层追加归并把 `WAF` 压至 `5.0x`，但底层全量合并前须双倍留空，最坏 `SAF` 达 `10.0x`。
 
 ![Leveled 写放大 32.0x 换 1.11x 空间，Tiered 反之](assets/22-data-arithmetic/fig-01.svg)
 
@@ -126,11 +123,11 @@ $$
 C(c, a) = \frac{\dfrac{a^c}{c!(1 - \rho)}}{\sum_{k=0}^{c-1} \dfrac{a^k}{k!} + \dfrac{a^c}{c!(1 - \rho)}}, \qquad W_q = \frac{C(c, a) \times t_{\text{svc}}}{c (1 - \rho)}, \qquad W_{\text{total}} = t_{\text{svc}} + W_q
 $$
 
-- **② 物理口径**：如下图所示，连接池容量 `32`、SQL 耗时 `5 ms` 时：`2000`、`3200`、`4000 QPS`（利用率 `62.5%`）排队率仅 `0.0%`、`0.0%`、`0.9%`（等待 `0.00 ms`）；跨过 `5000 QPS`（`78.1%` 水位拐点）升至 `12.7%`；在 `5600`、`6000`、`6200`、`6350 QPS`（`96.9%`、`99.2%` 水位）陡升至 `36.3%`、`63.0%`、`80.2%`、`94.8%`，等待从 `4.01 ms`（总耗时 `9.01 ms`）飙至 `18.96 ms`。
+- **② 物理口径**：如下图所示，连接池容量 `32`、SQL 耗时 `5 ms` 时，`2000`、`3200`、`4000 QPS`（利用率 `62.5%`）排队率仅 `0.0%`、`0.0%`、`0.9%`（等待 `0.00 ms`）。跨过 `5000 QPS`（`78.1%` 水位拐点）后升至 `12.7%`；在 `5600`、`6000`、`6200`、`6350 QPS`（`96.9%`、`99.2%` 水位）陡升至 `36.3%`、`63.0%`、`80.2%`、`94.8%`，等待从 `4.01 ms`（总耗时 `9.01 ms`）升至 `18.96 ms`。
 
 ![32 连接池过 78.1% 水位后 Erlang-C 排队陡升至 94.8%](assets/22-data-arithmetic/fig-02.svg)
 
-- **③ 适用与失效边界**：数百微服务副本直连须加代理层事务池收敛；统计失真诱发慢 SQL 或行锁等待会瞬间令 $`\rho \ge 100\%`$ 发散，必须配置取连接与 SQL 执行双超时熔断。
+- **③ 适用与失效边界**：数百微服务副本直连须加代理层事务池收敛；统计失真诱发慢 SQL 或行锁等待会迅速令 $`\rho \ge 100\%`$ 发散，必须配置取连接与 SQL 执行双超时熔断。
 - **④ 复算与输出**（见 [DATA-04](./04-pool-slowquery-overload.md)）：
 
 ```bash
@@ -150,7 +147,7 @@ $$
 
 ![2048 GiB 快照加持续增量将 PITR 恢复拉长至 117.0 分钟](assets/22-data-arithmetic/fig-03.svg)
 
-- **③ 适用与失效边界**：WAL 重做受随机读页制约（`recovery_prefetch` 默认 `try`，在提供 `posix_fadvise` 的系统上已开启预取）；云盘快照懒加载未预热会令吞吐打折；$`R_{\text{ingest}} \ge R_{\text{replay}}`$ 时永远无法追平。
+- **③ 适用与失效边界**：WAL 重做受随机读页制约，`recovery_prefetch` 默认 `try`，在提供 `posix_fadvise` 的系统上已开启预取。云盘快照懒加载未预热会令吞吐打折；$`R_{\text{ingest}} \ge R_{\text{replay}}`$ 时永远无法追平。
 - **④ 复算与输出**（见 [DATA-05](./05-corruption-backup-pitr.md)）：
 
 ```bash
@@ -160,7 +157,7 @@ restore 4096 s + replay 2048 s + catch-up 878 s = RTO 117.0 min
 
 ### 2.3 大容量阵列全盘扫描不可恢复读错误（URE）与静默损坏概率（`bitrot`）
 
-- **① 数学表达式**：十进制容量 $`C_{\text{TB}}`$（总比特 $`N_{\text{bits}} = 8 \times 10^{12} C_{\text{TB}}`$）在误码率 $`\text{BER} = 10^{-e}`$ 下的期望错位数与遭遇至少一次 URE 的概率为（按厂商标称 BER 的泊松近似；闪存现场研究发现不可纠正错误与读取量并不相关，标称 UBER 不宜直接外推 [[10]](https://www.usenix.org/conference/fast16/technical-sessions/presentation/schroeder)）：
+- **① 数学表达式**：十进制容量 $`C_{\text{TB}}`$（总比特 $`N_{\text{bits}} = 8 \times 10^{12} C_{\text{TB}}`$）在误码率 $`\text{BER} = 10^{-e}`$ 下，按厂商标称 BER 的泊松近似，期望错位数与遭遇至少一次 URE 的概率如下。需注意，闪存现场研究发现不可纠正错误与读取量并不相关，标称 UBER 不宜直接外推 [[10]](https://www.usenix.org/conference/fast16/technical-sessions/presentation/schroeder)：
 
 $$
 \Lambda = N_{\text{bits}} \times 10^{-e}, \qquad P(\text{URE} \ge 1) = 1 - e^{-\Lambda}
@@ -187,7 +184,7 @@ $$
 A_W = 1 - \sum_{k=0}^{W-1} \binom{N}{k} p^k (1 - p)^{N - k}
 $$
 
-- **② 物理口径**：如下表所示，单节点可用率 `99.9%` 且独立故障时，`(3, 2, 2)` 严格多数派（`strict (overlap=1)`）容错 `W=1 / R=1`，读写可用率 `99.999700%`；`(5, 3, 3)` 容错 `W=2 / R=2`，可用率跃升至 `99.999999%`；而 `(5, 1, 1)` 最终一致（`eventual (overlap=0)`）虽容错 `W=4 / R=4` 且可用率 `100.000000%`，却无读写交集，随时读旧或丢数。
+- **② 物理口径**：如下表所示，单节点可用率 `99.9%` 且独立故障时，`(3, 2, 2)` 严格多数派（`strict (overlap=1)`）容错 `W=1 / R=1`，读写可用率 `99.999700%`。`(5, 3, 3)` 容错 `W=2 / R=2`，可用率跃升至 `99.999999%`；而 `(5, 1, 1)` 最终一致（`eventual (overlap=0)`）虽容错 `W=4 / R=4` 且可用率 `100.000000%`，却无读写交集，随时读旧或丢数。
 
 ![5 副本多数派将单节点 99.9% 可用性提升至 99.999999%](assets/22-data-arithmetic/fig-04.svg)
 
@@ -199,15 +196,15 @@ $ python3 tools/arith.py quorum 5 3 3 99.9
 strict (overlap=1), fault tol W=2/R=2, write avail 99.999999%, read avail 99.999999%
 ```
 
-### 3.2 Raft Leader Lease 时钟漂移护栏与 GC 停顿安全窗口（`raft_lease`）
+### 3.2 Raft Leader Lease 时钟漂移余量与 GC 停顿安全窗口（`raft_lease`）
 
-- **① 数学表达式**：选举承诺租约 $`L_{\text{lease}}`$（`ms`）、最大晶振漂移率 $`\rho = \text{ppm} \times 10^{-6}`$、消息确认时延上界 $`\text{RTT}`$（`ms`）、进程最大调度/GC 停顿 $`T_{\text{gc}}`$（`ms`）下，有效租约、漂移护栏与安全窗为 [[12]](https://raft.github.io/raft.pdf) [[13]](https://doi.org/10.1145/74850.74870)：
+- **① 数学表达式**：选举承诺租约 $`L_{\text{lease}}`$（`ms`）、最大晶振漂移率 $`\rho = \text{ppm} \times 10^{-6}`$、消息确认时延上界 $`\text{RTT}`$（`ms`）、进程最大调度/GC 停顿 $`T_{\text{gc}}`$（`ms`）下，有效租约、漂移余量与安全窗为 [[12]](https://raft.github.io/raft.pdf) [[13]](https://doi.org/10.1145/74850.74870)：
 
 $$
 L_{\text{eff}} = L_{\text{lease}} \frac{1 - \rho}{1 + \rho}, \qquad \Delta_{\text{drift}} = L_{\text{lease}} - L_{\text{eff}}, \qquad W_{\text{safe}} = L_{\text{eff}} - \text{RTT} - T_{\text{gc}}
 $$
 
-- **② 物理口径**：租约 `1000 ms`、漂移 `500 ppm`（护栏 $`\Delta_{\text{drift}} = 1.00\text{ ms}`$）、`RTT = 10 ms` 时，`200 ms` GC 下安全有效窗为 `+789.00 ms`（`SAFE`）；若遇 `995 ms` Full GC 或虚机热迁移冻结，窗口跌至 `-6.00 ms`（`UNSAFE`，触发双主脏读）。
+- **② 物理口径**：租约 `1000 ms`、漂移 `500 ppm`（余量 $`\Delta_{\text{drift}} = 1.00\text{ ms}`$）、`RTT = 10 ms` 时，`200 ms` GC 下安全有效窗为 `+789.00 ms`（`SAFE`）；若遇 `995 ms` Full GC 或虚机热迁移冻结，窗口跌至 `-6.00 ms`（`UNSAFE`，触发双主脏读）。
 - **③ 适用与失效边界**：严禁用受 NTP 阶跃影响的 `CLOCK_REALTIME`；跨服务写外部存储必须附带单调递增 `Fencing Token`（`term/epoch`）由存储层拒写旧主 [[27]](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)。
 - **④ 复算与输出**（见 [DATA-07](./07-clock-lease-fencing.md)）：
 
@@ -239,14 +236,14 @@ growth 146.5 MiB/min, max revisions 6,710,886, NOSPACE in 0.93 h
 
 ### 4.1 主库写洪峰下的主从复制滞后峰值与排空耗时（`repl_lag`）
 
-- **① 数学表达式**：主库突发 $`R_{\text{pri}}`$（`TPS`）持续 $`T_{\text{burst}}`$（`min`）、从库回放上限 $`R_{\text{apply}} < R_{\text{pri}}`$、洪峰后稳态写入 $`R_{\text{post}} < R_{\text{apply}}`$ 下，积压事务数、洪峰结束时滞后秒数、峰值滞后秒数（第 $`T_{\text{burst}} R_{\text{pri}} / R_{\text{apply}}`$ min 见顶）与洪峰结束后的排空分钟数为 [[15]](https://dev.mysql.com/doc/refman/8.4/en/replication-options-replica.html)：
+- **① 数学表达式**：设主库突发 $`R_{\text{pri}}`$（`TPS`）持续 $`T_{\text{burst}}`$（`min`）、从库回放上限 $`R_{\text{apply}} < R_{\text{pri}}`$、洪峰后稳态写入 $`R_{\text{post}} < R_{\text{apply}}`$。据此可得积压事务数、洪峰结束时滞后秒数、峰值滞后秒数（第 $`T_{\text{burst}} R_{\text{pri}} / R_{\text{apply}}`$ min 见顶）与洪峰后的排空分钟数 [[15]](https://dev.mysql.com/doc/refman/8.4/en/replication-options-replica.html)：
 
 $$
 N_{\text{backlog}} = 60 T_{\text{burst}} (R_{\text{pri}} - R_{\text{apply}}), \qquad L_{\text{end}} = 60 T_{\text{burst}} \left(1 - \frac{R_{\text{apply}}}{R_{\text{pri}}}\right), \qquad L_{\text{peak}} = 60 T_{\text{burst}} \left(\frac{R_{\text{pri}}}{R_{\text{apply}}} - 1\right), \qquad T_{\text{catchup}} = \frac{N_{\text{backlog}}}{60 (R_{\text{apply}} - R_{\text{post}})}
 $$
 
-- **② 物理口径**：主库 `8000 TPS` 突发 `10 min` 而从库仅能回放 `2000 TPS`，攒下 `3,600,000 tx`、洪峰结束时滞后 `450 s`；此后从库仍在回放洪峰期事务，滞后继续上涨，第 `40 min` 见顶 `1,800 s`；回落至 `1000 TPS` 后按净余量 `1000 TPS` 排空积压仍需 `60.0 min`（第 `70 min` 归零）。
-- **③ 适用与失效边界**：ROW 格式下无主键大表 `DELETE/UPDATE` 在从库退化为逐行全表扫令 $`R_{\text{apply}} \to 0`$；MySQL 8.4 源端已固定按 writeset 生成并行依赖（`binlog_transaction_dependency_tracking` 已移除），调高多线程回放线程数（`replica_parallel_workers`，默认 `4`）可提升回放上限 [[15]](https://dev.mysql.com/doc/refman/8.4/en/replication-options-replica.html)。
+- **② 物理口径**：主库 `8000 TPS` 突发 `10 min` 而从库仅能回放 `2000 TPS`，攒下 `3,600,000 tx`，洪峰结束时滞后 `450 s`。此后从库仍在回放洪峰期事务，滞后继续上涨并在第 `40 min` 见顶 `1,800 s`；写入回落至 `1000 TPS` 后，按净余量 `1000 TPS` 排空积压仍需 `60.0 min`（第 `70 min` 归零）。
+- **③ 适用与失效边界**：ROW 格式下无主键大表 `DELETE/UPDATE` 在从库退化为逐行全表扫令 $`R_{\text{apply}} \to 0`$。MySQL 8.4 源端已固定按 writeset 生成并行依赖，旧参数 `binlog_transaction_dependency_tracking` 已移除；调高多线程回放线程数（`replica_parallel_workers`，默认 `4`）可提升回放上限 [[15]](https://dev.mysql.com/doc/refman/8.4/en/replication-options-replica.html)。
 - **④ 复算与输出**（见 [DATA-10](./10-mysql-pg-replication-ha.md)）：
 
 ```bash
@@ -283,7 +280,7 @@ T_{\text{copy}} = \frac{N_{\text{rows}}}{R_{\text{copy}}}, \qquad T_{\text{catch
 $$
 
 - **② 物理口径**：`2` 亿行大表按 `20000 rows/s` 拷贝需 `10000 s`，叠加期间 `3000 rows/s` DML 按净余量 `15000 - 3000 = 12000 rows/s` 追赶 `2500 s`，合计 `208.3 min` 收敛。
-- **③ 适用与失效边界**：能走元数据级 `ALGORITHM=INSTANT` 绝不物理拷表；最终 Cut-over 切表瞬间必须设 `lock_wait_timeout = 2` 秒防长查询堵死 MDL 队列，并预留 `1.5x` 表空闲空间。
+- **③ 适用与失效边界**：能走元数据级 `ALGORITHM=INSTANT` 绝不物理拷表；最终 Cut-over 切表阶段必须设 `lock_wait_timeout = 2` 秒防长查询堵死 MDL 队列，并预留 `1.5x` 表空闲空间。
 - **④ 复算与输出**（见 [DATA-11](./11-sharding-online-ddl.md)）：
 
 ```bash
@@ -320,11 +317,11 @@ $$
 Q_{\text{db,norm}} = Q_{\text{total}}\!\left(1 - \frac{H_{\text{norm}}\%}{100}\right), \quad Q_{\text{db,spike}} = Q_{\text{db,norm}} + \frac{Q_{\text{total}}(H_{\text{norm}}\% - H_{\text{deg}}\%)}{100 J}, \quad M_{\text{load}} = \frac{Q_{\text{db,spike}}}{Q_{\text{db,norm}}}
 $$
 
-- **② 物理口径**：如下图所示，`100,000 QPS` 下常态 `99.5%` 命中仅回源 `500 QPS`；同秒集中过期（`jitter_factor = 1`）令命中率跌 `4.5` 个百分点至 `95.0%`，回源飙至 `5000 QPS`（放大 `10.00x`）；加 `5` 倍窗口 TTL 抖动（`jitter_factor = 5`）后压回 `1400 QPS`（`2.80x`）。
+- **② 物理口径**：如下图所示，`100,000 QPS` 下常态 `99.5%` 命中仅回源 `500 QPS`。同秒集中过期（`jitter_factor = 1`）令命中率跌 `4.5` 个百分点至 `95.0%`，回源飙至 `5000 QPS`（放大 `10.00x`）；加 `5` 倍窗口 TTL 抖动（`jitter_factor = 5`）后压回 `1400 QPS`（`2.80x`）。
 
 ![命中率跌 4.5 个百分点令源库承压暴涨 10.00 倍](assets/22-data-arithmetic/fig-06.svg)
 
-- **③ 适用与失效边界**：单个超热键过期须靠 `Singleflight` 或 `Lease` 互斥回填防击穿 [[19]](https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala)；恶意随机不存在键须靠布隆过滤器加短空值缓存拦截。
+- **③ 适用与失效边界**：单个超热键过期须靠 `Singleflight` 或 `Lease` 互斥回填防缓存击穿 [[19]](https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala)；恶意随机不存在键须靠布隆过滤器加短空值缓存拦截。
 - **④ 复算与输出**（见 [DATA-14](./14-redis-cache-anomalies.md)、[DATA-15](./15-cache-db-consistency.md)）：
 
 ```bash
@@ -341,7 +338,7 @@ f_{\text{dirty}} = 1 - e^{-U / N_{\text{pages}}}, \qquad M_{\text{cow}} = D_{\te
 $$
 
 - **② 物理口径**：`32 GiB` 实例（`4 KiB` 页）在 `50000` 写/秒下转储 `60 s`，触脏 `30.1%` 页面，CoW 膨胀 `+9.62 GiB`，峰值 RSS 冲至 `41.62 GiB`。
-- **③ 适用与失效边界**：宿主机若开启 `2 MiB` 透明大页（THP），微小的键写入也会瞬间写脏整页令内存彻底翻倍至 `64 GiB`；生产 `maxmemory` 严禁超过容器物理限额的 `65%`。
+- **③ 适用与失效边界**：宿主机若开启 `2 MiB` 透明大页（THP），微小的键写入也会写脏整页，令内存直接翻倍至 `64 GiB`；生产 `maxmemory` 严禁超过容器物理限额的 `65%`。
 - **④ 复算与输出**（见 [DATA-14](./14-redis-cache-anomalies.md)）：
 
 ```bash
@@ -351,9 +348,9 @@ dirtied 30.1% pages, CoW +9.62 GiB, peak RSS 41.62 GiB
 
 ---
 
-## 第 6 章 · 第六组：流存储页缓存冷读悬崖与检索分片膨胀（`kafka_lag` / `es_shards`）
+## 第 6 章 · 第六组：流存储页缓存冷读拐点与检索分片膨胀（`kafka_lag` / `es_shards`）
 
-### 6.1 Kafka 积压追赶窗口与页缓存冷读悬崖判定（`kafka_lag`）
+### 6.1 Kafka 积压追赶窗口与页缓存冷读拐点判定（`kafka_lag`）
 
 - **① 数学表达式**：Broker 页缓存 $`M_{\text{cache}}`$（`GiB`）、生产带宽 $`B_{\text{prod}}`$（`MiB/s`）、消费上限 $`B_{\text{cons}} > B_{\text{prod}}`$、积压量 $`S_{\text{lag}}`$（`GiB`）下，保温窗与追赶秒数为 [[21]](https://notes.stephenholiday.com/Kafka.pdf)：
 
@@ -378,7 +375,7 @@ $$
 \bar{S} = \frac{D_{\text{total}}}{N_{\text{shards}}}, \qquad \delta_{\text{heap}} = \frac{N_{\text{shards}}}{H_{\text{jvm}}}, \qquad M_{\text{meta}} = \frac{N_{\text{shards}} \times m_{\text{shard}}}{1024}, \qquad N_{\text{rec}} = \left\lceil \frac{D_{\text{total}}}{S_{\text{target}}} \right\rceil
 $$
 
-- **② 物理口径**：`1800 GiB` 数据切成 `3600` 分片跑在 `64 GiB` 堆上，均分片仅 `0.50 GiB`，密度达 `56.25 shards/GiB-heap`（超出 Elasticsearch 7.x 文档「每 GiB 堆不超过 `20` 个分片」的经验线；现行文档已改为按索引数与字段映射估算堆），静态开销吞掉 `14.06 GiB`；按 `30 GiB` 收敛至 `60` 个分片，单分片落在官方建议的 `10–50 GB` 区间 [[22]](https://www.elastic.co/docs/deploy-manage/production-guidance/optimize-performance/size-shards)。
+- **② 物理口径**：`1800 GiB` 数据切成 `3600` 分片跑在 `64 GiB` 堆上，均分片仅 `0.50 GiB`，密度达 `56.25 shards/GiB-heap`，静态开销吞掉 `14.06 GiB`。该密度超出 Elasticsearch 7.x 文档「每 GiB 堆不超过 `20` 个分片」的经验线（现行文档改为按索引数与字段映射估算堆）；按 `30 GiB` 收敛至 `60` 个分片后，单分片落在官方建议的 `10–50 GB` 区间 [[22]](https://www.elastic.co/docs/deploy-manage/production-guidance/optimize-performance/size-shards)。
 - **③ 适用与失效边界**：单节点 JVM 堆严禁跨过 `31–32 GiB` 压缩指针失效线；小体积高吞吐索引分片数须不低于活跃数据节点数。
 - **④ 复算与输出**（见 [DATA-17](./17-olap-search-engines.md)）：
 
@@ -416,7 +413,7 @@ $$
 M_{\text{vec}} = \frac{N_{\text{vec}} d b_{\text{elem}}}{1024^3}, \quad M_{\text{graph}} = \frac{8 N_{\text{vec}} M}{1024^3}, \quad M_{\text{sq8}} = \frac{N_{\text{vec}} (d + 8 M)}{1024^3}, \quad N_{\text{kv}} = \left\lfloor \frac{1024 C_{\text{kv}}}{s_{\text{kv}}} \right\rfloor
 $$
 
-- **② 物理口径**：如下图所示，`1` 亿条 `768` 维向量（`M=16`）`FP32` 裸向量占 `286.10 GiB`（占总内存 `298.02 GiB` 的 `96.0%`），邻接图占 `11.92 GiB`；切 `SQ8` 后向量压至 `71.53 GiB`，总驻留降至 `83.45 GiB`；`512 GiB` 分布式 KV 池按单条 `32 MiB` 容纳 `16,384` 条上下文。
+- **② 物理口径**：如下图所示，`1` 亿条 `768` 维向量（`M=16`）`FP32` 裸向量占 `286.10 GiB`（占总内存 `298.02 GiB` 的 `96.0%`），邻接图占 `11.92 GiB`。切 `SQ8` 后向量压至 `71.53 GiB`，总驻留降至 `83.45 GiB`；`512 GiB` 分布式 KV 池按单条 `32 MiB` 容纳 `16,384` 条上下文。
 
 ![1 亿向量 HNSW 占 298.02 GiB，SQ8 量化压至 83.45 GiB](assets/22-data-arithmetic/fig-07.svg)
 
@@ -464,7 +461,7 @@ vectors 286.10 GiB + graph 11.92 GiB = 298.02 GiB (SQ8 83.45 GiB), KV pool 16,38
 
 - [ ] **1. 校验 B+Tree 内节点常驻率与 LSM 合并放大**：跑 `arith.py btree` 与 `lsm_waf`。判据：Buffer Pool 须远超内节点体积（如 `0.56 GiB`）且叶子命中 `>= 95%`；切 Tiered 前空闲盘容 `>= 55%`（防 `10.0x` 空间放大），切 Leveled 按 `32.0x` 写放大校核盘寿命。
 - [ ] **2. 核对持久刷盘等级与组提交批次**：`fio --fsync=1` 实测裸盘后跑 `arith.py wal_sync <ms> <batch>`。判据：批导禁逐行自动提交（退化至 `500.0 TPS`）；核心库禁关 `fsync`，靠并发凑批（如 `x32` 得 `16000.0 TPS`）。
-- [ ] **3. 封杀长事务钉死 MVCC 水位**：跑 `arith.py mvcc_bloat <tps> <hold_s>`。判据：强制配 `idle_in_transaction_session_timeout = 60s` 与 `max_slot_wal_keep_size`，禁闲置事务超 `300 s`（`5000 TPS` 下 `300 s` 攒 `1,500,000`、`1800 s` 攒 `9,000,000` 死元组）。
+- [ ] **3. 封杀长事务钉死 MVCC 水位**：跑 `arith.py mvcc_bloat <tps> <hold_s>`。判据：强制配 `idle_in_transaction_session_timeout = 60s` 与 `max_slot_wal_keep_size`，禁闲置事务超 `300 s`；按 `5000 TPS` 计，`300 s` 攒 `1,500,000`、`1800 s` 攒 `9,000,000` 死元组。
 - [ ] **4. 严控连接池利用率在 `70%` 以内并配双超时**：汇总全实例数跑 `arith.py pool <qps> <ms> <c>`。判据：峰值利用率 `< 70%`（避开 `78.1%` 拐点），总连接超 `500` 加代理池化，设取连接超时 `<= 500 ms` 与 `statement_timeout`。
 - [ ] **5. 实测回放速率验算 PITR `RTO` 并开页校验和**：季度演练代入 `arith.py pitr` 与 `bitrot`。判据：含增量追赶 `RTO`（如 `117.0 min`）超标时加密快照或配延迟备库；`>= 10 TB` 阵列（`48 TB` URE 概率 `97.85%`）必开页 Checksum 与 Scrubbing。
 - [ ] **6. 共识集群严守奇数跨故障域部署**：跑 `arith.py quorum <N> <W> <R>`。判据：禁用 `N=4`；`3` 副本（`99.999700%`）或 `5` 副本（`99.999999%`）必须跨独立机架/可用区打散。
@@ -473,16 +470,16 @@ vectors 286.10 GiB + graph 11.92 GiB = 298.02 GiB (SQ8 83.45 GiB), KV pool 16,38
 - [ ] **9. 核算复制排空时长与 Zipf 热键倾斜**：跑 `arith.py repl_lag` 与 `shard_hotspot`。判据：批处理限速在从库回放上限 `70%` 内；`Zipf s >= 1.0`（`s=1.2` 倾斜 `13.37x`）必须业务加盐拆桶或加进程内微缓存。
 - [ ] **10. 在线 DDL 必算追赶余量并给切表加锁超时**：跑 `arith.py ddl_copy`。判据：优先 `ALGORITHM=INSTANT`；物理拷表须 `apply_r >= 2 * dml_r`、空闲盘 `>= 1.5x` 表体积，切表设 `lock_wait_timeout <= 2s`。
 - [ ] **11. 缓存配布隆防穿透、TTL 抖动与 `35%` CoW 余量**：跑 `arith.py bloom`、`cache_miss` 与 `redis_cow`。判据：TTL 加随机抖动，把集中过期摊到 `5` 倍窗口（`jitter_factor = 5`，压回 `2.80x`），热键加 `Lease/Singleflight`；禁 THP，Redis `maxmemory <= 65%` 容器上限（留 `+9.62 GiB` CoW 余量）。
-- [ ] **12. 校核流缓存保温窗、ES 分片密度、EC 带宽与向量底盘**：跑 `arith.py kafka_lag`、`es_shards`、`ec_rebuild`、`hnsw_mem`。判据：Kafka 积压告警设页缓存 `70%`；ES 按单分片 `10–50 GB` 控制分片数（7.x 旧经验线为 `< 20 shards/GiB-heap`）；EC 预留跨机架重建带宽（`71.11 Gbps` 限流）；大向量索引开 `SQ8` 并留 `30%` 合并内存。
+- [ ] **12. 校核流缓存保温窗、ES 分片密度、EC 带宽与向量底盘**：跑 `arith.py kafka_lag`、`es_shards`、`ec_rebuild`、`hnsw_mem`。判据：Kafka 积压告警设页缓存 `70%`；ES 按单分片 `10–50 GB` 控制分片数（7.x 经验线 `< 20 shards/GiB-heap`）。EC 预留跨机架重建带宽（`71.11 Gbps` 限流），大向量索引开 `SQ8` 并留 `30%` 合并内存。
 
 ---
 
 ## 延伸阅读
 
-- 📎 [DATA-00｜索引｜SRE-Data：地图、篇目与阅读路径](./README.md)：按五层数据栈与线上症状检索全书 20 篇底层机制。
-- 📎 [DATA-21｜索引｜数据面排障 Runbook 总表与数据故障案例库](./21-data-runbook-index.md)：黄金五分钟数据面止血定界顺序与 18 例数据故障案例库。
-- 📎 [`SRE-System` · SYS-22 系统工程算术速查](https://zyaochen.github.io/sre-system/22-system-arithmetic/)：单机 CPU 流水线、USL 扩展律、页缓存脏页墙、NVMe 磨损寿命与 PCIe/NUMA 算术。
-- 📎 [`SRE-Network`](https://zyaochen.github.io/sre-network/)：跨地域 RTT 光速下界、带宽时延积（BDP）与 RDMA 无损网络水线核算。
+- [DATA-00｜索引｜SRE-Data：地图、篇目与阅读路径](./README.md)：按五层数据栈与线上症状检索全书 20 篇底层机制。
+- [DATA-21｜索引｜数据面排障 Runbook 总表与数据故障案例库](./21-data-runbook-index.md)：黄金五分钟数据面止血定界顺序与 18 例数据故障案例库。
+- [`SRE-System` · SYS-22 系统工程算术速查](https://zyaochen.github.io/sre-system/22-system-arithmetic/)：单机 CPU 流水线、USL 扩展律、页缓存脏页墙、NVMe 磨损寿命与 PCIe/NUMA 算术。
+- [`SRE-Network`](https://zyaochen.github.io/sre-network/)：跨地域 RTT 光速下界、带宽时延积（BDP）与 RDMA 无损网络水线核算。
 
 ## 参考文献
 
