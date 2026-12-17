@@ -1,7 +1,7 @@
 # DATA-22｜索引｜数据工程算术速查：七组公式、适用条件与复算脚本
 
 > 有状态系统评审中常见四类估算失真：按单次 `2.0 ms` `fsync` 线性外推串行 TPS、在 `78.1%` 连接池水位按均值估耗时、漏算 `2048 GiB` 快照期间的新写增量，以及忽视命中率跌 `4.5` 个百分点引发的 `10.00x` 回源压力。
-> 本文收拢 `DATA-01` 至 `DATA-20` 的 `20` 条定量公式为七组模型、2026 数据面耗时速查表与 `12` 项评审清单，均可通过 `tools/arith.py` 复算；扩展专题 `DATA-23` 与 `DATA-24` 仿真则通过 `run 23` / `run 24` 调用。数据与脚本核对于 2026 年 12 月。
+> 本文收拢 `DATA-01` 至 `DATA-20` 的 `20` 条定量公式为七组模型、2026 数据面耗时速查表与 `12` 项评审清单，均可通过 `tools/arith.py` 复算；全部 `22` 篇正文（`DATA-01` 至 `DATA-20`、`DATA-23`、`DATA-24`）另配备逐章独立脚本 `calc/01.py` 至 `calc/20.py` 与 `calc/23.py`、`calc/24.py`，支持无参报告、`--selftest` 严格断言、`--json` 输出及 `tools/arith.py run <NN|all>` 统一调度。数据与脚本核对于 2026 年 12 月。
 
 ## 核心结论
 
@@ -34,7 +34,7 @@
 | 六 | `es_shards <gib> <n> <heap> [...]` | 均分片体积、堆密度、推荐数 | `> 31 GiB` 堆指针失效 | [DATA-17](./17-olap-search-engines.md) |
 | 七 | `ec_rebuild <k> <m> <tb> <h> [afr]` | 冗余比、读 `TB`、带宽、持久度 | 同机架部署丧失容错域 | [DATA-18](./18-object-storage-ec-cache.md) |
 | 七 | `hnsw_mem <vecs> <dim> [m] [...]` | 向量/图 `GiB`、`SQ8`、KV 数 | 合并另留 `30%`；严过滤断连 | [DATA-20](./20-vector-db-kv-store.md) |
-| 扩展 | `run 23`、`run 24`（或 `run all`） | PBS 脏读、Merkle/墓碑/vnodes 与 CDC/Flink/Watermark/EOS 仿真 | 见 `calc/23.py`、`calc/24.py` | [DATA-23](./23-leaderless-quorum-consistency.md)、[DATA-24](./24-derived-data-stream-consistency.md) |
+| 逐章 | `run <NN>`（`01`–`20`、`23`–`24`）或 `run all` | 调度全书 `22` 份独立章节算例与仿真（`--selftest` 断言、`--json` 输出） | 见 `calc/01.py`–`calc/20.py`、`calc/23.py`–`calc/24.py` | [DATA-01](./01-btree-lsm-wal.md)–[DATA-20](./20-vector-db-kv-store.md)、[DATA-23](./23-leaderless-quorum-consistency.md)、[DATA-24](./24-derived-data-stream-consistency.md) |
 
 ---
 

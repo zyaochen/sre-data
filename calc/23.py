@@ -25,6 +25,7 @@ Standard library only. Run directly:
 
 from __future__ import annotations
 
+import json
 import math
 import random
 import sys
@@ -558,6 +559,18 @@ def main(argv: List[str]) -> int:
     m3 = model3_scatter_and_vnodes()
     m4 = model4_consistency_spectrum()
     m5 = model5_scenario_48node(m1, m2, m3)
+
+    if "--json" in argv:
+        payload = {
+            "chapter": "DATA-23",
+            "model1_pbs_quorum": m1,
+            "model2_merkle_and_tombstones": m2,
+            "model3_scatter_and_vnodes": m3,
+            "model4_consistency_spectrum": m4,
+            "model5_scenario_48node": m5,
+        }
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        return 0
 
     print("=== MODEL 1: PBS k-Staleness (N=3, exact closed-form) ===")
     for r in m1["k_staleness"]:
