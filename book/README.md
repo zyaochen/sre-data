@@ -83,6 +83,7 @@
 | JVM/Go/Python/Node.js 运行时、应用消费端背压、异步任务幂等与持久化工作流 | DATA-04、DATA-09、DATA-16 聚焦数据库/消息队列服务端引擎，应用进程内并发与客户端外链 | [SRE-Runtime](https://zyaochen.github.io/sre-runtime/) |
 | IaC 状态与漂移、CI/CD 交付流水线、GitOps 多集群治理、容量压测与区域级冷启动 | DATA-08、DATA-11 只讲 etcd 存储与在线 DDL，平台交付与全栈冷启动自举外链 | [SRE-Platform](https://zyaochen.github.io/sre-platform/) |
 | 全球 CDN 多级缓存、Origin Shield、边缘最终一致性 KV、端侧离线同步与 95 计费 FinOps | DATA-14、DATA-15 讲机房内 Redis 缓存与数据库一致性，机房外边缘缓存与端侧同步外链 | [SRE-Edge](https://zyaochen.github.io/sre-edge/) |
+| 1978–2026 分布式共识、复制、事务、锁与形式化验证（TLA+/DST/Jepsen）的理论推演与 Python 仿真 | 本书聚焦线上存储引擎排障、参数算术与值班 Runbook，算法代际起源、反例推导与企业源码级分叉外链姊妹卷 | [分布式算法演进录](https://zyaochen.github.io/distributed-algorithms/) |
 | GPU 算子核函数与 vLLM / SGLang 推理引擎内部注意力页表、调度器实现 | DATA-18 至 DATA-20 专讲对象存储纠删码、湖仓训练语料供给、HNSW/DiskANN 与跨机分布式 KV 存储池 | [从 0 开始 GPU 优化](https://zyaochen.github.io/zero-to-gpu/)、[从 0 开始 vLLM](https://zyaochen.github.io/zero-to-vllm/)、[从 0 开始 SGLang](https://zyaochen.github.io/zero-to-sglang/) |
 
 ## 限制
