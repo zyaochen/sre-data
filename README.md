@@ -6,6 +6,8 @@
 
 在线阅读：<https://zyaochen.github.io/sre-data/>，带侧边目录、全文搜索、深浅色切换和公式渲染。它由 `mkdocs.yml` 从 `book/` 生成，推送到 `main` 后自动发布；本地预览：`pip install -r docs-site/requirements.txt && mkdocs serve`。
 
+交互游乐场：<https://zyaochen.github.io/sre-data/playground/>，把缓存穿透/击穿/雪崩、MVCC 写偏斜、Raft 法定组、2PC vs Saga、B 树/LSM 写放大、Kafka ISR、Redis 大热 Key 与 fork COW 七个数据层权衡做成可拖参数、可分享现场链接的手绘实验，纯浏览器运行、免装依赖。
+
 ## SRE 系列十二书
 
 本书是十二卷 SRE 工程电子书系列的数据与存储卷，各卷分工如下：
