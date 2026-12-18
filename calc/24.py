@@ -22,9 +22,10 @@ Standard library only. Run directly:
 
 from __future__ import annotations
 
+import json
 import math
 import sys
-from typing import Dict, List, Tuple
+from typing import Dict, Tuple
 
 
 # ---------------------------------------------------------------------------
@@ -551,5 +552,20 @@ def selftest() -> None:
 if __name__ == "__main__":
     if "--selftest" in sys.argv:
         selftest()
+    elif "--json" in sys.argv:
+        m1 = model1_cdc_wal_retention()
+        m2 = model2_rocksdb_state_checkpoint()
+        m3 = model3_checkpoint_backpressure()
+        m4 = model4_watermark_and_eos()
+        m5 = model5_composite_scenario(m1, m2, m3, m4)
+        payload = {
+            "chapter": "DATA-24",
+            "model1_cdc_wal_retention": m1,
+            "model2_rocksdb_state_checkpoint": m2,
+            "model3_checkpoint_backpressure": m3,
+            "model4_watermark_and_eos": m4,
+            "model5_composite_scenario": m5,
+        }
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
     else:
         print_report()

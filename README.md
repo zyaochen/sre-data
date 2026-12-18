@@ -23,6 +23,8 @@
 - [SRE-Platform](https://zyaochen.github.io/sre-platform/)（IaC 状态与漂移、CI/CD 自依赖、GitOps 多集群、压测 FinOps、混沌工程与区域级冷启动）
 - [SRE-Edge](https://zyaochen.github.io/sre-edge/)（全球 Anycast/DNS/多 CDN 调度、多级缓存护源、边缘计算与抗 DDoS、移动端弱网/离线韧性与 95 计费 FinOps）
 
+延伸姊妹卷：[分布式算法演进录](https://zyaochen.github.io/distributed-algorithms/)（1978–2026 分布式共识、复制、事务与形式化验证算法的理论推演与仿真，与本系列工程排障互为表里）。
+
 ## 目录结构
 
 | 路径 | 内容 |
@@ -34,7 +36,8 @@
 | `book.json` | 篇号前缀、阶段名与门禁阈值，由 `tools/check_book.py` 读取；检查脚本、配图构建、站点钩子和 CI 与我的其他书稿仓库共用同一份 |
 | `tools/check_book.py` | 全书门禁检查：标题格式、内联引用与参考文献一一对应、配图标题对账、Runbook 清单、篇幅与禁用词 |
 | `tools/build_figures.py` | 从 spec 生成 SVG；`--check` 校验已提交的 SVG 是否与 spec 一致 |
-| `tools/arith.py` | 复算书里的七组数据算术（存储引擎与写放大、连接池排队与 PITR/位衰减、法定人数共识与时钟租约、复制延迟与分片倾斜/在线 DDL、布隆过滤器与缓存雪崩/`fork` 写时拷贝、Kafka 页缓存与 ES 分片、纠删码重建与 HNSW/KV 内存），仅依赖 Python 标准库 |
+| `tools/arith.py` | 复算书里的七组数据算术（存储引擎与写放大、连接池排队与 PITR/位衰减、法定人数共识与时钟租约、复制延迟与分片倾斜/在线 DDL、布隆过滤器与缓存雪崩/`fork` 写时拷贝、Kafka 页缓存与 ES 分片、纠删码重建与 HNSW/KV 内存），支持 `run NN` / `run all` 调度逐章脚本，仅依赖 Python 标准库 |
+| `calc/NN.py` | 全书 22 篇正文的逐章独立可执行算例脚本（`calc/01.py`–`calc/20.py` 与 `calc/23.py`–`calc/24.py`），每篇提取至少 3 个正文定量算例，支持无参报告、`--selftest` 严格对账断言与 `--json` 结构化输出，纯 Python 3 标准库 |
 | `mkdocs.yml`、`docs-site/` | 在线阅读站配置、构建钩子与锁定依赖，与我的其他书稿仓库共用 |
 
 ## 怎么检查
@@ -44,6 +47,7 @@ python3 -m unittest discover -s tools     # check_book 与 arith 单测
 python3 -m unittest discover -s docs-site # MkDocs 构建钩子单测
 python3 tools/check_book.py --all         # 全部 Markdown 门禁检查
 python3 tools/arith.py pool 4000 5 32     # 复算示例：4000 QPS、5ms 服务时长在 32 连接池上的排队等待
+python3 tools/arith.py run all            # 顺序运行 22 份逐章独立算例脚本（单章可用 python3 calc/01.py --selftest 或 --json）
 ```
 
 CI 在每次推送与 PR 上运行 `ruff`、单测、`check_book.py --all`，并用 `mkdocs build --strict` 构建在线版。
