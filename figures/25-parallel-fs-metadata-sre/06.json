@@ -1,0 +1,27 @@
+{
+  "type": "sequence",
+  "title": "3FS 借 CRAQ 与直通 I/O 消除页缓存抖动",
+  "subtitle": "对比传统 POSIX 页缓存权限召回路径与 DeepSeek 3FS 无状态元数据 + RDMA + CRAQ 全副本读路径",
+  "source": "来源：DeepSeek 3FS（GitHub, 2025）、CRAQ（USENIX ATC 2009）与 CephFS MDS 文档整理",
+  "actors": [
+    { "name": "训练节点客户端", "sub": "USRBIO / POSIX", "tone": "main" },
+    { "name": "无状态 Meta 服务", "sub": "FoundationDB KV" },
+    { "name": "CRAQ 链头 Head", "sub": "NVMe + RDMA", "tone": "contrast" },
+    { "name": "CRAQ 链中 Mid", "sub": "NVMe + RDMA" },
+    { "name": "CRAQ 链尾 Tail", "sub": "权威提交点", "tone": "good" }
+  ],
+  "sections": [
+    { "at": 0, "label": "路径 A · 强一致 Checkpoint 写：沿链顺序 RDMA 落盘，Tail 确认后逐跳反向标记 Clean" },
+    { "at": 5, "label": "路径 B · DataLoader 随机读：绕过内核页缓存直读任意副本，仅遇 Dirty 时向 Tail 问版本" }
+  ],
+  "messages": [
+    { "from": "训练节点客户端", "to": "无状态 Meta 服务", "text": "事务创建 Chunk 布局（FDB）" },
+    { "from": "训练节点客户端", "to": "CRAQ 链头 Head", "text": "RDMA Write Direct I/O（标 Dirty）" },
+    { "from": "CRAQ 链头 Head", "to": "CRAQ 链中 Mid", "text": "链式复制写（标 Dirty）" },
+    { "from": "CRAQ 链中 Mid", "to": "CRAQ 链尾 Tail", "text": "落盘提交（标 Clean）" },
+    { "from": "CRAQ 链尾 Tail", "to": "训练节点客户端", "text": "反向传播 ACK 并清除 Dirty 标记", "reply": true },
+    { "from": "训练节点客户端", "to": "CRAQ 链中 Mid", "text": "io_uring 异步批量直读任意副本" },
+    { "from": "CRAQ 链中 Mid", "to": "CRAQ 链尾 Tail", "text": "仅若命中 Dirty：查询已提交版本号" },
+    { "from": "CRAQ 链中 Mid", "to": "训练节点客户端", "text": "零页缓存污染直接 RDMA 回传数据", "reply": true }
+  ]
+}

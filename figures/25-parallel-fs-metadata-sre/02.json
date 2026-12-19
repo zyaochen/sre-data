@@ -1,0 +1,57 @@
+{
+  "type": "compare",
+  "aspect": "wide",
+  "title": "主流并行文件系统在元数据与 AI 负载上的取舍",
+  "subtitle": "对照元数据扩展机制、数据一致性路径与缓存语义，区分传统 HPC POSIX、大数据与新一代 AI 原生并行文件架构",
+  "source": "来源：Lustre Manual、Ceph Docs、HDFS MSST 2010、GPFS FAST 2002、DeepSeek 3FS 与 JuiceFS 官方文档整理",
+  "cards": [
+    {
+      "id": "①",
+      "title": "Lustre / GPFS",
+      "subtitle": "HPC 并行 POSIX · DNE / 分布式锁",
+      "tone": "base",
+      "verdict": "大文件流读极强",
+      "rows": [
+        { "k": "元数据", "v": "Lustre DNE / GPFS 令牌" },
+        { "k": "小文件", "v": "单目录锁与 LDLM 开销高", "tone": "risk" },
+        { "k": "读写路径", "v": "内核客户端 + LNet/RDMA" },
+        { "k": "故障风险", "v": "OST 驱逐与 D 状态挂起", "tone": "risk" },
+        { "k": "适用场景", "v": "HPC 仿真与大块顺序训练" }
+      ]
+    },
+    {
+      "id": "②",
+      "title": "CephFS / HDFS",
+      "subtitle": "通用分布式 · 动态子树 / JVM 堆",
+      "tone": "contrast",
+      "verdict": "生态广但元受限",
+      "rows": [
+        { "k": "元数据", "v": "Ceph 多活 MDS / HDFS 联邦" },
+        { "k": "内存红线", "v": "HDFS 300 B / Ceph 3 KiB", "tone": "contrast" },
+        { "k": "故障风险", "v": "Cap 召回与 Full GC 停顿", "tone": "risk" },
+        { "k": "持久冗余", "v": "PG 3 副本或 EC 纠删码" },
+        { "k": "适用场景", "v": "云原生共享盘与离线湖仓" }
+      ]
+    },
+    {
+      "id": "③",
+      "title": "DeepSeek 3FS / JuiceFS",
+      "subtitle": "KV 元数据解耦 · CRAQ+RDMA / 对象池",
+      "tone": "main",
+      "primary": true,
+      "icon": "✓",
+      "verdict": "AI 混合负载优选",
+      "rows": [
+        { "k": "元数据", "v": "FoundationDB / TiKV KV", "tone": "good" },
+        { "k": "数据路径", "v": "CRAQ + RDMA + 直通 I/O", "tone": "good" },
+        { "k": "缓存策略", "v": "零页缓存抖动 / NVMe 缓存", "tone": "good" },
+        { "k": "一致性", "v": "链式强一致 + 全副本并发读", "tone": "good" },
+        { "k": "适用场景", "v": "万卡训练与推理 KVCache" }
+      ]
+    }
+  ],
+  "footline": {
+    "text": "结论：元数据不再绑死单机内存，训练热路径靠大块打包 + NVMe 直通 / Burst Buffer 解耦读写争抢",
+    "dashed": true
+  }
+}

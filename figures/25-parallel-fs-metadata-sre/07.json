@@ -1,0 +1,53 @@
+{
+  "type": "table",
+  "title": "MDS 日志积压与节点重连令切换突破训练超时红线",
+  "subtitle": "CephFS MDS 故障切换总冻结时长（检出 15 s + 40 MiB/s 回放 + 20 s 重连）与 Lustre OST 客户端重连窗口核算",
+  "source": "来源：calc/25.py Model 4a / 4b（训练 NCCL/DataLoader 超时红线 180 s，OST 强驱逐硬窗 300 s）",
+  "columns": ["故障场景与模式", "积压规模 / 客户端数", "核心耗时分项", "总冻结 / 重连耗时", "训练作业后果"],
+  "rows": [
+    [
+      { "text": "CephFS Standby-Replay 热备", "tone": "good", "bold": true },
+      "128 段 (512 MiB)",
+      "尾日志回放 1.0 s",
+      { "text": "36.0 s (<180 s)", "tone": "good", "bold": true },
+      { "text": "作业存活无中断", "tone": "good" }
+    ],
+    [
+      "CephFS 冷备（健康日志）",
+      "128 段 (512 MiB)",
+      "日志回放 12.8 s",
+      "47.8 s (<180 s)",
+      "短抖后存活"
+    ],
+    [
+      "CephFS 冷备（轻度积压）",
+      "512 段 (2 GiB)",
+      "日志回放 51.2 s",
+      "86.2 s (<180 s)",
+      "尾延迟尖刺"
+    ],
+    [
+      { "text": "CephFS 冷备（重度积压）", "tone": "risk", "bold": true },
+      "2,048 段 (8 GiB)",
+      "日志回放 204.8 s",
+      { "text": "239.8 s (>180 s)", "tone": "risk", "bold": true },
+      { "text": "触发超时杀全作业", "tone": "risk" }
+    ],
+    [
+      "Lustre OST 切换（4,096 节点）",
+      "4,096 客户端 @ 25/s",
+      "LDLM 锁重放",
+      "163.8 s (<200 s 软窗)",
+      "0 节点被驱逐"
+    ],
+    [
+      { "text": "Lustre OST 切换（8,192 节点）", "tone": "risk", "bold": true },
+      "8,192 客户端 @ 25/s",
+      "超 300 s 硬窗截断",
+      { "text": "327.7 s (>300 s)", "tone": "risk", "bold": true },
+      { "text": "692 节点被驱逐/EIO", "tone": "risk" }
+    ]
+  ],
+  "highlight_row": 0,
+  "tone": "good"
+}

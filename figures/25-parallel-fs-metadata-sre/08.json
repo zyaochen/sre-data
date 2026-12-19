@@ -1,0 +1,73 @@
+{
+  "type": "tree",
+  "title": "元数据卡死、带宽塌缩与 D 状态挂起四路定界树",
+  "subtitle": "遇训练数据停摆、ls 卡死、Checkpoint 超时或节点出现不可中断睡眠时，5 分钟内四路定位根因并止血",
+  "source": "来源：本文第 6 章 12 步值班 Runbook 检查清单汇总",
+  "root": {
+    "label": "并行文件系统线上异常",
+    "sub": "卡顿 / 低吞吐 / 丢写 / D 状态",
+    "tone": "base",
+    "children": [
+      {
+        "label": "1. MDS 元数据过载与召回风暴",
+        "sub": "stat/open 阻塞",
+        "tone": "risk",
+        "children": [
+          {
+            "label": "查 MDS 缓存与 Cap Recall",
+            "sub": "核对 mds_cache_memory_limit"
+          },
+          {
+            "label": "定位百万文件热目录与锁",
+            "sub": "切固定 Pin 或 DNE 条带分片"
+          }
+        ]
+      },
+      {
+        "label": "2. 小文件放大与条带失配",
+        "sub": "带宽跌破 2 GB/s",
+        "tone": "contrast",
+        "children": [
+          {
+            "label": "核对平均 I/O 块与元占比",
+            "sub": "识别 4–64 KiB 裸小文件扫描"
+          },
+          {
+            "label": "改写 WebDataset / Parquet",
+            "sub": "64–256 MiB 连续大块对齐条带"
+          }
+        ]
+      },
+      {
+        "label": "3. 混合读写争抢与刷盘抖动",
+        "sub": "Checkpoint 饿死读",
+        "tone": "main",
+        "children": [
+          {
+            "label": "查 OST 队列与脏页回写",
+            "sub": "区分介质写放大与 dirty_ratio"
+          },
+          {
+            "label": "启 QoS / Burst Buffer / 直通",
+            "sub": "先落本地 NVMe 再异步回刷"
+          }
+        ]
+      },
+      {
+        "label": "4. 切换积压与 D 状态挂起",
+        "sub": "节点僵死与 EIO",
+        "tone": "extra",
+        "children": [
+          {
+            "label": "查日志段数与 OST 驱逐",
+            "sub": "核对 standby-replay 与硬窗"
+          },
+          {
+            "label": "查内核栈与隔离脏挂载",
+            "sub": "先驱离作业再 umount -l / 重启"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,95 @@
+{
+  "type": "layers",
+  "title": "并行文件系统靠元数据分片、大块化与隔离四层稳态",
+  "subtitle": "面向万卡 AI 训练与存算分离场景，自底向上隔离元数据锁、小文件放大、混合读写争抢与故障切换抖动",
+  "source": "来源：CephFS（OSDI 2006 / SC 2004）、Lustre DNE、HDFS、GPFS 与 DeepSeek 3FS 架构整理",
+  "layers": [
+    {
+      "name": "故障切换与挂载韧性层",
+      "note": "控 RTO 与阻断 D 状态扩散",
+      "tone": "main",
+      "items": [
+        {
+          "label": "Standby-Replay 热备",
+          "sub": "切换冻结压至 36 s 内"
+        },
+        {
+          "label": "OST 恢复窗口核算",
+          "sub": "防千节点重连触发驱逐风暴"
+        },
+        {
+          "label": "挂载隔离与探活",
+          "sub": "规避 D 状态锁死节点与容器"
+        }
+      ]
+    },
+    {
+      "name": "混合负载 I/O 隔离层",
+      "note": "拆解 DataLoader 读与 Checkpoint 写",
+      "tone": "base",
+      "items": [
+        {
+          "label": "本地 NVMe Burst Buffer",
+          "sub": "2 TiB 同步停顿压至 1.43 s"
+        },
+        {
+          "label": "3FS CRAQ + Direct I/O",
+          "sub": "绕过页缓存脏页刷盘抖动"
+        },
+        {
+          "label": "对齐条带与 OST QoS",
+          "sub": "预留稳态读带宽防饥饿"
+        }
+      ]
+    },
+    {
+      "name": "数据布局与大块化层",
+      "note": "消除百万级小文件 RPC 放大",
+      "tone": "base",
+      "items": [
+        {
+          "label": "WebDataset / Parquet 打包",
+          "sub": "64–256 MiB 连续大块读取"
+        },
+        {
+          "label": "条带宽度与对齐",
+          "sub": "避免 RAID/EC 部分写 RMW"
+        },
+        {
+          "label": "元数据 RPC 占比压降",
+          "sub": "从 80.0% 降至 1.5%–5.9%"
+        }
+      ]
+    },
+    {
+      "name": "元数据扩展与锁隔离层",
+      "note": "打破单目录与单 MDS 堆墙",
+      "tone": "contrast",
+      "items": [
+        {
+          "label": "固定子树 Pin / DNE",
+          "sub": "两级哈希分片分散热目录锁"
+        },
+        {
+          "label": "MDS 缓存水位控制",
+          "sub": "防 mds_cache_memory_limit 召回风暴"
+        },
+        {
+          "label": "KV 引擎解耦元数据",
+          "sub": "FoundationDB / TiKV 取代单 JVM 堆"
+        }
+      ]
+    }
+  ],
+  "side": {
+    "title": "五大高频雪崩源",
+    "tone": "risk",
+    "items": [
+      "单目录百万文件锁争用",
+      "Cap Recall 风暴拖垮 MDS",
+      "64 KiB 小文件压塌百 GB/s 池",
+      "2 TiB 检查点饿死 DataLoader",
+      "MDS 日志积压与客户端驱逐"
+    ]
+  }
+}

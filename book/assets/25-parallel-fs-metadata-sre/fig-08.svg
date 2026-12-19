@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 814" width="1200" height="814">
+<rect x="0" y="0" width="1200" height="814" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">元数据卡死、带宽塌缩与 D 状态挂起四路定界树</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">遇训练数据停摆、ls 卡死、Checkpoint 超时或节点出现不可中断睡眠时，5 分钟内四路定位根因并止血</text>
+<rect x="96.9" y="417.8" width="206.2" height="59" rx="8" fill="#F5F6F7" stroke="#BBBFC4" stroke-width="2" data-role="node"/>
+<text x="200" y="442.6" font-size="14" fill="#646A73" font-weight="bold" text-anchor="middle">并行文件系统线上异常</text>
+<text x="200" y="462.4" font-size="12" fill="#646A73" text-anchor="middle">卡顿 / 低吞吐 / 丢写 / D 状态</text>
+<polyline points="303.1,447.2 383.1,447.2" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="383.1,209.5 383.1,685" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="383.1,209.5 463.1,209.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="463.1" y="169" width="240" height="81" rx="8" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1" data-role="node"/>
+<text x="583.1" y="193.9" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">1. MDS 元数据过载与召回</text>
+<text x="583.1" y="215.9" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">风暴</text>
+<text x="583.1" y="235.7" font-size="12" fill="#646A73" text-anchor="middle">stat/open 阻塞</text>
+<polyline points="703.1,209.5 783.1,209.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="783.1,168.5 783.1,250.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="783.1,168.5 863.1,168.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="863.1" y="128" width="240" height="81" rx="8" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="node"/>
+<text x="983.1" y="152.9" font-size="14" fill="#1F2329" text-anchor="middle">查 MDS 缓存与 Cap</text>
+<text x="983.1" y="174.9" font-size="14" fill="#1F2329" text-anchor="middle">Recall</text>
+<text x="983.1" y="194.7" font-size="12" fill="#646A73" text-anchor="middle">核对 mds_cache_memory_limit</text>
+<polyline points="783.1,250.5 863.1,250.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="863.1" y="221" width="240" height="59" rx="8" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="node"/>
+<text x="983.1" y="245.9" font-size="14" fill="#1F2329" text-anchor="middle">定位百万文件热目录与锁</text>
+<text x="983.1" y="265.7" font-size="12" fill="#646A73" text-anchor="middle">切固定 Pin 或 DNE 条带分片</text>
+<polyline points="383.1,362.5 463.1,362.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="463.1" y="333" width="240" height="59" rx="8" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1" data-role="node"/>
+<text x="583.1" y="357.9" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">2. 小文件放大与条带失配</text>
+<text x="583.1" y="377.7" font-size="12" fill="#646A73" text-anchor="middle">带宽跌破 2 GB/s</text>
+<polyline points="703.1,362.5 783.1,362.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="783.1,321.5 783.1,403.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="783.1,321.5 863.1,321.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="863.1" y="292" width="240" height="59" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="node"/>
+<text x="983.1" y="316.9" font-size="14" fill="#1F2329" text-anchor="middle">核对平均 I/O 块与元占比</text>
+<text x="983.1" y="336.7" font-size="12" fill="#646A73" text-anchor="middle">识别 4–64 KiB 裸小文件扫描</text>
+<polyline points="783.1,403.5 863.1,403.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="863.1" y="363" width="240" height="81" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="node"/>
+<text x="983.1" y="387.9" font-size="14" fill="#1F2329" text-anchor="middle">改写 WebDataset /</text>
+<text x="983.1" y="409.9" font-size="14" fill="#1F2329" text-anchor="middle">Parquet</text>
+<text x="983.1" y="429.7" font-size="12" fill="#646A73" text-anchor="middle">64–256 MiB 连续大块对齐条带</text>
+<polyline points="383.1,526.5 463.1,526.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="463.1" y="497" width="240" height="59" rx="8" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1" data-role="node"/>
+<text x="583.1" y="521.9" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">3. 混合读写争抢与刷盘抖动</text>
+<text x="583.1" y="541.7" font-size="12" fill="#646A73" text-anchor="middle">Checkpoint 饿死读</text>
+<polyline points="703.1,526.5 783.1,526.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="783.1,485.5 783.1,567.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="783.1,485.5 863.1,485.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="863.1" y="456" width="240" height="59" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="node"/>
+<text x="983.1" y="480.9" font-size="14" fill="#1F2329" text-anchor="middle">查 OST 队列与脏页回写</text>
+<text x="983.1" y="500.7" font-size="12" fill="#646A73" text-anchor="middle">区分介质写放大与 dirty_ratio</text>
+<polyline points="783.1,567.5 863.1,567.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="863.1" y="527" width="240" height="81" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="node"/>
+<text x="983.1" y="551.9" font-size="14" fill="#1F2329" text-anchor="middle">启 QoS / Burst Buffer</text>
+<text x="983.1" y="573.9" font-size="14" fill="#1F2329" text-anchor="middle">/ 直通</text>
+<text x="983.1" y="593.7" font-size="12" fill="#646A73" text-anchor="middle">先落本地 NVMe 再异步回刷</text>
+<polyline points="383.1,685 463.1,685" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="463.1" y="655.5" width="240" height="59" rx="8" fill="#F6F1FE" stroke="#AD82F7" stroke-width="1" data-role="node"/>
+<text x="583.1" y="680.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">4. 切换积压与 D 状态挂起</text>
+<text x="583.1" y="700.2" font-size="12" fill="#646A73" text-anchor="middle">节点僵死与 EIO</text>
+<polyline points="703.1,685 783.1,685" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="783.1,649.5 783.1,720.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="783.1,649.5 863.1,649.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="863.1" y="620" width="240" height="59" rx="8" fill="#FFFFFF" stroke="#AD82F7" stroke-width="1" data-role="node"/>
+<text x="983.1" y="644.9" font-size="14" fill="#1F2329" text-anchor="middle">查日志段数与 OST 驱逐</text>
+<text x="983.1" y="664.7" font-size="12" fill="#646A73" text-anchor="middle">核对 standby-replay 与硬窗</text>
+<polyline points="783.1,720.5 863.1,720.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="863.1" y="691" width="240" height="59" rx="8" fill="#FFFFFF" stroke="#AD82F7" stroke-width="1" data-role="node"/>
+<text x="983.1" y="715.9" font-size="14" fill="#1F2329" text-anchor="middle">查内核栈与隔离脏挂载</text>
+<text x="983.1" y="735.7" font-size="12" fill="#646A73" text-anchor="middle">先驱离作业再 umount -l / 重启</text>
+<text x="40" y="790" font-size="12" fill="#646A73" data-role="source">来源：本文第 6 章 12 步值班 Runbook 检查清单汇总</text>
+</svg>
