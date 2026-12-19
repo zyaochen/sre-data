@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 606" width="1200" height="606">
 <rect x="0" y="0" width="1200" height="606" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
 <text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">流存储告警按 ISR 缩水、页缓存冷读与消费重平衡三路定界</text>
-<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">值班接警 5 分钟内切分是 Broker 副本失步、冷消费击穿页缓存，还是消费端活锁与毒丸卡死</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">值班接警 5 分钟内切分是 Broker 副本失步、冷消费击穿页缓存，还是消费端活锁与异常载荷卡死</text>
 <rect x="113.3" y="305.5" width="200" height="59" rx="8" fill="#E1EAFF" stroke="#3370FF" stroke-width="2" data-role="node"/>
 <text x="213.3" y="330.4" font-size="14" fill="#245BDB" font-weight="bold" text-anchor="middle">Kafka / 流存储告警</text>
 <text x="213.3" y="350.2" font-size="12" fill="#646A73" text-anchor="middle">5 分钟定界与止血</text>
@@ -47,7 +47,7 @@
 <text x="966.7" y="456.7" font-size="12" fill="#646A73" text-anchor="middle">poll.records 压至 50，切增量协议</text>
 <polyline points="766.7,512.5 846.7,512.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
 <rect x="846.7" y="483" width="240" height="59" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="node"/>
-<text x="966.7" y="507.9" font-size="14" fill="#1F2329" text-anchor="middle">毒丸阻塞或热键倾斜</text>
+<text x="966.7" y="507.9" font-size="14" fill="#1F2329" text-anchor="middle">异常载荷阻塞或热键倾斜</text>
 <text x="966.7" y="527.7" font-size="12" fill="#646A73" text-anchor="middle">3 次失败转 DLQ，热键加盐打散</text>
 <text x="40" y="582" font-size="12" fill="#646A73" data-role="source">来源：本书第 6 章分布式消息与流存储排障 Runbook 决策树</text>
 </svg>

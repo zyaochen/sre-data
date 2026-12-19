@@ -52,7 +52,7 @@
 <polyline points="410.7,619 490.7,619" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
 <rect x="490.7" y="589.5" width="200" height="59" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="node"/>
 <text x="590.7" y="614.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">TTFT 倒挂或乱码</text>
-<text x="590.7" y="634.2" font-size="12" fill="#646A73" text-anchor="middle">KV 传输与哈希契约</text>
+<text x="590.7" y="634.2" font-size="12" fill="#646A73" text-anchor="middle">KV 传输与哈希约定</text>
 <polyline points="690.7,619 770.7,619" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
 <polyline points="770.7,583.5 770.7,654.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
 <polyline points="770.7,583.5 850.7,583.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>

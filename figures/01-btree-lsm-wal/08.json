@@ -12,27 +12,51 @@
   "rows": [
     [
       "内存双重缓存",
-      { "text": "2x 重复驻留", "tone": "risk" },
+      {
+        "text": "2x 重复驻留",
+        "tone": "risk"
+      },
       "共享页表无拷贝",
-      { "text": "0 内核数据页缓存", "tone": "good" }
+      {
+        "text": "0 内核数据页缓存",
+        "tone": "good"
+      }
     ],
     [
-      "WAL 先行落盘契约",
+      "WAL 先行落盘约定",
       "依赖引擎显式 fsync",
-      { "text": "OS 随时偷刷脏页破契约", "tone": "risk" },
-      { "text": "引擎按 LSN 严控刷脏", "tone": "good" }
+      {
+        "text": "OS 随时偷刷脏页破约定",
+        "tone": "risk"
+      },
+      {
+        "text": "引擎按 LSN 严控刷脏",
+        "tone": "good"
+      }
     ],
     [
       "介质 I/O 报错处理",
-      { "text": "旧内核重调 fsync 吞 EIO", "tone": "risk" },
-      { "text": "缺页抛 SIGBUS 杀进程", "tone": "risk" },
+      {
+        "text": "旧内核重调 fsync 吞 EIO",
+        "tone": "risk"
+      },
+      {
+        "text": "缺页抛 SIGBUS 杀进程",
+        "tone": "risk"
+      },
       "读写调用即时返回错误码"
     ],
     [
       "超内存随机读吞吐",
       "受 dirty_ratio 回写阻塞",
-      { "text": "TLB Shootdown 比 O_DIRECT 差 2–20 倍", "tone": "risk" },
-      { "text": "异步队列稳定可预期", "tone": "good" }
+      {
+        "text": "TLB Shootdown 比 O_DIRECT 差 2–20 倍",
+        "tone": "risk"
+      },
+      {
+        "text": "异步队列稳定可预期",
+        "tone": "good"
+      }
     ]
   ],
   "highlight_col": 3

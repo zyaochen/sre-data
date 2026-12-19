@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 564" width="1200" height="564">
 <rect x="0" y="0" width="1200" height="564" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
-<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">高可用无损切换六步闭环：先封死旧主再补齐日志晋升</text>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">高可用无损切换六步完整链路：先封死旧主再补齐日志晋升</text>
 <text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">任何跳过步骤 2（旧主围栏与清连接）或步骤 4（差异日志补齐）的抢跑切换，都会酿成双主脑裂或丢单</text>
 <rect x="40" y="128" width="336" height="158" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="step"/>
 <circle cx="352" cy="154" r="13" fill="#F5F6F7" stroke="#BBBFC4" stroke-width="2"/>

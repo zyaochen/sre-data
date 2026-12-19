@@ -9,9 +9,18 @@
       "note": "客户端侧",
       "tone": "main",
       "items": [
-        { "label": "微批压缩与幂等", "sub": "PID + Seq 防重试乱序" },
-        { "label": "增量协同重平衡", "sub": "Cooperative / KIP-848" },
-        { "label": "批次上限与 DLQ", "sub": "防越过 300 s 离组红线" }
+        {
+          "label": "微批压缩与幂等",
+          "sub": "PID + Seq 防重试乱序"
+        },
+        {
+          "label": "增量协同重平衡",
+          "sub": "Cooperative / KIP-848"
+        },
+        {
+          "label": "批次上限与 DLQ",
+          "sub": "防越过 300 s 离组红线"
+        }
       ]
     },
     {
@@ -19,9 +28,18 @@
       "note": "防丢与防脏",
       "tone": "good",
       "items": [
-        { "label": "ISR 动态副本集", "sub": "acks=all + min.isr=2" },
-        { "label": "HW 高水位边界", "sub": "消费者仅见已提交位点" },
-        { "label": "Leader Epoch", "sub": "KIP-101 精准截断防分叉" }
+        {
+          "label": "ISR 动态副本集",
+          "sub": "acks=all + min.isr=2"
+        },
+        {
+          "label": "HW 高水位边界",
+          "sub": "消费者仅见已提交位点"
+        },
+        {
+          "label": "Leader Epoch",
+          "sub": "KIP-101 精准截断防分叉"
+        }
       ]
     },
     {
@@ -29,19 +47,37 @@
       "note": "内存快路径",
       "tone": "base",
       "items": [
-        { "label": "Page Cache 热尾", "sub": "64 GiB 驻留最近 328 s" },
-        { "label": "sendfile 零拷贝", "sub": "DMA 直推网卡 0 磁盘读" },
-        { "label": "冷读隔离限流", "sub": "防历史回溯驱逐热写页" }
+        {
+          "label": "Page Cache 热尾",
+          "sub": "64 GiB 驻留最近 328 s"
+        },
+        {
+          "label": "sendfile 零拷贝",
+          "sub": "DMA 直推网卡 0 磁盘读"
+        },
+        {
+          "label": "冷读隔离限流",
+          "sub": "防历史回溯驱逐热写页"
+        }
       ]
     },
     {
       "name": "物理段与分层",
-      "note": "持久化底座",
+      "note": "持久化基础设施",
       "tone": "base",
       "items": [
-        { "label": "1 GiB 顺序日志段", "sub": "稀疏索引 O(log N) 定位" },
-        { "label": "KRaft 元数据日志", "sub": "突破百万分区控制器瓶颈" },
-        { "label": "S3 / BookKeeper", "sub": "冷段卸载或读写盘分离" }
+        {
+          "label": "1 GiB 顺序日志段",
+          "sub": "稀疏索引 O(log N) 定位"
+        },
+        {
+          "label": "KRaft 元数据日志",
+          "sub": "突破百万分区控制器瓶颈"
+        },
+        {
+          "label": "S3 / BookKeeper",
+          "sub": "冷段卸载或读写盘分离"
+        }
       ]
     }
   ],

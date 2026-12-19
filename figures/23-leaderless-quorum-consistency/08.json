@@ -1,43 +1,105 @@
 {
   "type": "graph",
   "title": "共识、全序广播与线性一致存储三者在理论上彼此等价",
-  "subtitle": "跨过 CAP 分区墙需要共识原语（右侧 CP 闭环），不越墙的理论最强模型是因果一致（左侧 AP 阵营）",
+  "subtitle": "跨过 CAP 分区墙需要共识原语（右侧 CP 完整链路），不越墙的理论最强模型是因果一致（左侧 AP 阵营）",
   "source": "来源：DDIA Ch.9、Chandra & Toueg (JACM 1996) 与 Mahajan et al. (UTCS TR-11-22, 2011)",
   "stages": [
     {
       "name": "AP 高可用边界",
       "nodes": [
-        { "id": "ev", "title": "最终一致 / 会话保证", "sub": "读己之写、单调读", "tone": "base" },
-        { "id": "causal", "title": "因果一致性", "sub": "Lamport / DVV，不牺牲分区可用性", "tone": "good", "emph": true }
+        {
+          "id": "ev",
+          "title": "最终一致 / 会话保证",
+          "sub": "读己之写、单调读",
+          "tone": "base"
+        },
+        {
+          "id": "causal",
+          "title": "因果一致性",
+          "sub": "Lamport / DVV，不牺牲分区可用性",
+          "tone": "good",
+          "emph": true
+        }
       ]
     },
     {
       "name": "CP 共识原语",
       "nodes": [
-        { "id": "cons", "title": "共识协议", "sub": "Paxos / Raft / ZAB", "tone": "main", "emph": true }
+        {
+          "id": "cons",
+          "title": "共识协议",
+          "sub": "Paxos / Raft / ZAB",
+          "tone": "main",
+          "emph": true
+        }
       ]
     },
     {
       "name": "等价强一致能力",
       "nodes": [
-        { "id": "tob", "title": "全序广播", "sub": "所有节点同序可靠投递", "tone": "contrast" },
-        { "id": "lin", "title": "线性一致 CAS 寄存器", "sub": "唯一约束、选主与锁", "tone": "contrast" }
+        {
+          "id": "tob",
+          "title": "全序广播",
+          "sub": "所有节点同序可靠投递",
+          "tone": "contrast"
+        },
+        {
+          "id": "lin",
+          "title": "线性一致 CAS 寄存器",
+          "sub": "唯一约束、选主与锁",
+          "tone": "contrast"
+        }
       ]
     },
     {
       "name": "事务组合上界",
       "nodes": [
-        { "id": "strict", "title": "严格可串行化", "sub": "线性一致 + 多对象可串行化", "tone": "extra" }
+        {
+          "id": "strict",
+          "title": "严格可串行化",
+          "sub": "线性一致 + 多对象可串行化",
+          "tone": "extra"
+        }
       ]
     }
   ],
   "edges": [
-    { "from": "ev", "to": "causal", "label": "补齐因果序" },
-    { "from": "causal", "to": "cons", "label": "跨区协调墙", "dashed": true },
-    { "from": "cons", "to": "tob", "label": "多轮共识" },
-    { "from": "cons", "to": "lin", "label": "单键 CAS" },
-    { "from": "tob", "to": "lin", "label": "追加日志判唯一" },
-    { "from": "tob", "to": "cons", "label": "首条即决议", "dashed": true },
-    { "from": "lin", "to": "strict", "label": "叠加多键隔离" }
+    {
+      "from": "ev",
+      "to": "causal",
+      "label": "补齐因果序"
+    },
+    {
+      "from": "causal",
+      "to": "cons",
+      "label": "跨区协调墙",
+      "dashed": true
+    },
+    {
+      "from": "cons",
+      "to": "tob",
+      "label": "多轮共识"
+    },
+    {
+      "from": "cons",
+      "to": "lin",
+      "label": "单键 CAS"
+    },
+    {
+      "from": "tob",
+      "to": "lin",
+      "label": "追加日志判唯一"
+    },
+    {
+      "from": "tob",
+      "to": "cons",
+      "label": "首条即决议",
+      "dashed": true
+    },
+    {
+      "from": "lin",
+      "to": "strict",
+      "label": "叠加多键隔离"
+    }
   ]
 }

@@ -26,9 +26,9 @@
 <text x="263.4" y="204.3" font-size="14" fill="#D83931" font-weight="bold">2x 重复驻留</text>
 <text x="517.7" y="204.3" font-size="14" fill="#1F2329">共享页表无拷贝</text>
 <text x="925.5" y="204.3" font-size="14" fill="#2EA121" font-weight="bold">0 内核数据页缓存</text>
-<text x="58" y="246.3" font-size="14" fill="#1F2329">WAL 先行落盘契约</text>
+<text x="58" y="246.3" font-size="14" fill="#1F2329">WAL 先行落盘约定</text>
 <text x="263.4" y="246.3" font-size="14" fill="#1F2329">依赖引擎显式 fsync</text>
-<text x="517.7" y="246.3" font-size="14" fill="#D83931" font-weight="bold">OS 随时偷刷脏页破契约</text>
+<text x="517.7" y="246.3" font-size="14" fill="#D83931" font-weight="bold">OS 随时偷刷脏页破约定</text>
 <text x="925.5" y="246.3" font-size="14" fill="#2EA121" font-weight="bold">引擎按 LSN 严控刷脏</text>
 <text x="58" y="288.3" font-size="14" fill="#1F2329">介质 I/O 报错处理</text>
 <text x="263.4" y="288.3" font-size="14" fill="#D83931" font-weight="bold">旧内核重调 fsync 吞 EIO</text>

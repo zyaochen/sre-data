@@ -1,15 +1,15 @@
 # DATA-24｜缓存与流存储｜派生数据与有状态流处理：CDC 物化视图、Chandy-Lamport 检查点、Watermark 迟到数据与端到端精确一次
 
 > 依赖应用双写驱动的缓存、检索与物化视图在并发乱序和局部失败下必然漂移，而直接上线 CDC 与有状态流作业又容易触发 WAL 撑爆、无界 Join 状态膨胀、背压检查点超时与 2PC 超时丢数。
-> 本文对照 DDIA Ch.4/10–12 并配合 `calc/24.py`，给出 DBLog 水印增量快照、RocksDB State TTL、FLIP-76/183 非对齐去膨胀检查点、重尾 Watermark 三段治理、端到端幂等 Upsert / 2PC 超时核算与 `12` 步应急清单。公开资料核对于 2026 年 12 月。
+> 本文对照 DDIA Ch.4/10–12 并配合 `calc/24.py`，给出 DBLog 水印增量快照、RocksDB State TTL、FLIP-76/183 非对齐去膨胀检查点、重尾 Watermark 三段治理、端到端幂等 Upsert / 2PC 超时核算与 12 步应急清单。公开资料核对于 2026 年 12 月。
 
 ## 核心结论
 
-- **全量 CDC 快照与主库 WAL 滞留呈线性乘积，DBLog 水印增量把滞留压降四个数量级**。在 `1.2 TiB` 源表、`500 GiB` WAL 盘与 `350 GiB` `max_slot_wal_keep_size` 上限下，单线程 `60 MiB/s` 非交错全量快照历时 `5.83 h`（临界写速 `17.09 MiB/s`），主库 `80 MiB/s` 写入即滞留 `1,638.40 GiB` 并于 `1.78 h` 爆盘。即便拉满 `16` 并发 `420 MiB/s`（`0.83 h`），`120–200 MiB/s` 仍滞留 `351.09–585.14 GiB` 触发槽位失活 [[1]](https://dataintensive.net/) [[2]](https://arxiv.org/abs/2010.12597) [[3]](https://debezium.io/blog/2021/10/07/incremental-snapshots/) [[4]](https://www.postgresql.org/docs/current/runtime-config-replication.html)。DBLog 水印增量（`128 MiB` / `2.00 s` 片）每片即推进 `confirmed_flush_lsn`，将 `80 / 200 MiB/s` 滞留锁死在 `0.16 GiB`（`160 MiB`）与 `0.39 GiB`（`400 MiB`），压降 `10,486x`。
-- **无 TTL 双流 Join 是流作业隐形状态炸弹，存量 Compaction 改写最终超出增量检查点周期**。`50,000 events/s`（`21.97 MiB/s` 原始流入，RocksDB 乘数 `1.155`）下，`24 h` 窗口状态 `2,141.30 GiB`（`2.09 TiB`），增量检查点仅 `19.11 GiB`（`11.95 s < 60 s`）、冷恢复 `14.87 min` [[5]](https://www.vldb.org/pvldb/vol10/p1718-carbone.pdf)。放任至 `7 d`（`168 h`）状态膨至 `14.64 TiB`，叠加每 `60 s` `0.8%` 存量 Compaction 改写后增量升至 `121.90 GiB`（`76.18 s > 60 s`）、恢复 `104.09 min`；`30 d`（`720 h`）失控至 `62.73 TiB` 与 `322.43 s`。
-- **背压下对齐屏障堵在队尾形成死锁，非对齐叠 Buffer Debloating 稳守 `12.6 s`**。`K=3`、`P=32`、全集群 `3.00 GiB` 缓冲、基础快照 `12.0 s` 与 `180 s` 超时下，Chandy-Lamport 对齐模式在 `20.0 MiB/s` 仅需 `12.24 s` [[6]](https://lamport.azurewebsites.net/pubs/chandy.pdf) [[7]](https://arxiv.org/abs/1506.08603)，而排空跌至 `0.50` / `0.25 MiB/s` 时总耗时飙至 `204.00 s` / `396.00 s` 超时。FLIP-76 非对齐锁死 `16.25 s`（`+3.00 GiB` 在途），叠 FLIP-183 Buffer Debloating（目标 `1.0 s`）把在途压至 `0.05–0.02 GiB`、总耗时 `12.56–12.53 s` [[8]](https://flink.apache.org/2020/10/15/from-aligned-to-unaligned-checkpoints-part-1-checkpoints-alignment-and-backpressure/) [[9]](https://cwiki.apache.org/confluence/display/FLINK/FLIP-183%3A+Dynamic+buffer+size+adjustment)。
-- **重尾乱序须用“温和水印 + Allowed Lateness + 侧流”三段治理**。`95%` 常规网络（中位 `0.8 s`/`p99 6 s`）+ `5%` 端侧重传（中位 `18 s`/`p99 180 s`）下，`delta = 2 s` 丢数 `18.713%`（`561,398 ev/min`），`5 s` 仍丢 `6.143%`。硬拉至 `300 s` 虽压至 `0.011%`，却把 `60 s` 窗口 `1.65 GiB` 基线状态放大 `6.00x` 至 `9.91 GiB` [[10]](https://www.vldb.org/pvldb/vol8/p1792-Akidau.pdf) [[11]](https://nightlies.apache.org/flink/flink-docs-stable/docs/dev/datastream/event-time/generating_watermarks/) [[12]](https://nightlies.apache.org/flink/flink-docs-stable/docs/dev/datastream/operators/windows/)。拐点取 `30 s`（丢数 `1.516%`、状态 `1.50x` / `2.48 GiB`），叠 `300 s` `Allowed Lateness` 与 `Side Output` 补算实现 `0.000%` 未追回丢数。
-- **引擎内精确一次不等于端到端不重不丢，优先主键幂等 Upsert 配不可变审计**。Flink `KafkaSink` 2PC 须满足 $`T_{\text{tx\_timeout}} > T_{\text{cp\_max}} + T_{\text{down}}`$ [[13]](https://nightlies.apache.org/flink/flink-docs-stable/docs/connectors/datastream/kafka/)：`T_cp_max = 120 s`、每 `60 s` `3,000,000` 条记录下，`420 s` 切主重载（需 `> 540 s`）遇 `300 s` 超时即丢失 `3,000,000` 条，`1,200 s` 维护超出默认 `900 s` 上限。遵循 Saltzer 端到端原则 [[14]](https://web.mit.edu/Saltzer/www/publications/endtoend/endtoend.pdf)，异构库优先版本条件 Upsert，辅以 T+0/T+1 审计对账兜底业务 Bug。
+- **全量 CDC 快照与主库 WAL 滞留呈线性乘积，DBLog 水印增量把滞留压降四个数量级**。在 1.2 TiB 源表、500 GiB WAL 盘与 350 GiB `max_slot_wal_keep_size` 上限下，单线程 60 MiB/s 非交错全量快照历时 5.83 h（临界写速 17.09 MiB/s），主库 80 MiB/s 写入即滞留 1,638.40 GiB 并于 1.78 h 爆盘。即便拉满 16 并发 420 MiB/s（0.83 h），120–200 MiB/s 仍滞留 351.09–585.14 GiB 触发槽位失活 [[1]](https://dataintensive.net/) [[2]](https://arxiv.org/abs/2010.12597) [[3]](https://debezium.io/blog/2021/10/07/incremental-snapshots/) [[4]](https://www.postgresql.org/docs/current/runtime-config-replication.html)。DBLog 水印增量（128 MiB / 2.00 s 片）每片即推进 `confirmed_flush_lsn`，将 `80 / 200 MiB/s` 滞留锁死在 0.16 GiB（160 MiB）与 0.39 GiB（400 MiB），压降 10,486x。
+- **无 TTL 双流 Join 是流作业隐形状态炸弹，存量 Compaction 改写最终超出增量检查点周期**。`50,000 events/s`（21.97 MiB/s 原始流入，RocksDB 乘数 1.155）下，24 h 窗口状态 2,141.30 GiB（2.09 TiB），增量检查点仅 19.11 GiB（`11.95 s < 60 s`）、冷恢复 14.87 min [[5]](https://www.vldb.org/pvldb/vol10/p1718-carbone.pdf)。放任至 7 d（168 h）状态膨至 14.64 TiB，叠加每 60 s 0.8% 存量 Compaction 改写后增量升至 121.90 GiB（`76.18 s > 60 s`）、恢复 104.09 min；30 d（720 h）失控至 62.73 TiB 与 322.43 s。
+- **背压下对齐屏障堵在队尾形成死锁，非对齐叠 Buffer Debloating 稳守 12.6 s**。`K=3`、`P=32`、全集群 3.00 GiB 缓冲、基础快照 12.0 s 与 180 s 超时下，Chandy-Lamport 对齐模式在 20.0 MiB/s 仅需 12.24 s [[6]](https://lamport.azurewebsites.net/pubs/chandy.pdf) [[7]](https://arxiv.org/abs/1506.08603)，而排空跌至 0.50 / 0.25 MiB/s 时总耗时飙至 204.00 s / 396.00 s 超时。FLIP-76 非对齐锁死 16.25 s（+3.00 GiB 在途），叠 FLIP-183 Buffer Debloating（目标 1.0 s）把在途压至 0.05–0.02 GiB、总耗时 12.56–12.53 s [[8]](https://flink.apache.org/2020/10/15/from-aligned-to-unaligned-checkpoints-part-1-checkpoints-alignment-and-backpressure/) [[9]](https://cwiki.apache.org/confluence/display/FLINK/FLIP-183%3A+Dynamic+buffer+size+adjustment)。
+- **重尾乱序须用“温和水印 + Allowed Lateness + 侧流”三段治理**。95% 常规网络（中位 0.8 s/`p99 6 s`）+ 5% 端侧重传（中位 18 s/`p99 180 s`）下，`delta = 2 s` 丢数 18.713%（`561,398 ev/min`），5 s 仍丢 6.143%。硬拉至 300 s 虽压至 0.011%，却把 60 s 窗口 1.65 GiB 基线状态放大 6.00x 至 9.91 GiB [[10]](https://www.vldb.org/pvldb/vol8/p1792-Akidau.pdf) [[11]](https://nightlies.apache.org/flink/flink-docs-stable/docs/dev/datastream/event-time/generating_watermarks/) [[12]](https://nightlies.apache.org/flink/flink-docs-stable/docs/dev/datastream/operators/windows/)。拐点取 30 s（丢数 1.516%、状态 1.50x / 2.48 GiB），叠 300 s `Allowed Lateness` 与 `Side Output` 补算实现 0.000% 未追回丢数。
+- **引擎内精确一次不等于端到端不重不丢，优先主键幂等 Upsert 配不可变审计**。Flink `KafkaSink` 2PC 须满足 $`T_{\text{tx\_timeout}} > T_{\text{cp\_max}} + T_{\text{down}}`$ [[13]](https://nightlies.apache.org/flink/flink-docs-stable/docs/connectors/datastream/kafka/)：`T_cp_max = 120 s`、每 60 s 3,000,000 条记录下，420 s 切主重载（需 > 540 s）遇 300 s 超时即丢失 3,000,000 条，1,200 s 维护超出默认 900 s 上限。遵循 Saltzer 端到端原则 [[14]](https://web.mit.edu/Saltzer/www/publications/endtoend/endtoend.pdf)，异构库优先版本条件 Upsert，辅以 T+0/T+1 审计对账备用保障业务 Bug。
 
 本文衔接存储引擎 WAL（[DATA-01](./01-btree-lsm-wal.md)）、Compaction（[DATA-03](./03-compaction-gc-stall.md)）、Outbox/2PC（[DATA-09](./09-2pc-saga-outbox.md)）、缓存一致（[DATA-15](./15-cache-db-consistency.md)）、Kafka 内核（[DATA-16](./16-kafka-pulsar-log-stream.md)）、湖仓列存（[DATA-19](./19-lakehouse-training-data.md)）及无主复制（[DATA-23](./23-leaderless-quorum-consistency.md)），补全 DDIA Ch.4/10–12 体系。
 
@@ -17,11 +17,11 @@
 
 | 章节 | 回答的线上问题 | 核心机制与算术模型 | 首选观测与处置原语 |
 |---|---|---|---|
-| 第 1 章 · 真源、CDC 与 Kappa | 双写为何漂移？快照为何爆 WAL？Schema 怎么防毒丸？ | DBLog 水印、WAL 算术（Model 1）、Schema Registry、Kappa | `pg_replication_slots`、`max_slot_wal_keep_size` |
+| 第 1 章 · 真源、CDC 与 Kappa | 双写为何漂移？快照为何爆 WAL？Schema 怎么防异常载荷？ | DBLog 水印、WAL 算术（Model 1）、Schema Registry、Kappa | `pg_replication_slots`、`max_slot_wal_keep_size` |
 | 第 2 章 · 状态与检查点 | 双流 Join 为何 OOM？背压下检查点为何连续超时？ | RocksDB TTL（Model 2）、ABS 与 FLIP-76/183（Model 3） | `state.ttl`、`aligned-checkpoint-timeout`、`jeprof` |
 | 第 3 章 · 事件时间与 Join | 窗口为何停产？Watermark 怎么权衡丢数与状态？ | `withIdleness`、重尾丢数（Model 4a）、三类流式 Join | `currentInputWatermark`、`Allowed Lateness`、侧流 |
-| 第 4 章 · 端到端 EOS 与审计 | 开了 `EXACTLY_ONCE` 为何仍丢数？如何兜底口径 Bug？ | 2PC 超时边界（Model 4b）、幂等 Upsert、T+0/T+1 审计 | `transaction.timeout.ms`、`read_committed`、对账 |
-| 第 5–6 章 · 案例与 Runbook | 遇槽位失控、大事务阻塞或背压超时前 `5` 分钟怎么止血？ | Netflix DBLog、Zalando FES、Flink 演进、推演（Model 5） | 12 步清单、四路定界树、`calc/24.py` |
+| 第 4 章 · 端到端 EOS 与审计 | 开了 `EXACTLY_ONCE` 为何仍丢数？如何备用保障口径 Bug？ | 2PC 超时边界（Model 4b）、幂等 Upsert、T+0/T+1 审计 | `transaction.timeout.ms`、`read_committed`、对账 |
+| 第 5–6 章 · 案例与 Runbook | 遇槽位失控、大事务阻塞或背压超时前 5 分钟怎么止血？ | Netflix DBLog、Zalando FES、Flink 演进、推演（Model 5） | 12 步清单、四路定界树、`calc/24.py` |
 
 ## 第 1 章 · 记录系统、CDC 增量快照与 Kappa 单流架构
 
@@ -31,7 +31,7 @@ DDIA 第 10–12 章将数据架构划成两层：记录系统（System of Recor
 
 应用层同步双写存在两类结构性缺陷（缓存竞态见 [DATA-15](./15-cache-db-consistency.md)）：并发写 `v1`/`v2` 在数据库与搜索索引按相反顺序落盘造成零报错永久分叉；库提交后进程崩溃留下持久空洞，而硬上 XA 会把派生库尾延迟耦合进核心 OLTP 路径（见 [DATA-09](./09-2pc-saga-outbox.md)）。
 
-“把数据库由内向外翻转”将排号权收归单一有序日志 [[15]](https://martin.kleppmann.com/2015/03/04/turning-the-database-inside-out.html)：Log-based CDC 尾随 PostgreSQL 逻辑 WAL 或 MySQL Row-based Binlog，对存量 CRUD 零侵入且以提交序为权威序。事件溯源（Event Sourcing）+ CQRS 则把不可变领域意图（如 `OrderPlaced`）直接入日志，将写模型与多个异步读模型解耦。为支持新视图全量回溯又不撑爆磁盘，Kafka 日志压缩（`cleanup.policy=compact`）按 Key 仅保留主键最新状态，删除以 `Key + null` 墓碑保留 `delete.retention.ms`（默认 `24 h`），让单条主题同时充当可回溯全量快照与实时增量流 [[16]](https://kafka.apache.org/documentation/#compaction)。
+“把数据库由内向外翻转”将排号权收归单一有序日志 [[15]](https://martin.kleppmann.com/2015/03/04/turning-the-database-inside-out.html)：Log-based CDC 尾随 PostgreSQL 逻辑 WAL 或 MySQL Row-based Binlog，对存量 CRUD 零侵入且以提交序为权威序。事件溯源（Event Sourcing）+ CQRS 则把不可变领域意图（如 `OrderPlaced`）直接入日志，将写模型与多个异步读模型解耦。为支持新视图全量回溯又不撑爆磁盘，Kafka 日志压缩（`cleanup.policy=compact`）按 Key 仅保留主键最新状态，删除以 `Key + null` 墓碑保留 `delete.retention.ms`（默认 24 h），让单条主题同时充当可回溯全量快照与实时增量流 [[16]](https://kafka.apache.org/documentation/#compaction)。
 
 ### 1.2 基于日志的 CDC 与 DBLog 水印增量快照协议
 
@@ -49,7 +49,7 @@ Netflix DBLog（arXiv:2010.12597）[[2]](https://arxiv.org/abs/2010.12597) 与 2
 
 ### 1.3 量化算术（Model 1）：PostgreSQL 复制槽 WAL 滞留与 `max_slot_wal_keep_size` 红线
 
-设源表 $`S_{\text{table}} = 1.2\text{ TiB}`$（`1,228.8 GiB`）、快照读速 $`R_{\text{read}}`$、主库 WAL 写速 $`r_{\text{wal}}`$、WAL 盘 $`V_{\text{disk}} = 500\text{ GiB}`$、`max_slot_wal_keep_size` 上限 $`V_{\text{guard}} = 350\text{ GiB}`$ [[4]](https://www.postgresql.org/docs/current/runtime-config-replication.html)。非交错快照读完前无法推进槽位；DBLog 切片采用 `128 MiB` 按 `80 MiB/s` 读 `1.60 s` 加水印归并 `0.40 s` 得 $`T_{\text{win}} = 2.00\text{ s}`$，叠 `0.50 s` 增量让道共 `9,831` 片、墙钟 `6.83 h`，将滞留与表体积脱钩：
+设源表 $`S_{\text{table}} = 1.2\text{ TiB}`$（1,228.8 GiB）、快照读速 $`R_{\text{read}}`$、主库 WAL 写速 $`r_{\text{wal}}`$、WAL 盘 $`V_{\text{disk}} = 500\text{ GiB}`$、`max_slot_wal_keep_size` 上限 $`V_{\text{guard}} = 350\text{ GiB}`$ [[4]](https://www.postgresql.org/docs/current/runtime-config-replication.html)。非交错快照读完前无法推进槽位；DBLog 切片采用 128 MiB 按 80 MiB/s 读 1.60 s 加水印归并 0.40 s 得 $`T_{\text{win}} = 2.00\text{ s}`$，叠 0.50 s 增量让道共 9,831 片、墙钟 6.83 h，将滞留与表体积脱钩：
 
 $$T_{\text{snap}} = \frac{S_{\text{table}}}{R_{\text{read}}}, \qquad V_{\text{wal}} = r_{\text{wal}} \cdot T_{\text{snap}}, \qquad r_{\text{crit}} = \frac{V_{\text{guard}}}{T_{\text{snap}}}, \qquad V_{\text{inc}} = r_{\text{wal}} \cdot T_{\text{win}}$$
 
@@ -65,11 +65,11 @@ $ python3 calc/24.py | sed -n '/MODEL 1:/,/MODEL 2:/p'
 
 ![非交错全量快照撑爆主库 WAL 盘，水印增量把滞留压至 0.16 GiB](assets/24-derived-data-stream-consistency/fig-03.svg)
 
-单线程 `60 MiB/s`（`5.83 h`、`r_crit = 17.09 MiB/s`）在 `80 MiB/s` 下滞留 `1,638.40 GiB`、`1.78 h` 写满 `500 GiB` 触发 `PANIC`（`200 MiB/s` 达 `4,096.00 GiB`）。`4` 并发（`1.75 h`）在 `80 MiB/s` 滞留 `491.52 GiB` 越过 `350 GiB` 失活（`200 MiB/s` 为 `1,228.80 GiB`）。`8` 并发（`1.09 h`、`307.20 / 768.00 GiB`）与 `16` 并发（`0.83 h`、`234.06 / 585.14 GiB`）在高峰 `120–200 MiB/s` 仍越线，而 DBLog 水印增量仅滞留 `0.16 GiB`（`160 MiB`）与 `0.39 GiB`（`400 MiB`）。主库必设 `max_slot_wal_keep_size` 为 WAL 盘 `60%–70%`，宁可 `wal_status = 'lost'` 重刷也不拖垮主库。低活跃表须配 `heartbeat.interval.ms` + 心跳表或 `lsn.flush.mode`；满盘宕机严禁手删 `pg_wal`，须先在线扩容卷、启库删槽再 `CHECKPOINT`。
+单线程 60 MiB/s（5.83 h、`r_crit = 17.09 MiB/s`）在 80 MiB/s 下滞留 1,638.40 GiB、1.78 h 写满 500 GiB 触发 `PANIC`（200 MiB/s 达 4,096.00 GiB）。4 并发（1.75 h）在 80 MiB/s 滞留 491.52 GiB 越过 350 GiB 失活（200 MiB/s 为 1,228.80 GiB）。8 并发（1.09 h、`307.20 / 768.00 GiB`）与 16 并发（0.83 h、`234.06 / 585.14 GiB`）在高峰 120–200 MiB/s 仍越线，而 DBLog 水印增量仅滞留 0.16 GiB（160 MiB）与 0.39 GiB（400 MiB）。主库必设 `max_slot_wal_keep_size` 为 WAL 盘 `60%–70%`，宁可 `wal_status = 'lost'` 重刷也不拖垮主库。低活跃表须配 `heartbeat.interval.ms` + 心跳表或 `lsn.flush.mode`；满盘宕机严禁手删 `pg_wal`，须先在线扩容卷、启库删槽再 `CHECKPOINT`。
 
-### 1.4 Schema 演化契约与序列化毒丸防线（Avro / Protobuf / Schema Registry）
+### 1.4 Schema 演化约定与序列化异常载荷防线（Avro / Protobuf / Schema Registry）
 
-DDIA 第 4 章强调压缩日志跨多代版本长期共存 [[1]](https://dataintensive.net/)，二进制编码须取代无约束 JSON [[19]](https://martin.kleppmann.com/2012/12/05/schema-evolution-in-avro-protocol-buffers-thrift.html)。Protobuf 凭字段 Tag 路由，严禁改 Tag、复用已删 Tag 或缩窄 `int64 -> int32`。Apache Avro 配合 Confluent Schema Registry Wire Format 在消息前缀嵌入 `5 B` 头部（`1 B` 版本魔数 + `4 B` Schema ID），消费时拉取 Writer's/Reader's Schema 按字段名动态对齐，契合跨代回放压缩主题。Confluent Schema Registry 须把兼容门禁前置到 CI [[20]](https://docs.confluent.io/platform/current/schema-registry/fundamentals/schema-evolution.html)：常规流至少 `BACKWARD`（仅删列或加带默认值可选列），双版本滚动用 `FULL`，多年压缩主题用 `BACKWARD_TRANSITIVE` / `FULL_TRANSITIVE`。上游破坏性 DDL 统一走“扩充新列 -> 双写迁移 -> 下游切换后收缩旧列（Expand-and-Contract）”三步法，并在消费侧配死信队列（DLQ）旁路偶发毒丸记录，防止单条坏字节流卡死复制槽。
+DDIA 第 4 章强调压缩日志跨多代版本长期共存 [[1]](https://dataintensive.net/)，二进制编码须取代无约束 JSON [[19]](https://martin.kleppmann.com/2012/12/05/schema-evolution-in-avro-protocol-buffers-thrift.html)。Protobuf 凭字段 Tag 路由，严禁改 Tag、复用已删 Tag 或缩窄 `int64 -> int32`。Apache Avro 配合 Confluent Schema Registry Wire Format 在消息前缀嵌入 `5 B` 头部（`1 B` 版本魔数 + `4 B` Schema ID），消费时拉取 Writer's/Reader's Schema 按字段名动态对齐，契合跨代回放压缩主题。Confluent Schema Registry 须把兼容校验机制前置到 CI [[20]](https://docs.confluent.io/platform/current/schema-registry/fundamentals/schema-evolution.html)：常规流至少 `BACKWARD`（仅删列或加带默认值可选列），双版本滚动用 `FULL`，多年压缩主题用 `BACKWARD_TRANSITIVE` / `FULL_TRANSITIVE`。上游破坏性 DDL 统一走“扩充新列 -> 双写迁移 -> 下游切换后收缩旧列（Expand-and-Contract）”三步法，并在消费侧配死信队列（DLQ）旁路偶发异常载荷记录，防止单条坏字节流卡死复制槽。
 
 ### 1.5 批流架构选型：Lambda 双链、Kappa 单流压缩与湖仓一体分层
 
@@ -87,7 +87,7 @@ DDIA 第 4 章强调压缩日志跨多代版本长期共存 [[1]](https://datain
 
 Apache Flink 提供堆内 `HashMapStateBackend`（纳秒访问，数 GiB 以上受 Full GC 掣肘且无增量快照）与本地盘 `EmbeddedRocksDBStateBackend`（支撑数 TiB 状态与基于不可变 SSTable 的增量检查点）[[23]](https://nightlies.apache.org/flink/flink-docs-stable/docs/ops/state/state_backends/)。生产存在两类高频风险。其一是 Flink SQL Regular Join 漏配 `table.exec.state.ttl` 与 `cleanupInRocksdbCompactFilter` 导致两侧全量历史持续累积；其二是 RocksDB Block Cache、Write Buffer 与 glibc `malloc` 碎片引发堆外 RSS 越过容器 `memory.limit` 被 OOMKill [[24]](https://nightlies.apache.org/flink/flink-docs-stable/docs/deployment/memory/mem_trouble/)。基线须开启 `state.backend.rocksdb.memory.managed: true`、换 `jemalloc` + `jeprof` 剖析并挂本地 NVMe SSD。在对齐检查点场景还应开启本地恢复：Flink 1.x 用 `state.backend.local-recovery`，Flink 2.x 用 `execution.state-recovery.from-local: true`，注意非对齐检查点当前不支持本地恢复。
 
-以 `50,000 events/s` 订单-支付双流 Join 为例：订单 `30,000/s * 512 B` + 支付 `20,000/s * 384 B` 合计原始流入 `21.97 MiB/s`，RocksDB 空间放大 `1.65 * 0.70` 压缩得净乘数 `1.155`。取 `60 s` CP、`64` Slots 上传 `1.60 GiB/s`、冷恢复下载 `2.40 GiB/s`，每 `60 s` 增量含新写 `WA=2.2 * 0.70` 得 `1.98 GiB` 与 `0.8%` 存量 Compaction 改写：
+以 `50,000 events/s` 订单-支付双流 Join 为例：订单 `30,000/s * 512 B` + 支付 `20,000/s * 384 B` 合计原始流入 21.97 MiB/s，RocksDB 空间放大 `1.65 * 0.70` 压缩得净乘数 1.155。取 60 s CP、64 Slots 上传 1.60 GiB/s、冷恢复下载 2.40 GiB/s，每 60 s 增量含新写 `WA=2.2 * 0.70` 得 1.98 GiB 与 0.8% 存量 Compaction 改写：
 
 $$S_{\text{state}}(H) = r_{\text{raw}} \cdot 3600 H \cdot 1.155, \qquad \Delta_{\text{inc}}(H) = 1.98 + 0.008 \cdot S_{\text{state}}(H), \qquad T_{\text{inc}} = \frac{\Delta_{\text{inc}}}{1.60}$$
 
@@ -105,7 +105,7 @@ $ python3 calc/24.py | sed -n '/MODEL 2:/,/MODEL 3:/p'
 
 ![双流 Join 窗口拉长至 7 天，RocksDB 增量检查点越过 60 s 红线](assets/24-derived-data-stream-consistency/fig-05.svg)
 
-“开了增量检查点就无惧状态膨胀”是典型误区。`15 min` 窗口仅占 `22.31 GiB`（全量 `13.9 s`、增量 `2.16 GiB` / `1.35 s`，恢复 `0.15 min`），`1 h` 占 `89.22 GiB`（全量 `55.8 s`、增量 `2.70 GiB` / `1.69 s`，恢复 `0.62 min`）。`6 h` 窗口占 `535.33 GiB`（全量 `334.6 s`、增量 `6.27 GiB` / `3.92 s`，恢复 `3.72 min`），开销仍在可控区间。`24 h` 上限状态 `2,141 GiB`（`2.09 TiB`、`1,338.3 s` 全量），增量仅 `19.11 GiB`（`11.95 s`）、恢复 `14.87 min`。拉至 `7 d`（`168 h`）状态达 `14.64 TiB`（`9,368.2 s` 全量），仅 `0.8%` 存量 Compaction 改写就把增量推至 `121.90 GiB`（`76.18 s > 60 s`）、恢复 `104.09 min`。`30 d`（`720 h`）泄漏更达 `62.73 TiB`（`40,149.5 s`）、增量 `515.90 GiB`（`322.43 s`）与冷恢复 `446.11 min`。热双流 Join TTL 须锁在 `<= 24 h`。
+“开了增量检查点就无惧状态膨胀”是典型误区。15 min 窗口仅占 22.31 GiB（全量 13.9 s、增量 2.16 GiB / 1.35 s，恢复 0.15 min），1 h 占 89.22 GiB（全量 55.8 s、增量 2.70 GiB / 1.69 s，恢复 0.62 min）。6 h 窗口占 535.33 GiB（全量 334.6 s、增量 6.27 GiB / 3.92 s，恢复 3.72 min），开销仍在可控区间。24 h 上限状态 2,141 GiB（2.09 TiB、1,338.3 s 全量），增量仅 19.11 GiB（11.95 s）、恢复 14.87 min。拉至 7 d（168 h）状态达 14.64 TiB（9,368.2 s 全量），仅 0.8% 存量 Compaction 改写就把增量推至 121.90 GiB（`76.18 s > 60 s`）、恢复 104.09 min。30 d（720 h）泄漏更达 62.73 TiB（40,149.5 s）、增量 515.90 GiB（322.43 s）与冷恢复 446.11 min。热双流 Join TTL 须锁在 `<= 24 h`。
 
 ### 2.2 Chandy-Lamport 分布式快照、ABS 异步屏障对齐与背压死锁机理
 
@@ -113,13 +113,13 @@ Chandy & Lamport（1985）在 FIFO 通道注入 Marker 录制节点状态与未�
 
 ![背压下对齐屏障被堵在缓冲队尾，非对齐检查点超车破死锁](assets/24-derived-data-stream-consistency/fig-06.svg)
 
-其关键缺陷在于屏障与业务数据共排 FIFO 网络缓冲 [[8]](https://flink.apache.org/2020/10/15/from-aligned-to-unaligned-checkpoints-part-1-checkpoints-alignment-and-backpressure/)：慢 Sink 或热 Key 触发背压将 `Input-2` 的 `32 MiB` 缓冲填至 `100%` 时，`Barrier(n)` 被堵在队尾缓慢移动。快通道暂停消费进一步放大上游背压，对齐越过 `180 s` 超时失败；叠加重启回退旧检查点追赶积压，即陷“背压 -> 超时 -> 重启 -> 更重背压”死锁。
+其关键缺陷在于屏障与业务数据共排 FIFO 网络缓冲 [[8]](https://flink.apache.org/2020/10/15/from-aligned-to-unaligned-checkpoints-part-1-checkpoints-alignment-and-backpressure/)：慢 Sink 或热 Key 触发背压将 `Input-2` 的 32 MiB 缓冲填至 100% 时，`Barrier(n)` 被堵在队尾缓慢移动。快通道暂停消费进一步放大上游背压，对齐越过 180 s 超时失败；叠加重启回退旧检查点追赶积压，即陷“背压 -> 超时 -> 重启 -> 更重背压”死锁。
 
 ### 2.3 FLIP-76 非对齐检查点与 Buffer Debloating 量化权衡（Model 3）
 
-Flink `1.11` / `1.12` 借 FLIP-76 引入非对齐检查点：算子首次收到 `Barrier(n+1)` 立刻令其跃至缓冲队头转发，并把被越过的在途网络缓冲记录一并异步持久化，将检查点速度与数据流速解耦 [[8]](https://flink.apache.org/2020/10/15/from-aligned-to-unaligned-checkpoints-part-1-checkpoints-alignment-and-backpressure/)。为消除数 GiB 在途快照冲击，Flink `1.14` 经 FLIP-183 引入 Buffer Debloating [[9]](https://cwiki.apache.org/confluence/display/FLINK/FLIP-183%3A+Dynamic+buffer+size+adjustment)，按实测排空速率 $`\mu`$ 动态将通道缓冲收紧至目标 `1.0 s` 排空量（全集群上限 `0.30 GiB`）。
+Flink 1.11 / 1.12 借 FLIP-76 引入非对齐检查点：算子首次收到 `Barrier(n+1)` 立刻令其跃至缓冲队头转发，并把被越过的在途网络缓冲记录一并异步持久化，将检查点速度与数据流速解耦 [[8]](https://flink.apache.org/2020/10/15/from-aligned-to-unaligned-checkpoints-part-1-checkpoints-alignment-and-backpressure/)。为消除数 GiB 在途快照冲击，Flink 1.14 经 FLIP-183 引入 Buffer Debloating [[9]](https://cwiki.apache.org/confluence/display/FLINK/FLIP-183%3A+Dynamic+buffer+size+adjustment)，按实测排空速率 $`\mu`$ 动态将通道缓冲收紧至目标 1.0 s 排空量（全集群上限 0.30 GiB）。
 
-设 `K = 3`、`P = 32`、单通道 `B_sub = 32 MiB`（全集群 `3.00 GiB`）、基础上传 `T_state = 12.0 s`、超时 `180 s`、在途上传 `0.80 GiB/s` + `0.50 s` 收尾、恢复回放 `256 MiB/s`：
+设 `K = 3`、`P = 32`、单通道 `B_sub = 32 MiB`（全集群 3.00 GiB）、基础上传 `T_state = 12.0 s`、超时 180 s、在途上传 0.80 GiB/s + 0.50 s 收尾、恢复回放 256 MiB/s：
 
 $$T_{\text{aligned}} = \frac{K \cdot B_{\text{sub}} \cdot \text{fill}}{\mu} + T_{\text{state}}, \qquad T_{\text{unaligned}} = T_{\text{state}} + 0.50 + \frac{V_{\text{inflight}}}{0.80}$$
 
@@ -136,7 +136,7 @@ $ python3 calc/24.py | sed -n '/MODEL 3:/,/MODEL 4a:/p'
 
 ![背压降速令对齐检查点超时，非对齐配去膨胀稳守 12.6 s](assets/24-derived-data-stream-consistency/fig-07.svg)
 
-稳态 `20.0 MiB/s` 与轻抖 `10.0 MiB/s` 下对齐仅 `12.24 s` / `14.40 s`，中压 `4.0 MiB/s` 达 `31.20 s`、倾斜 `1.0 MiB/s` 达 `108.00 s`。排空跌至 `0.50` / `0.25 MiB/s` 时对齐飙至 `204.00 s` / `396.00 s` 超时。纯非对齐锁定 `16.25 s`（`+3.00 GiB`、恢复 `+12.0 s`），叠去膨胀后在途仅 `+0.09 / +0.05 / +0.02 GiB`、耗时稳守 `12.62 / 12.56 / 12.53 s`（约 `12.6 s`）。线上推荐三联配置：`unaligned.enabled: true`、`aligned-checkpoint-timeout: 15 s` 与 `buffer-debloat.enabled: true`（目标 `1.0 s`）。同时注意 `max-concurrent-checkpoints = 1`，且改拓扑升级前走 `STOP WITH SAVEPOINT`。
+稳态 20.0 MiB/s 与轻抖 10.0 MiB/s 下对齐仅 12.24 s / 14.40 s，中压 4.0 MiB/s 达 31.20 s、倾斜 1.0 MiB/s 达 108.00 s。排空跌至 0.50 / 0.25 MiB/s 时对齐飙至 204.00 s / 396.00 s 超时。纯非对齐锁定 16.25 s（+3.00 GiB、恢复 +12.0 s），叠去膨胀后在途仅 `+0.09 / +0.05 / +0.02 GiB`、耗时稳守 `12.62 / 12.56 / 12.53 s`（约 12.6 s）。线上推荐三联配置：`unaligned.enabled: true`、`aligned-checkpoint-timeout: 15 s` 与 `buffer-debloat.enabled: true`（目标 1.0 s）。同时注意 `max-concurrent-checkpoints = 1`，且改拓扑升级前走 `STOP WITH SAVEPOINT`。
 
 ## 第 3 章 · 事件时间、Watermark 迟到数据与三类流式 Join 语义
 
@@ -144,11 +144,11 @@ $ python3 calc/24.py | sed -n '/MODEL 3:/,/MODEL 4a:/p'
 
 Dataflow Model（PVLDB 2015）确立事件时间基石 [[10]](https://www.vldb.org/pvldb/vol8/p1792-Akidau.pdf)：计费、订单与物化视图须按载荷内嵌 Event Time 切窗，确保重放与追赶确定可复现。Watermark $`W(t)`$ 是随流广播的单调水位（固定界 $`W = \max(\text{event\_time}) - \delta`$），触发结束时间 $`\le t`$ 的窗口计算并清状态 [[11]](https://nightlies.apache.org/flink/flink-docs-stable/docs/dev/datastream/event-time/generating_watermarks/)。
 
-多输入算子按木桶法则取 $`W_{\text{op}} = \min_i W_i`$：只要上游有 `1` 个低频 Kafka 分区无新消息，其水印停滞便冻结下游全部窗口，造成“吞吐正常但零产出、RocksDB 狂涨”。必须在 Source 启用 `WatermarkStrategy.withIdleness(Duration.ofSeconds(30))` 摘除静默分区，且阈值不小于 `10 s` 以防短暂 GC 误摘慢分区导致正常数据被错判迟到丢弃。
+多输入算子按木桶法则取 $`W_{\text{op}} = \min_i W_i`$：只要上游有 1 个低频 Kafka 分区无新消息，其水印停滞便冻结下游全部窗口，造成“吞吐正常但零产出、RocksDB 狂涨”。必须在 Source 启用 `WatermarkStrategy.withIdleness(Duration.ofSeconds(30))` 摘除静默分区，且阈值不小于 10 s 以防短暂 GC 误摘慢分区导致正常数据被错判迟到丢弃。
 
 ### 3.2 量化算术（Model 4a）：重尾乱序下的 Watermark 延迟、丢数率与窗口状态乘数
 
-设 `50,000 events/s`（`512 B/条`，RocksDB 乘数 `1.155`）按 `60 s` 滚动窗口聚合（基线状态 `1.65 GiB`），乱序呈 `95%` 常规网络（中位 `0.8 s`/`p99 6 s`）+ `5%` 端侧重传（中位 `18 s`/`p99 180 s`）混合对数正态分布：
+设 `50,000 events/s`（`512 B/条`，RocksDB 乘数 1.155）按 60 s 滚动窗口聚合（基线状态 1.65 GiB），乱序呈 95% 常规网络（中位 0.8 s/`p99 6 s`）+ 5% 端侧重传（中位 18 s/`p99 180 s`）混合对数正态分布：
 
 $$p_{\text{late}}(\delta) = 0.95 \cdot P(X_1 > \delta) + 0.05 \cdot P(X_2 > \delta), \qquad m_{\text{state}}(\delta) = \frac{W_{\text{win}} + \delta}{W_{\text{win}}}$$
 
@@ -167,7 +167,7 @@ $ python3 calc/24.py | sed -n '/MODEL 4a:/,/MODEL 4b:/p'
 
 ![重尾乱序下 Watermark 过紧丢数 18.7%，过长令状态翻 6 倍](assets/24-derived-data-stream-consistency/fig-08.svg)
 
-`delta = 2 s` 虽仅 `1.03x` 状态（`1.71 GiB`）却丢 `18.713%`（约 `18.7%`，`561,398 ev/min`），`5 s`/`10 s` 仍丢 `6.143%`/`3.787%`。拉至 `60 / 180 / 300 s` 虽压到 `0.560% / 0.050% / 0.011%`，却把开放状态推至 `2.00x`（`3.30 GiB`）、`4.00x`（`6.61 GiB`）与 `6.00x`（`9.91 GiB`）并拖慢出数 `5` 分钟。标准解法是三段协同 [[12]](https://nightlies.apache.org/flink/flink-docs-stable/docs/dev/datastream/operators/windows/)：主水印取拐点 `30 s`（`1.50x` / `2.48 GiB`、丢 `1.516%`）；叠 `300 s` `Allowed Lateness` 仅留轻量累加器发增量修正（降至 `0.011%` / `336 ev/min`）。超窗冷数据则经 `sideOutputLateData` 进侧流与湖仓小时补算，实现 `0.000%` 未追回丢数。
+`delta = 2 s` 虽仅 1.03x 状态（1.71 GiB）却丢 18.713%（约 18.7%，`561,398 ev/min`），5 s/10 s 仍丢 6.143%/3.787%。拉至 `60 / 180 / 300 s` 虽压到 `0.560% / 0.050% / 0.011%`，却把开放状态推至 2.00x（3.30 GiB）、4.00x（6.61 GiB）与 6.00x（9.91 GiB）并拖慢出数 5 分钟。标准解法是三段协同 [[12]](https://nightlies.apache.org/flink/flink-docs-stable/docs/dev/datastream/operators/windows/)：主水印取拐点 30 s（1.50x / 2.48 GiB、丢 1.516%）；叠 300 s `Allowed Lateness` 仅留轻量累加器发增量修正（降至 0.011% / `336 ev/min`）。超窗冷数据则经 `sideOutputLateData` 进侧流与湖仓小时补算，实现 0.000% 未追回丢数。
 
 ### 3.3 三类流式 Join 的状态边界与正确性陷阱
 
@@ -175,7 +175,7 @@ $ python3 calc/24.py | sed -n '/MODEL 4a:/,/MODEL 4b:/p'
 
 | Join 类型 | 典型场景 | 状态形态 | 运维与正确性红线 |
 |---|---|---|---|
-| 流-流 Interval Join | 订单关联 `30 min` 内支付 | 两侧仅留 `[t - a, t + b]` 区间 | 水印精确淘汰过期状态，杜绝无界 Regular Join 泄漏或处理时间 TTL 误删匹配 |
+| 流-流 Interval Join | 订单关联 30 min 内支付 | 两侧仅留 `[t - a, t + b]` 区间 | 水印精确淘汰过期状态，杜绝无界 Regular Join 泄漏或处理时间 TTL 误删匹配 |
 | 流-表 Temporal Join | 订单按成交时刻汇率折算 | CDC 维表按 `(pk, version_time)` 存版本 | `FOR SYSTEM_TIME AS OF o.event_time`，历史全量重放确定可复现 |
 | 流-表 Lookup Join | 在线按最新标签打标 | 外部维库 + 小 LRU 缓存 | 重放历史会以“今日维表”错配“昨日事件”，须控并发防打垮维库 |
 | 表-表物化视图 Join | 两张 CDC 表实时宽表化 | 两侧保存全量主键最新状态 | 输出 `+I / -U / +U / -D` Changelog，下游 Sink 须支持主键覆写与墓碑删 |
@@ -192,11 +192,11 @@ Saltzer、Reed 与 Clark（1984）的端到端原则指出底层局部可靠无�
 
 Kafka KIP-98 事务依托 `transactional.id`、Epoch 栅栏与 `isolation.level = read_committed` 实现 [[26]](https://kafka.apache.org/documentation/#semantics)。Flink `KafkaSink`（`DeliveryGuarantee.EXACTLY_ONCE`）将提交绑定检查点 [[13]](https://nightlies.apache.org/flink/flink-docs-stable/docs/connectors/datastream/kafka/) [[27]](https://flink.apache.org/2018/02/28/an-overview-of-end-to-end-exactly-once-processing-in-apache-flink-with-apache-kafka-too/)：遇 `Barrier(n)` 预提交并持久化事务句柄，检查点落盘后在 `notifyCheckpointComplete(n)` 发 `CommitTransaction`。
 
-线上存在四处典型陷阱。其一，下游 `read_committed` 可见延迟被迫等于检查点周期，且未决事务会卡住 Last Stable Offset（LSO）。其二，Flink 默认 `transaction.timeout.ms = 1 h` 高于 Kafka 默认 `transaction.max.timeout.ms = 15 min`（`900 s`）会引发 `InvalidTxnTimeoutException`，跨作业复用 `transactionalIdPrefix` 则触发 Epoch Fencing 互踢。其三，最危险的是预提交后、正式提交前宕机：一旦检查点与恢复重载耗时之和越过 `transaction.timeout.ms`，Broker 单方面中止事务而 Flink 恢复后误认已落盘，整批数据静默蒸发。社区正以 KIP-939 推动原生外部 2PC 以消除 Broker 超时中止缺陷 [[28]](https://cwiki.apache.org/confluence/display/KAFKA/KIP-939%3A+Support+Participation+in+2PC)，在此之前必须满足：
+线上存在四处典型陷阱。其一，下游 `read_committed` 可见延迟被迫等于检查点周期，且未决事务会卡住 Last Stable Offset（LSO）。其二，Flink 默认 `transaction.timeout.ms = 1 h` 高于 Kafka 默认 `transaction.max.timeout.ms = 15 min`（900 s）会引发 `InvalidTxnTimeoutException`，跨作业复用 `transactionalIdPrefix` 则触发 Epoch Fencing 互踢。其三，最危险的是预提交后、正式提交前宕机：一旦检查点与恢复重载耗时之和越过 `transaction.timeout.ms`，Broker 单方面中止事务而 Flink 恢复后误认已落盘，整批数据静默蒸发。社区正以 KIP-939 推动原生外部 2PC 以消除 Broker 超时中止缺陷 [[28]](https://cwiki.apache.org/confluence/display/KAFKA/KIP-939%3A+Support+Participation+in+2PC)，在此之前必须满足：
 
 $$T_{\text{tx\_timeout}} > T_{\text{cp\_max}} + T_{\text{down}}$$
 
-设 $`T_{\text{cp\_max}} = 120\text{ s}`$、每 `60 s` `3,000,000` 条记录，复算 `calc/24.py` Model 4b：
+设 $`T_{\text{cp\_max}} = 120\text{ s}`$、每 60 s 3,000,000 条记录，复算 `calc/24.py` Model 4b：
 
 ```bash
 $ python3 calc/24.py | sed -n '/MODEL 4b:/,/MODEL 5:/p'
@@ -208,11 +208,11 @@ $ python3 calc/24.py | sed -n '/MODEL 4b:/,/MODEL 5:/p'
   Broker 滚动重启 + 人工介入             | down=  1200 s | need>  1320 s | tx_timeout=  1800 s | SAFE
 ```
 
-激进 `300 s` 扛住 `45 s` 重启（需 `> 165 s`），却在 `420 s` 切主与 `2 TiB` 重载（需 `> 540 s`）下丢失 `3,000,000` 条。`900 s` 默认上限仍扛不住 `1,200 s` Broker 维护加人工介入（需 `> 1,320 s`），须同步将 Broker 上限与作业超时抬至 `1,800 s`。
+激进 300 s 扛住 45 s 重启（需 > 165 s），却在 420 s 切主与 2 TiB 重载（需 > 540 s）下丢失 3,000,000 条。900 s 默认上限仍扛不住 1,200 s Broker 维护加人工介入（需 > 1,320 s），须同步将 Broker 上限与作业超时抬至 1,800 s。
 
 ### 4.3 确定性幂等 Upsert、Fencing Token 与 T+0/T+1 不可变审计对账
 
-面向异构派生库（Redis、Elasticsearch、ClickHouse、MySQL），优先采用“至少一次 + 确定性主键版本幂等 Upsert”。具体做法是以业务主键或 `(topic, partition, offset)` 哈希为键，携带源库单调 LSN/版本执行条件覆写：关系库用 `ON CONFLICT DO UPDATE ... WHERE EXCLUDED.ver > tbl.ver`，ES 用 `version_type=external`，ClickHouse 用 `ReplacingMergeTree(ver)`。再配 Fencing Token（[DATA-07](./07-clock-lease-fencing.md)）防僵尸任务晚到写，做到毫秒可见且无 LSO 卡顿。同时按 DDIA 第 12 章 [[1]](https://dataintensive.net/) 建双层审计兜底代码口径 Bug：T+0 按 `5 min` 窗口核对行数与金额校验和，T+1 以真源备库/湖仓快照对派生表全量主键哈希对账，差异由 DBLog 信号表定向无锁回补（跨区对账见 [DATA-13](./13-multi-region-data-reconcile.md)）。
+面向异构派生库（Redis、Elasticsearch、ClickHouse、MySQL），优先采用“至少一次 + 确定性主键版本幂等 Upsert”。具体做法是以业务主键或 `(topic, partition, offset)` 哈希为键，携带源库单调 LSN/版本执行条件覆写：关系库用 `ON CONFLICT DO UPDATE ... WHERE EXCLUDED.ver > tbl.ver`，ES 用 `version_type=external`，ClickHouse 用 `ReplacingMergeTree(ver)`。再配 Fencing Token（[DATA-07](./07-clock-lease-fencing.md)）防僵尸任务晚到写，做到毫秒可见且无 LSO 卡顿。同时按 DDIA 第 12 章 [[1]](https://dataintensive.net/) 建双层审计备用保障代码口径 Bug：T+0 按 5 min 窗口核对行数与金额校验和，T+1 以真源备库/湖仓快照对派生表全量主键哈希对账，差异由 DBLog 信号表定向无锁回补（跨区对账见 [DATA-13](./13-multi-region-data-reconcile.md)）。
 
 ## 第 5 章 · 三起公开案例与一组示意推演
 
@@ -222,23 +222,23 @@ $ python3 calc/24.py | sed -n '/MODEL 4b:/,/MODEL 5:/p'
 
 ### 5.2 【公开事故】Zalando Fabric Event Streams 大事务阻塞解码与低活跃库 WAL 失控（2023–2026）
 
-2025 年 12 月 19 日与 2026 年 12 月 2 日，Zalando 高级首席工程师 Conor Gallagher 披露了其 Kubernetes 声明式流平台 Fabric Event Streams 的三类生产故障 [[29]](https://engineering.zalando.com/posts/2026/12/fabric-event-streams.html) [[30]](https://engineering.zalando.com/posts/2025/12/contributing-to-debezium.html)。该平台采用嵌入式 Debezium，跨约 `80` 个 Kubernetes 集群运行约 `1,100` 个连接器 Pod（生产约 `600` 个），日均处理超 `10` 亿事件、峰值每秒数十万事件，并将进度钉在 PostgreSQL 复制槽上。其一，单笔事务重排 `300 GB` 膨胀表，因逻辑解码按提交序串行阻塞后续交易，令约 `28,000` 名客户订单确认延迟 `2.5` 小时。其二，2023 年 6 月 5 日事件总线 Nakadi 中断 `3` 小时 `20` 分钟（写入成功率跌三分之二、超 `100` 个 Pod 进 `CrashLoopBackOff`），复制槽保住零丢数，但另一条未开批量发布的流在写峰下掉队写满 WAL 盘被迫紧急切主。其三，低活跃库即便配心跳仍因 `CHECKPOINT`/`VACUUM`/`pg_switch_wal()` 令 WAL 失控。Zalando 在 `pgjdbc 42.7.2` + Debezium `2.7.4` 以 KeepAlive 推进位点稳跑近两年零丢数，并向上游贡献 `DBZ-9641` / `PR #6881`（`lsn.flush.mode = connector_and_driver`）。
+2025 年 12 月 19 日与 2026 年 12 月 2 日，Zalando 高级首席工程师 Conor Gallagher 披露了其 Kubernetes 声明式流平台 Fabric Event Streams 的三类生产故障 [[29]](https://engineering.zalando.com/posts/2026/12/fabric-event-streams.html) [[30]](https://engineering.zalando.com/posts/2025/12/contributing-to-debezium.html)。该平台采用嵌入式 Debezium，跨约 80 个 Kubernetes 集群运行约 1,100 个连接器 Pod（生产约 600 个），日均处理超 10 亿事件、峰值每秒数十万事件，并将进度钉在 PostgreSQL 复制槽上。其一，单笔事务重排 300 GB 膨胀表，因逻辑解码按提交序串行阻塞后续交易，令约 28,000 名客户订单确认延迟 2.5 小时。其二，2023 年 6 月 5 日事件总线 Nakadi 中断 3 小时 20 分钟（写入成功率跌三分之二、超 100 个 Pod 进 `CrashLoopBackOff`），复制槽保住零丢数，但另一条未开批量发布的流在写峰下掉队写满 WAL 盘被迫紧急切主。其三，低活跃库即便配心跳仍因 `CHECKPOINT`/`VACUUM`/`pg_switch_wal()` 令 WAL 失控。Zalando 在 `pgjdbc 42.7.2` + Debezium 2.7.4 以 KeepAlive 推进位点稳跑近两年零丢数，并向上游贡献 `DBZ-9641` / `PR #6881`（`lsn.flush.mode = connector_and_driver`）。
 
 ### 5.3 【厂商公告】Apache Flink 背压检查点超时与 `KafkaSink` 2PC 超时边界演进（2018–2024）
 
-2020 年 10 月 15 日，Arvid Heise 与 Stephan Ewen 在 Flink 官方博客指出对齐检查点在背压下受阻超时 [[8]](https://flink.apache.org/2020/10/15/from-aligned-to-unaligned-checkpoints-part-1-checkpoints-alignment-and-backpressure/)，促成 Flink `1.11` / `1.12` FLIP-76 非对齐检查点与 `1.14` FLIP-183 Buffer Debloating [[9]](https://cwiki.apache.org/confluence/display/FLINK/FLIP-183%3A+Dynamic+buffer+size+adjustment)。2PC 侧，2018 年 2 月 28 日官方发布基于 Kafka `0.11+` 事务的 Flink `1.4.0`（2017 年 12 月）端到端精确一次架构 [[27]](https://flink.apache.org/2018/02/28/an-overview-of-end-to-end-exactly-once-processing-in-apache-flink-with-apache-kafka-too/)。随后 Flink `KafkaSinkBuilder` 默认 `1` 小时超时与 Kafka `15` 分钟上限冲突，以及 `KafkaSink` 文档警示的超时中止丢数边界，推动了 Kafka KIP-939 原生外部 2PC 协议演进 [[28]](https://cwiki.apache.org/confluence/display/KAFKA/KIP-939%3A+Support+Participation+in+2PC)。
+2020 年 10 月 15 日，Arvid Heise 与 Stephan Ewen 在 Flink 官方博客指出对齐检查点在背压下受阻超时 [[8]](https://flink.apache.org/2020/10/15/from-aligned-to-unaligned-checkpoints-part-1-checkpoints-alignment-and-backpressure/)，促成 Flink 1.11 / 1.12 FLIP-76 非对齐检查点与 1.14 FLIP-183 Buffer Debloating [[9]](https://cwiki.apache.org/confluence/display/FLINK/FLIP-183%3A+Dynamic+buffer+size+adjustment)。2PC 侧，2018 年 2 月 28 日官方发布基于 Kafka 0.11+ 事务的 Flink 1.4.0（2017 年 12 月）端到端精确一次架构 [[27]](https://flink.apache.org/2018/02/28/an-overview-of-end-to-end-exactly-once-processing-in-apache-flink-with-apache-kafka-too/)。随后 Flink `KafkaSinkBuilder` 默认 1 小时超时与 Kafka 15 分钟上限冲突，以及 `KafkaSink` 文档警示的超时中止丢数边界，推动了 Kafka KIP-939 原生外部 2PC 协议演进 [[28]](https://cwiki.apache.org/confluence/display/KAFKA/KIP-939%3A+Support+Participation+in+2PC)。
 
 ### 5.4 【示意】50,000 events/s 订单-支付双流 Join 与派生视图流水线治理推演（Model 5）
 
-设 `50,000 events/s` 订单-支付派生视图流水线：源表 `1.2 TiB`、WAL 盘 `500 GiB`、写速 `80 MiB/s`，Flink `64` Slots/`P=32`、RocksDB、`60 s` CP、`180 s` 超时，并含 `5%` 端侧重传重尾。治理前叠加单线程阻塞快照、`7` 天无 TTL Join、纯对齐检查点、`5 s` 过紧水印与 `300 s` 2PC 超时。按 `calc/24.py` Model 5 实跑对照：
+设 `50,000 events/s` 订单-支付派生视图流水线：源表 1.2 TiB、WAL 盘 500 GiB、写速 80 MiB/s，Flink 64 Slots/`P=32`、RocksDB、60 s CP、180 s 超时，并含 5% 端侧重传重尾。治理前叠加单线程阻塞快照、7 天无 TTL Join、纯对齐检查点、5 s 过紧水印与 300 s 2PC 超时。按 `calc/24.py` Model 5 实跑对照：
 
 | 治理维度 | 治理前（高危组合） | 治理后（工程基线） | 量化改善（`calc/24.py`） |
 |---|---|---|---|
-| CDC 快照 WAL 滞留（`@80 MiB/s`） | `1,638.40 GiB`（`1.78 h` 爆 `500 GiB` 盘） | `0.16 GiB`（DBLog `128 MiB`/`2.00 s` + `350 GiB` 上限） | 压降 `10,486x`（Model 1） |
-| Join RocksDB 状态 / 增量 CP / 恢复 | `14.64 TiB`（`7 d`），增量 `76.18 s`，恢复 `104.1 min` | `2.09 TiB`（`24 h` TTL），增量 `11.95 s`，恢复 `14.9 min` | 状态降 `85.7%`，恢复快 `7.0x`（Model 2） |
-| 重度背压检查点（`0.50 MiB/s`） | `204.00 s`（`> 180 s` 超时死循环） | `12.56 s`（非对齐 + Debloat，`+0.05 GiB`） | 耗时降 `93.8%` 破死锁（Model 3） |
-| 重尾乱序迟到丢数率 | `6.143%`（`184,289 ev/min`，`delta = 5 s`） | `30 s` 水印（`1.516%`）+ `300 s` AL（`0.011%`）+ 侧流 | 未追回丢数 `0.000%`（Model 4a） |
-| `420 s` 切主重载 2PC 丢数 | `3,000,000` 条记录丢失（`300 s < 540 s`） | `0` 丢失（主键版本幂等 Upsert / `>= 900 s`） | 封堵静默丢数缺口（Model 4b） |
+| CDC 快照 WAL 滞留（`@80 MiB/s`） | 1,638.40 GiB（1.78 h 爆 500 GiB 盘） | 0.16 GiB（DBLog 128 MiB/2.00 s + 350 GiB 上限） | 压降 10,486x（Model 1） |
+| Join RocksDB 状态 / 增量 CP / 恢复 | 14.64 TiB（7 d），增量 76.18 s，恢复 104.1 min | 2.09 TiB（24 h TTL），增量 11.95 s，恢复 14.9 min | 状态降 85.7%，恢复快 7.0x（Model 2） |
+| 重度背压检查点（0.50 MiB/s） | 204.00 s（> 180 s 超时死循环） | 12.56 s（非对齐 + Debloat，+0.05 GiB） | 耗时降 93.8% 破死锁（Model 3） |
+| 重尾乱序迟到丢数率 | 6.143%（`184,289 ev/min`，`delta = 5 s`） | 30 s 水印（1.516%）+ 300 s AL（0.011%）+ 侧流 | 未追回丢数 0.000%（Model 4a） |
+| 420 s 切主重载 2PC 丢数 | 3,000,000 条记录丢失（`300 s < 540 s`） | 0 丢失（主键版本幂等 Upsert / `>= 900 s`） | 封堵静默丢数缺口（Model 4b） |
 
 ## 第 6 章 · Runbook：CDC 复制槽、RocksDB 检查点、Watermark 与派生视图一致性排障 12 步清单
 
@@ -246,24 +246,24 @@ $ python3 calc/24.py | sed -n '/MODEL 4b:/,/MODEL 5:/p'
 
 ![CDC 滞留、检查点超时、Watermark 卡死与视图漂移四路定界树](assets/24-derived-data-stream-consistency/fig-09.svg)
 
-- [ ] **1. 核查 PostgreSQL 复制槽滞留与 `max_slot_wal_keep_size`**：跑 `psql -c "SELECT slot_name, active, wal_status, pg_size_pretty(pg_wal_lsn_diff(pg_current_wal_lsn(), restart_lsn)) AS wal FROM pg_replication_slots ORDER BY pg_wal_lsn_diff(pg_current_wal_lsn(), restart_lsn) DESC;"` 与 `SHOW max_slot_wal_keep_size;`。判据：`active = t`、`wal_status = 'reserved'`、`wal < 50 GiB`，上限非 `-1`（如 `350 GB`）。动作：孤儿槽立即 `pg_drop_replication_slot()` 并 `CHECKPOINT`；满盘严禁手删 `pg_wal`，先在线扩容卷再删槽。
-- [ ] **2. 排查低活跃库槽位停滞与巨型事务阻塞**：跑 `psql -c "SELECT pid, now()-xact_start AS dur, left(query,80) FROM pg_stat_activity WHERE state<>'idle' ORDER BY dur DESC LIMIT 10;"` 及查连接器 `heartbeat.interval.ms` 与 `lsn.flush.mode`。判据：零超 `10 min` 整表重排/大 DML；低活跃库已开心跳写表或 `connector_and_driver`。动作：分批重排大表并补齐心跳配置。
-- [ ] **3. 拦截破坏性 Schema 变更与反序列化毒丸**：跑 `curl -s http://<sr>:8081/config/<topic>-value` 及 `kafka-get-offsets.sh --bootstrap-server <brokers> --topic <dlq>`。判据：压缩主题兼容 `>= BACKWARD_TRANSITIVE`，DLQ 增量 `== 0`。动作：毒丸先旁路 DLQ 保槽位推进，DDL 走 Expand-and-Contract 回滚或双字段发版。
-- [ ] **4. 审计全量快照模式与 DBLog 信号表进度**：跑 `curl -s http://<connect>:8083/connectors/<name>/config | jq '{snap:.["snapshot.mode"], sig:.["signal.data.collection"]}'` 与 `psql -c "SELECT * FROM debezium_signal ORDER BY id DESC LIMIT 10;"`。判据：`> 100 GiB` 表禁用阻塞单线程快照，须走水印增量（`128 MiB` 片、`<= 5 s` 窗）。动作：中止卡死阻塞快照，切信号表主键分片无锁重刷。
-- [ ] **5. 核对 RocksDB 状态体积、TTL 与增量 CP 耗时**：跑 `curl -s http://<jm>:8081/jobs/<jid>/checkpoints | jq '.latest.completed | {id, duration, state_size}'` 及查 `execution.checkpointing.incremental`（Flink 1.x 旧键 `state.backend.incremental`）/ `ttl`。判据：大状态配 RocksDB + 增量 CP + 显式 TTL/Interval Join，`duration < 0.5 * checkpoint_interval`（`< 30 s`）。动作：无收敛时审无界 Regular Join 并限期加 TTL。
-- [ ] **6. 定位 RocksDB 堆外内存泄漏与本地盘 I/O**：跑 `kubectl exec <tm> -- sh -c "cat /sys/fs/cgroup/memory.current /sys/fs/cgroup/memory.max && iostat -xz 1 3"` 与 `jeprof --show_bytes --pdf /usr/bin/java /tmp/jeprof.*.heap`。判据：RSS `< 85%` 限额，挂本地 NVMe 且 `%util < 75%`、写延 `< 5 ms`。动作：glibc 碎片时切 `jemalloc`、开 `rocksdb.memory.managed: true`。
-- [ ] **7. 拆解 Alignment vs Async 耗时定界背压算子**：跑 `curl -s http://<jm>:8081/jobs/<jid>/checkpoints/details/<cpid> | jq '.tasks'` 及 PromQL `flink_taskmanager_job_task_backPressuredTimeMsPerSecond` 与 `flink_taskmanager_job_task_busyTimeMsPerSecond`。判据：稳态对齐 `< 2 s`，无持续 `> 5 min` 红区背压（`> 500 ms/s`）。动作：`alignment` 占 `> 70%` 锁定下游首个 `busy > 800` 瓶颈算子治慢 Sink 或热 Key；`async` 慢查对象存储限流。
-- [ ] **8. 启用自适应非对齐检查点与 Buffer Debloating**：跑 `curl -s http://<jm>:8081/jobs/<jid>/checkpoints/config`。判据：高背压作业配 `unaligned.enabled: true`、`aligned-checkpoint-timeout: 15 s`、`buffer-debloat.enabled: true`（`1 s`）且 `max_concurrent_checkpoints == 1`。动作：对齐连续超时立刻滚动开启该三联止血，再根治慢 Sink。
-- [ ] **9. 排查 Watermark 停滞与 Kafka 空闲分区冻结**：跑 PromQL `min by (operator_name) (flink_taskmanager_job_task_operator_currentInputWatermark)` 与子任务水位极差。判据：水位随壁钟推进，跨子任务差 `< 60 s`，零分区卡 `Long.MIN_VALUE`。动作：Source 补配 `WatermarkStrategy.withIdleness(Duration.ofSeconds(30))` 并查分区倾斜。
-- [ ] **10. 量化迟到丢数率并校验 Allowed Lateness 与侧流**：跑 PromQL `sum(rate(flink_taskmanager_job_task_operator_numLateRecordsDropped[5m])) / sum(rate(flink_taskmanager_job_task_operator_numRecordsIn[5m]))` 与 `kafka-consumer-groups.sh --describe --group <late-backfill>`。判据：裸丢 `== 0%`，进侧流比例 `< 0.05%` 且小时级清零。动作：按乱序分位把主水印调至 `30 s` 拐点，补齐 `Allowed Lateness` 与侧流。
-- [ ] **11. 审计 `KafkaSink` 2PC 超时、LSO 与幂等契约**：跑 `kafka-configs.sh --entity-type brokers --describe --all | grep transaction.max.timeout.ms` 与 `kafka-transactions.sh --list`。判据：`transaction.timeout.ms > T_cp_max + T_down`（`>= 900 s` 且 `<=` Broker 上限），前缀全局唯一，零长悬 `ONGOING` 卡 LSO。动作：长恢复链路迁主键版本幂等 Upsert；僵尸事务旋转前缀或 `--abort`。
+- [ ] **1. 核查 PostgreSQL 复制槽滞留与 `max_slot_wal_keep_size`**：跑 `psql -c "SELECT slot_name, active, wal_status, pg_size_pretty(pg_wal_lsn_diff(pg_current_wal_lsn(), restart_lsn)) AS wal FROM pg_replication_slots ORDER BY pg_wal_lsn_diff(pg_current_wal_lsn(), restart_lsn) DESC;"` 与 `SHOW max_slot_wal_keep_size;`。判据：`active = t`、`wal_status = 'reserved'`、`wal < 50 GiB`，上限非 -1（如 350 GB）。动作：孤儿槽立即 `pg_drop_replication_slot()` 并 `CHECKPOINT`；满盘严禁手删 `pg_wal`，先在线扩容卷再删槽。
+- [ ] **2. 排查低活跃库槽位停滞与巨型事务阻塞**：跑 `psql -c "SELECT pid, now()-xact_start AS dur, left(query,80) FROM pg_stat_activity WHERE state<>'idle' ORDER BY dur DESC LIMIT 10;"` 及查连接器 `heartbeat.interval.ms` 与 `lsn.flush.mode`。判据：零超 10 min 整表重排/大 DML；低活跃库已开心跳写表或 `connector_and_driver`。动作：分批重排大表并补齐心跳配置。
+- [ ] **3. 拦截破坏性 Schema 变更与反序列化异常载荷**：跑 `curl -s http://<sr>:8081/config/<topic>-value` 及 `kafka-get-offsets.sh --bootstrap-server <brokers> --topic <dlq>`。判据：压缩主题兼容 `>= BACKWARD_TRANSITIVE`，DLQ 增量 `== 0`。动作：异常载荷先旁路 DLQ 保槽位推进，DDL 走 Expand-and-Contract 回滚或双字段发版。
+- [ ] **4. 审计全量快照模式与 DBLog 信号表进度**：跑 `curl -s http://<connect>:8083/connectors/<name>/config | jq '{snap:.["snapshot.mode"], sig:.["signal.data.collection"]}'` 与 `psql -c "SELECT * FROM debezium_signal ORDER BY id DESC LIMIT 10;"`。判据：`> 100 GiB` 表禁用阻塞单线程快照，须走水印增量（128 MiB 片、`<= 5 s` 窗）。动作：中止卡死阻塞快照，切信号表主键分片无锁重刷。
+- [ ] **5. 核对 RocksDB 状态体积、TTL 与增量 CP 耗时**：跑 `curl -s http://<jm>:8081/jobs/<jid>/checkpoints | jq '.latest.completed | {id, duration, state_size}'` 及查 `execution.checkpointing.incremental`（Flink 1.x 旧键 `state.backend.incremental`）/ `ttl`。判据：大状态配 RocksDB + 增量 CP + 显式 TTL/Interval Join，`duration < 0.5 * checkpoint_interval`（< 30 s）。动作：无收敛时审无界 Regular Join 并限期加 TTL。
+- [ ] **6. 定位 RocksDB 堆外内存泄漏与本地盘 I/O**：跑 `kubectl exec <tm> -- sh -c "cat /sys/fs/cgroup/memory.current /sys/fs/cgroup/memory.max && iostat -xz 1 3"` 与 `jeprof --show_bytes --pdf /usr/bin/java /tmp/jeprof.*.heap`。判据：RSS < 85% 限额，挂本地 NVMe 且 `%util < 75%`、写延 < 5 ms。动作：glibc 碎片时切 `jemalloc`、开 `rocksdb.memory.managed: true`。
+- [ ] **7. 拆解 Alignment vs Async 耗时定界背压算子**：跑 `curl -s http://<jm>:8081/jobs/<jid>/checkpoints/details/<cpid> | jq '.tasks'` 及 PromQL `flink_taskmanager_job_task_backPressuredTimeMsPerSecond` 与 `flink_taskmanager_job_task_busyTimeMsPerSecond`。判据：稳态对齐 < 2 s，无持续 > 5 min 红区背压（`> 500 ms/s`）。动作：`alignment` 占 > 70% 锁定下游首个 `busy > 800` 瓶颈算子治慢 Sink 或热 Key；`async` 慢查对象存储限流。
+- [ ] **8. 启用自适应非对齐检查点与 Buffer Debloating**：跑 `curl -s http://<jm>:8081/jobs/<jid>/checkpoints/config`。判据：高背压作业配 `unaligned.enabled: true`、`aligned-checkpoint-timeout: 15 s`、`buffer-debloat.enabled: true`（1 s）且 `max_concurrent_checkpoints == 1`。动作：对齐连续超时立刻滚动开启该三联止血，再根治慢 Sink。
+- [ ] **9. 排查 Watermark 停滞与 Kafka 空闲分区冻结**：跑 PromQL `min by (operator_name) (flink_taskmanager_job_task_operator_currentInputWatermark)` 与子任务水位极差。判据：水位随壁钟推进，跨子任务差 < 60 s，零分区卡 `Long.MIN_VALUE`。动作：Source 补配 `WatermarkStrategy.withIdleness(Duration.ofSeconds(30))` 并查分区倾斜。
+- [ ] **10. 量化迟到丢数率并校验 Allowed Lateness 与侧流**：跑 PromQL `sum(rate(flink_taskmanager_job_task_operator_numLateRecordsDropped[5m])) / sum(rate(flink_taskmanager_job_task_operator_numRecordsIn[5m]))` 与 `kafka-consumer-groups.sh --describe --group <late-backfill>`。判据：裸丢 `== 0%`，进侧流比例 < 0.05% 且小时级清零。动作：按乱序分位把主水印调至 30 s 拐点，补齐 `Allowed Lateness` 与侧流。
+- [ ] **11. 审计 `KafkaSink` 2PC 超时、LSO 与幂等约定**：跑 `kafka-configs.sh --entity-type brokers --describe --all | grep transaction.max.timeout.ms` 与 `kafka-transactions.sh --list`。判据：`transaction.timeout.ms > T_cp_max + T_down`（`>= 900 s` 且 `<=` Broker 上限），前缀全局唯一，零长悬 `ONGOING` 卡 LSO。动作：长恢复链路迁主键版本幂等 Upsert；僵尸事务旋转前缀或 `--abort`。
 - [ ] **12. 执行 T+0/T+1 不可变对账与无锁定向回补**：核对 T+0 窗口校验和与 T+1 全量哈希报告，按 `SELECT count(*), sum(amount_cents) FROM sor_orders WHERE updated_at BETWEEN $t1 AND $t2` 对比派生表。判据：行数差 `== 0%`、金额差 `== 0`。动作：先锁根因（丢数/TTL/口径 Bug），再借 DBLog 信号表按差异主键无锁补数，或走 Kappa 新作业并行重放切换。
 
 ## 延伸阅读
 
-- [DATA-01｜存储引擎｜B+Tree 与 LSM-Tree 物理解剖：页分裂、WAL/fsync 持久性契约与写放大](./01-btree-lsm-wal.md) 与 [DATA-03｜存储引擎｜后台回收与尾延迟雪崩：RocksDB Compaction 写停顿、PostgreSQL XID 回卷与 InnoDB Purge](./03-compaction-gc-stall.md)：深入 RocksDB LSM 放大与长事务阻断 `Autovacuum` 机理。
-- [DATA-09｜共识与协调｜跨服务数据一致性：2PC 阻塞窗口、Transactional Outbox、Saga 补偿、幂等键与实时对账](./09-2pc-saga-outbox.md) 与 [DATA-15｜缓存与流存储｜缓存与数据库一致性：Cache-Aside 并发脏写、延迟双删盲区、CDC 异步失效与 Lease 租约护栏](./15-cache-db-consistency.md)：对照双写竞态、Outbox 与 CDC 异步缓存失效。
-- [DATA-16｜缓存与流存储｜分布式消息与流存储：Kafka ISR 水位与 Unclean 选主、页缓存污染、Rebalance 风暴与积压追赶](./16-kafka-pulsar-log-stream.md) 与 [DATA-19｜AI 数据底座｜数据湖仓与训练语料供给：Parquet/Lance 列式布局、Iceberg 小文件合并、百 TB Shuffle 与样本可复现](./19-lakehouse-training-data.md)：延伸 Kafka 分区内核与 Iceberg 湖仓冷回溯存储。
+- [DATA-01｜存储引擎｜B+Tree 与 LSM-Tree 物理解剖：页分裂、WAL/fsync 持久性约定与写放大](./01-btree-lsm-wal.md) 与 [DATA-03｜存储引擎｜后台回收与尾延迟雪崩：RocksDB Compaction 写停顿、PostgreSQL XID 回卷与 InnoDB Purge](./03-compaction-gc-stall.md)：深入 RocksDB LSM 放大与长事务阻断 `Autovacuum` 机理。
+- [DATA-09｜共识与协调｜跨服务数据一致性：2PC 阻塞窗口、Transactional Outbox、Saga 补偿、幂等键与实时对账](./09-2pc-saga-outbox.md) 与 [DATA-15｜缓存与流存储｜缓存与数据库一致性：Cache-Aside 并发脏写、延迟双删盲区、CDC 异步失效与 Lease 租约保护机制](./15-cache-db-consistency.md)：对照双写竞态、Outbox 与 CDC 异步缓存失效。
+- [DATA-16｜缓存与流存储｜分布式消息与流存储：Kafka ISR 水位与 Unclean 选主、页缓存污染、Rebalance 风暴与积压追赶](./16-kafka-pulsar-log-stream.md) 与 [DATA-19｜AI 数据基础设施｜数据湖仓与训练语料供给：Parquet/Lance 列式布局、Iceberg 小文件合并、百 TB Shuffle 与样本可复现](./19-lakehouse-training-data.md)：延伸 Kafka 分区内核与 Iceberg 湖仓冷回溯存储。
 - [DATA-21｜索引｜数据面排障 Runbook 总表与数据故障案例库](./21-data-runbook-index.md)、[DATA-22｜索引｜数据工程算术速查：七组公式、适用条件与复算脚本](./22-data-arithmetic.md) 与 [DATA-23｜共识与协调｜无主复制、仲裁幻觉与一致性谱系：Dynamo/Cassandra 读写修复、版本向量、线性一致与因果序](./23-leaderless-quorum-consistency.md)：速查全书 Runbook 与 DDIA 一致性谱系。
 
 ## 参考文献

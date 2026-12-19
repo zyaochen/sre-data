@@ -30,7 +30,7 @@
 <polyline points="460,360 728,360" fill="none" stroke="#8F959E" stroke-width="2"/>
 <polygon points="728,354 738,360 728,366" fill="#8F959E"/>
 <text x="730" y="392.6" font-size="13" fill="#1F2329" text-anchor="end">3. 返回 Hot-Miss，客户端休眠数毫秒重</text>
-<text x="730" y="412.6" font-size="13" fill="#1F2329" text-anchor="end">读免打穿 DB</text>
+<text x="730" y="412.6" font-size="13" fill="#1F2329" text-anchor="end">读免压垮 DB</text>
 <polyline points="740,421 472,421" fill="none" stroke="#8F959E" stroke-width="2" stroke-dasharray="6 4"/>
 <polygon points="472,415 462,421 472,427" fill="#8F959E"/>
 <text x="190" y="453.6" font-size="13" fill="#1F2329">4. SELECT 读到旧值 v=1（尚未回填缓</text>

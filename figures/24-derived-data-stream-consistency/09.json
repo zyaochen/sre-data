@@ -9,12 +9,18 @@
     "tone": "base",
     "children": [
       {
-        "label": "1. 源库 CDC 与 Schema 毒丸",
-        "sub": "复制槽与演化契约",
+        "label": "1. 源库 CDC 与 Schema 异常载荷",
+        "sub": "复制槽与演化约定",
         "tone": "risk",
         "children": [
-          { "label": "查 pg_replication_slots 滞留", "sub": "防槽位失活撑爆 WAL 盘" },
-          { "label": "查 Schema Registry 兼容阻断", "sub": "隔离破坏性改表与毒丸记录" }
+          {
+            "label": "查 pg_replication_slots 滞留",
+            "sub": "防槽位失活撑爆 WAL 盘"
+          },
+          {
+            "label": "查 Schema Registry 兼容阻断",
+            "sub": "隔离破坏性改表与异常载荷记录"
+          }
         ]
       },
       {
@@ -22,8 +28,14 @@
         "sub": "RocksDB 与本地盘",
         "tone": "contrast",
         "children": [
-          { "label": "核查 Join TTL 与增量 CP", "sub": "拦截无 TTL 状态滚雪球" },
-          { "label": "用 jeprof 查 RocksDB 内存", "sub": "切本地 SSD 并查 Block Cache" }
+          {
+            "label": "核查 Join TTL 与增量 CP",
+            "sub": "拦截无 TTL 状态滚雪球"
+          },
+          {
+            "label": "用 jeprof 查 RocksDB 内存",
+            "sub": "切本地 SSD 并查 Block Cache"
+          }
         ]
       },
       {
@@ -31,8 +43,14 @@
         "sub": "对齐屏障卡死",
         "tone": "main",
         "children": [
-          { "label": "核对 Alignment vs Async 耗时", "sub": "定位红区背压算子与热 Key" },
-          { "label": "启用非对齐 + Buffer Debloating", "sub": "压稳检查点并根治慢 Sink" }
+          {
+            "label": "核对 Alignment vs Async 耗时",
+            "sub": "定位红区背压算子与热 Key"
+          },
+          {
+            "label": "启用非对齐 + Buffer Debloating",
+            "sub": "压稳检查点并根治慢 Sink"
+          }
         ]
       },
       {
@@ -40,8 +58,14 @@
         "sub": "事件时间与 2PC 边界",
         "tone": "extra",
         "children": [
-          { "label": "排查空闲分区与侧流补算", "sub": "配 withIdleness 与 Allowed Lateness" },
-          { "label": "核对 tx.timeout 与幂等 Upsert", "sub": "跑 T+0/T+1 不可变审计对账" }
+          {
+            "label": "排查空闲分区与侧流补算",
+            "sub": "配 withIdleness 与 Allowed Lateness"
+          },
+          {
+            "label": "核对 tx.timeout 与幂等 Upsert",
+            "sub": "跑 T+0/T+1 不可变审计对账"
+          }
         ]
       }
     ]

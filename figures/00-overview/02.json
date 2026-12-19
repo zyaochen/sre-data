@@ -13,8 +13,14 @@
         "sub": "存储引擎与吞吐",
         "tone": "base",
         "children": [
-          { "label": "Compaction 与膨胀", "sub": "DATA-02 / DATA-03" },
-          { "label": "连接池满与慢 SQL", "sub": "DATA-04 熔断与限流" }
+          {
+            "label": "Compaction 与膨胀",
+            "sub": "DATA-02 / DATA-03"
+          },
+          {
+            "label": "连接池满与慢 SQL",
+            "sub": "DATA-04 熔断与限流"
+          }
         ]
       },
       {
@@ -22,8 +28,14 @@
         "sub": "共识与跨服务",
         "tone": "base",
         "children": [
-          { "label": "分区选主与时钟跃变", "sub": "DATA-06 / DATA-07" },
-          { "label": "etcd 满配额与丢单", "sub": "DATA-08 / DATA-09" }
+          {
+            "label": "分区选主与时钟跃变",
+            "sub": "DATA-06 / DATA-07"
+          },
+          {
+            "label": "etcd 满配额与丢单",
+            "sub": "DATA-08 / DATA-09"
+          }
         ]
       },
       {
@@ -31,17 +43,29 @@
         "sub": "数据库与多活",
         "tone": "base",
         "children": [
-          { "label": "主从雪崩与锁表 DDL", "sub": "DATA-10 / DATA-11" },
-          { "label": "跨区冲突与误删恢复", "sub": "DATA-05 / DATA-13" }
+          {
+            "label": "主从雪崩与锁表 DDL",
+            "sub": "DATA-10 / DATA-11"
+          },
+          {
+            "label": "跨区冲突与误删恢复",
+            "sub": "DATA-05 / DATA-13"
+          }
         ]
       },
       {
         "label": "缓存击穿 / AI 断粮",
-        "sub": "缓存流与 AI 底座",
+        "sub": "缓存流与 AI 基础设施",
         "tone": "risk",
         "children": [
-          { "label": "Redis 阻塞与流积压", "sub": "DATA-14 / DATA-16" },
-          { "label": "小文件与向量内存爆", "sub": "DATA-19 / DATA-20" }
+          {
+            "label": "Redis 阻塞与流积压",
+            "sub": "DATA-14 / DATA-16"
+          },
+          {
+            "label": "小文件与向量内存爆",
+            "sub": "DATA-19 / DATA-20"
+          }
         ]
       }
     ]

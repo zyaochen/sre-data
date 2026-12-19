@@ -33,7 +33,7 @@
 <text x="758.7" y="279" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">5,000 连接</text>
 <line x1="441.3" y1="293" x2="758.7" y2="293" stroke="#EFF0F1" stroke-width="1"/>
 <text x="441.3" y="317" font-size="14" fill="#646A73">主库连接</text>
-<text x="758.7" y="317" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">数千闲置兜底</text>
+<text x="758.7" y="317" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">数千闲置备用保障</text>
 <line x1="441.3" y1="331" x2="758.7" y2="331" stroke="#EFF0F1" stroke-width="1"/>
 <text x="441.3" y="355" font-size="14" fill="#646A73">调度损耗</text>
 <text x="758.7" y="355" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">占满连接上限</text>

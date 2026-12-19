@@ -18,7 +18,7 @@
 <polygon points="497.2,231 503.2,241 509.2,231" fill="#8F959E"/>
 <rect x="40" y="244" width="926.4" height="88" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="layer"/>
 <text x="60" y="284.8" font-size="18" fill="#646A73" font-weight="bold">单元应用服务</text>
-<text x="60" y="306.2" font-size="12" fill="#646A73">本区闭环</text>
+<text x="60" y="306.2" font-size="12" fill="#646A73">本区完整链路</text>
 <rect x="217.6" y="260" width="236.3" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
 <text x="335.7" y="283" font-size="14" fill="#1F2329" text-anchor="middle">无状态业务实例</text>
 <text x="335.7" y="303" font-size="12" fill="#646A73" text-anchor="middle">强制只连本单元库</text>
@@ -46,12 +46,12 @@
 <polygon points="497.2,463 503.2,473 509.2,463" fill="#8F959E"/>
 <rect x="40" y="476" width="926.4" height="88" rx="12" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1.5" data-role="layer"/>
 <text x="60" y="516.8" font-size="18" fill="#D46B08" font-weight="bold">复制与对账层</text>
-<text x="60" y="538.2" font-size="12" fill="#646A73">CDC 与兜底</text>
+<text x="60" y="538.2" font-size="12" fill="#646A73">CDC 与备用保障</text>
 <rect x="217.6" y="492" width="236.3" height="56" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="layer-chip"/>
 <text x="335.7" y="515" font-size="14" fill="#1F2329" text-anchor="middle">CDC 双向增量流</text>
 <text x="335.7" y="535" font-size="12" fill="#646A73" text-anchor="middle">ClusterID 防回环</text>
 <rect x="465.9" y="492" width="236.3" height="56" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="layer-chip"/>
-<text x="584" y="515" font-size="14" fill="#1F2329" text-anchor="middle">水位探针门禁</text>
+<text x="584" y="515" font-size="14" fill="#1F2329" text-anchor="middle">水位探针校验机制</text>
 <text x="584" y="535" font-size="12" fill="#646A73" text-anchor="middle">切流校验 RPO = 0</text>
 <rect x="714.1" y="492" width="236.3" height="56" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="layer-chip"/>
 <text x="832.3" y="515" font-size="14" fill="#1F2329" text-anchor="middle">准实时流式对账</text>

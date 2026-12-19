@@ -5,7 +5,7 @@
 <rect x="40" y="128" width="1120" height="46" rx="8" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1" data-role="callout"/>
 <rect x="40" y="128" width="4" height="46" rx="2" fill="#3370FF"/>
 <text x="60" y="155.9" font-size="14" fill="#245BDB" font-weight="bold">核心铁律：</text>
-<text x="148" y="155.9" font-size="14" fill="#1F2329">不具备单调令牌生成能力（如随机字符串锁值）或存储层不校验令牌的锁，只能做效率去重，不能做正确性护栏</text>
+<text x="148" y="155.9" font-size="14" fill="#1F2329">不具备单调令牌生成能力（如随机字符串锁值）或存储层不校验令牌的锁，只能做效率去重，不能做正确性保护机制</text>
 <rect x="40" y="198" width="179.2" height="208" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="step"/>
 <circle cx="195.2" cy="224" r="13" fill="#F5F6F7" stroke="#BBBFC4" stroke-width="2"/>
 <text x="195.2" y="228.5" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">1</text>

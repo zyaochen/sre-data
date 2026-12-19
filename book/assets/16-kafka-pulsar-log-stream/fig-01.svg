@@ -40,7 +40,7 @@
 <text x="832.3" y="387" font-size="12" fill="#646A73" text-anchor="middle">防历史回溯驱逐热写页</text>
 <rect x="40" y="428" width="926.4" height="88" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="layer"/>
 <text x="60" y="468.8" font-size="18" fill="#646A73" font-weight="bold">物理段与分层</text>
-<text x="60" y="490.2" font-size="12" fill="#646A73">持久化底座</text>
+<text x="60" y="490.2" font-size="12" fill="#646A73">持久化基础设施</text>
 <rect x="217.6" y="444" width="236.3" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
 <text x="335.7" y="467" font-size="14" fill="#1F2329" text-anchor="middle">1 GiB 顺序日志段</text>
 <text x="335.7" y="487" font-size="12" fill="#646A73" text-anchor="middle">稀疏索引 O(log N) 定位</text>

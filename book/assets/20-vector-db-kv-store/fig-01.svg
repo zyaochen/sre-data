@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 580" width="1200" height="580">
 <rect x="0" y="0" width="1200" height="580" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
-<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">向量检索与推理 KV 池共享内存、闪存与 RDMA 底座</text>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">向量检索与推理 KV 池共享内存、闪存与 RDMA 基础设施</text>
 <text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">从在线 RAG 召回到长上下文 Prefill 卸载，有状态内存池与 NVMe 随机 I/O 决定端到端首字延迟</text>
 <rect x="40" y="128" width="926.4" height="88" rx="12" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="layer"/>
 <text x="60" y="168.8" font-size="18" fill="#245BDB" font-weight="bold">推理与编排层</text>
@@ -12,7 +12,7 @@
 <text x="584.8" y="167" font-size="14" fill="#1F2329" text-anchor="middle">前缀块哈希</text>
 <text x="584.8" y="187" font-size="12" fill="#646A73" text-anchor="middle">256 tokens 链式寻址</text>
 <rect x="714.7" y="144" width="235.7" height="56" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="layer-chip"/>
-<text x="832.5" y="167" font-size="14" fill="#1F2329" text-anchor="middle">重算熔断护栏</text>
+<text x="832.5" y="167" font-size="14" fill="#1F2329" text-anchor="middle">重算熔断保护机制</text>
 <text x="832.5" y="187" font-size="12" fill="#646A73" text-anchor="middle">拉取慢于重算即回退</text>
 <rect x="40" y="228" width="926.4" height="88" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="layer"/>
 <text x="60" y="268.8" font-size="18" fill="#646A73" font-weight="bold">向量索引层</text>

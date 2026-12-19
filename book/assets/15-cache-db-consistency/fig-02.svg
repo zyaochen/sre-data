@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 484" width="1200" height="484">
 <rect x="0" y="0" width="1200" height="484" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
 <text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">四种朴素双写模式在并发与主从延迟下均有脏读窗口</text>
-<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">未引入 Lease 租约、单调版本号或 CDC 异步兜底前，单纯调整应用层代码顺序无法彻底消除竞态</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">未引入 Lease 租约、单调版本号或 CDC 异步备用保障前，单纯调整应用层代码顺序无法彻底消除竞态</text>
 <rect x="40" y="128" width="1120" height="292" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="table"/>
 <rect x="41" y="129" width="1118" height="43" rx="11" fill="#F5F6F7"/>
 <rect x="41" y="160" width="1118" height="12" fill="#F5F6F7"/>

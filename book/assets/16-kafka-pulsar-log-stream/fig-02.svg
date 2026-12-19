@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 546" width="1200" height="546">
 <rect x="0" y="0" width="1200" height="546" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
 <text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">RF=3 下须配齐 acks=all、min.insync=2 与禁脏选主才零丢数</text>
-<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">三副本（RF=3）集群在不同确认级别、最小同步副本数与选主策略下的 RPO 与可用性契约对比</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">三副本（RF=3）集群在不同确认级别、最小同步副本数与选主策略下的 RPO 与可用性约定对比</text>
 <rect x="40" y="128" width="1120" height="354" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="table"/>
 <rect x="41" y="129" width="1118" height="43" rx="11" fill="#F5F6F7"/>
 <rect x="41" y="160" width="1118" height="12" fill="#F5F6F7"/>

@@ -18,7 +18,7 @@
 <text x="258.2" y="155" font-size="14" fill="#1F2329" font-weight="bold">典型时钟误差界</text>
 <text x="482.3" y="155" font-size="14" fill="#1F2329" font-weight="bold">专有硬件依赖</text>
 <text x="678.2" y="155" font-size="14" fill="#1F2329" font-weight="bold">读写延迟代价</text>
-<text x="914.4" y="155" font-size="14" fill="#1F2329" font-weight="bold">越界保护护栏</text>
+<text x="914.4" y="155" font-size="14" fill="#1F2329" font-weight="bold">越界保护保护机制</text>
 <text x="58" y="196.9" font-size="14" fill="#1F2329">NTP + 墙上时钟</text>
 <text x="58" y="218.9" font-size="14" fill="#1F2329">LWW</text>
 <text x="258.2" y="196.9" font-size="14" fill="#D83931" font-weight="bold">10–100 ms（公网更</text>

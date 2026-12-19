@@ -40,7 +40,7 @@
 <text x="573.2" y="399" font-size="14" fill="#1F2329" text-anchor="middle">大租户独立片</text>
 <text x="573.2" y="419" font-size="12" fill="#646A73" text-anchor="middle">隔离头部热点流量</text>
 <rect x="706.9" y="376" width="243.5" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
-<text x="828.7" y="399" font-size="14" fill="#1F2329" text-anchor="middle">MDL 锁超时护栏</text>
+<text x="828.7" y="399" font-size="14" fill="#1F2329" text-anchor="middle">MDL 锁超时保护机制</text>
 <text x="828.7" y="419" font-size="12" fill="#646A73" text-anchor="middle">lock_timeout = 2 s</text>
 <polyline points="503.2,451 503.2,463" fill="none" stroke="#8F959E" stroke-width="1.5"/>
 <polygon points="497.2,463 503.2,473 509.2,463" fill="#8F959E"/>

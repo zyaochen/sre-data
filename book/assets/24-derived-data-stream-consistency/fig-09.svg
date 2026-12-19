@@ -10,8 +10,8 @@
 <polyline points="396.7,215 476.7,215" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
 <rect x="476.7" y="174.5" width="240" height="81" rx="8" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1" data-role="node"/>
 <text x="596.7" y="199.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">1. 源库 CDC 与 Schema</text>
-<text x="596.7" y="221.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">毒丸</text>
-<text x="596.7" y="241.2" font-size="12" fill="#646A73" text-anchor="middle">复制槽与演化契约</text>
+<text x="596.7" y="221.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">异常载荷</text>
+<text x="596.7" y="241.2" font-size="12" fill="#646A73" text-anchor="middle">复制槽与演化约定</text>
 <polyline points="716.7,215 796.7,215" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
 <polyline points="796.7,168.5 796.7,261.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
 <polyline points="796.7,168.5 876.7,168.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
@@ -23,7 +23,7 @@
 <rect x="876.7" y="221" width="240" height="81" rx="8" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="node"/>
 <text x="996.7" y="245.9" font-size="14" fill="#1F2329" text-anchor="middle">查 Schema Registry 兼</text>
 <text x="996.7" y="267.9" font-size="14" fill="#1F2329" text-anchor="middle">容阻断</text>
-<text x="996.7" y="287.7" font-size="12" fill="#646A73" text-anchor="middle">隔离破坏性改表与毒丸记录</text>
+<text x="996.7" y="287.7" font-size="12" fill="#646A73" text-anchor="middle">隔离破坏性改表与异常载荷记录</text>
 <polyline points="396.7,384.5 476.7,384.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
 <rect x="476.7" y="355" width="240" height="59" rx="8" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1" data-role="node"/>
 <text x="596.7" y="379.9" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">2. 状态膨胀与堆外 OOM</text>

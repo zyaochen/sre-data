@@ -47,7 +47,7 @@
 <text x="962" y="456.7" font-size="12" fill="#646A73" text-anchor="middle">跨可用区失联不得少于多数派</text>
 <polyline points="762.1,512.5 842.1,512.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
 <rect x="842.1" y="483" width="239.8" height="59" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="node"/>
-<text x="962" y="507.9" font-size="14" fill="#1F2329" text-anchor="middle">查候选从库延迟护栏</text>
+<text x="962" y="507.9" font-size="14" fill="#1F2329" text-anchor="middle">查候选从库延迟保护机制</text>
 <text x="962" y="527.7" font-size="12" fill="#646A73" text-anchor="middle">超阈值禁自动强切，转人工核定</text>
 <polyline points="402.1,619 482.1,619" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
 <rect x="482.1" y="589.5" width="200" height="59" rx="8" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1" data-role="node"/>

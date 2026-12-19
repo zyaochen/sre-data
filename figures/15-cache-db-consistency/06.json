@@ -7,38 +7,99 @@
     {
       "name": "事务源",
       "nodes": [
-        { "id": "db", "title": "MySQL 主库", "sub": "提交事务写 ROW Binlog", "tone": "main" }
+        {
+          "id": "db",
+          "title": "MySQL 主库",
+          "sub": "提交事务写 ROW Binlog",
+          "tone": "main"
+        }
       ]
     },
     {
       "name": "有序变更流",
       "nodes": [
-        { "id": "cdc", "title": "CDC 采集器", "sub": "解析主键路由至 Kafka", "tone": "base" },
-        { "id": "mq", "title": "Kafka 分区流", "sub": "按主键 Hash 单分区保序", "tone": "base" }
+        {
+          "id": "cdc",
+          "title": "CDC 采集器",
+          "sub": "解析主键路由至 Kafka",
+          "tone": "base"
+        },
+        {
+          "id": "mq",
+          "title": "Kafka 分区流",
+          "sub": "按主键 Hash 单分区保序",
+          "tone": "base"
+        }
       ]
     },
     {
       "name": "幂等失效与容错",
       "nodes": [
-        { "id": "inv", "title": "Invalidator 集群", "sub": "DEL 或 Lua CAS 校验版本", "tone": "good", "emph": true },
-        { "id": "dlq", "title": "重试与 DLQ", "sub": "3 次退避失败入死信队列", "tone": "risk" }
+        {
+          "id": "inv",
+          "title": "Invalidator 集群",
+          "sub": "DEL 或 Lua CAS 校验版本",
+          "tone": "good",
+          "emph": true
+        },
+        {
+          "id": "dlq",
+          "title": "重试与 DLQ",
+          "sub": "3 次退避失败入死信队列",
+          "tone": "risk"
+        }
       ]
     },
     {
-      "name": "缓存与闭环核验",
+      "name": "缓存与完整链路核验",
       "nodes": [
-        { "id": "redis", "title": "Redis 集群", "sub": "端到端失效 p99 < 50 ms", "tone": "good" },
-        { "id": "recon", "title": "5 分钟对账器", "sub": "抽样比对主库修复漂移", "tone": "contrast" }
+        {
+          "id": "redis",
+          "title": "Redis 集群",
+          "sub": "端到端失效 p99 < 50 ms",
+          "tone": "good"
+        },
+        {
+          "id": "recon",
+          "title": "5 分钟对账器",
+          "sub": "抽样比对主库修复漂移",
+          "tone": "contrast"
+        }
       ]
     }
   ],
   "edges": [
-    { "from": "db", "to": "cdc", "label": "Binlog" },
-    { "from": "cdc", "to": "mq" },
-    { "from": "mq", "to": "inv" },
-    { "from": "inv", "to": "redis", "label": "DEL" },
-    { "from": "inv", "to": "dlq", "label": "超时" },
-    { "from": "dlq", "to": "recon" },
-    { "from": "redis", "to": "recon", "dashed": true }
+    {
+      "from": "db",
+      "to": "cdc",
+      "label": "Binlog"
+    },
+    {
+      "from": "cdc",
+      "to": "mq"
+    },
+    {
+      "from": "mq",
+      "to": "inv"
+    },
+    {
+      "from": "inv",
+      "to": "redis",
+      "label": "DEL"
+    },
+    {
+      "from": "inv",
+      "to": "dlq",
+      "label": "超时"
+    },
+    {
+      "from": "dlq",
+      "to": "recon"
+    },
+    {
+      "from": "redis",
+      "to": "recon",
+      "dashed": true
+    }
   ]
 }
