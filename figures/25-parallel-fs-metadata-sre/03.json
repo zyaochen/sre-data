@@ -1,0 +1,39 @@
+{
+  "type": "bars",
+  "title": "单目录锁争用令 MDS 过载 33 倍，分片破瓶颈",
+  "subtitle": "100 万文件目录在 4,096 个 DataLoader 进程（需求 81,920 ops/s）下的全量 ls -l 遍历耗时（秒）对比",
+  "source": "来源：calc/25.py Model 1b（单目录只读上限 25,000 ops/s，混合 create/stat 锁召回后跌至 2,500 ops/s）",
+  "unit": " s",
+  "series": [
+    {
+      "name": "混合 create/stat 锁争用遍历耗时",
+      "tone": "risk"
+    },
+    {
+      "name": "纯只读 stat 遍历耗时",
+      "tone": "main"
+    }
+  ],
+  "rows": [
+    {
+      "label": "单目录单 MDS (混合过载 32.8x)",
+      "values": [400.0, 40.0]
+    },
+    {
+      "label": "4 MDT DNE 条带 (混合过载 9.3x)",
+      "values": [113.64, 11.36]
+    },
+    {
+      "label": "16 固定 Pin / DNE (混合过载 2.4x)",
+      "values": [29.41, 2.94]
+    },
+    {
+      "label": "64 桶哈希 × 16 MDS (只读 0.22x)",
+      "values": [27.17, 2.72]
+    }
+  ],
+  "ref": {
+    "value": 30,
+    "label": "运维遍历与任务启动容忍线 30 s"
+  }
+}

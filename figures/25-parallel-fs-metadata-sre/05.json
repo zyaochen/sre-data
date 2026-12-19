@@ -1,0 +1,28 @@
+{
+  "type": "bars",
+  "title": "2 TiB 检查点让三副本写过载，读带宽遭腰斩",
+  "subtitle": "4,096 卡集群（512 节点，DataLoader 稳态读 24 GB/s）在 30 s 与 60 s 目标窗口落盘 2 TiB 的同步 GPU 停顿（秒）",
+  "source": "来源：calc/25.py Model 3（共享池裸介质 120 GB/s，3FS 专用池 240 GB/s，本地 NVMe Burst Buffer 1,536 GB/s）",
+  "unit": " s",
+  "series": [
+    {
+      "name": "30 s 激进目标窗口同步停顿 (73.3 GB/s 需求)",
+      "tone": "risk"
+    },
+    {
+      "name": "60 s 缓释目标窗口同步停顿 (36.7 GB/s 需求)",
+      "tone": "contrast"
+    }
+  ],
+  "rows": [
+    { "label": "共享 3 副本无 QoS (读饥饿 50.8%)", "values": [72.98, 78.98] },
+    { "label": "共享非对齐 EC/RAID6 (读饥饿 42.1%)", "values": [61.81, 70.0] },
+    { "label": "对齐 RS(8+2) + QoS 预留读 (0% 饥饿)", "values": [36.0, 66.0] },
+    { "label": "3FS CRAQ + RDMA + Direct I/O (0% 饥饿)", "values": [30.54, 60.0] },
+    { "label": "本地 NVMe Burst Buffer + 异步 (0% 饥饿)", "values": [1.43, 1.43] }
+  ],
+  "ref": {
+    "value": 30,
+    "label": "30 s 同步检查点停顿目标线"
+  }
+}

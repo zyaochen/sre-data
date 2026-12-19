@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 552" width="1200" height="552">
+<rect x="0" y="0" width="1200" height="552" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">2 TiB 检查点让三副本写过载，读带宽遭腰斩</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">4,096 卡集群（512 节点，DataLoader 稳态读 24 GB/s）在 30 s 与 60 s 目标窗口落盘 2 TiB 的同步 GPU 停顿（秒）</text>
+<rect x="352.7" y="130" width="12" height="12" rx="3" fill="#F54A45"/>
+<text x="370.7" y="141" font-size="13" fill="#646A73">30 s 激进目标窗口同步停顿 (73.3 GB/s 需求)</text>
+<rect x="677.3" y="130" width="12" height="12" rx="3" fill="#FF8800"/>
+<text x="695.3" y="141" font-size="13" fill="#646A73">60 s 缓释目标窗口同步停顿 (36.7 GB/s 需求)</text>
+<text x="338.7" y="186.9" font-size="14" fill="#1F2329" text-anchor="end">共享 3 副本无 QoS (读饥饿 50.8%)</text>
+<rect x="352.7" y="160" width="807.3" height="20" rx="4" fill="#F2F3F5" data-role="track"/>
+<rect x="352.7" y="160" width="672.9" height="20" rx="4" fill="#F54A45" data-role="bar"/>
+<text x="1033.6" y="174.5" font-size="13" fill="#646A73">72.98 s</text>
+<rect x="352.7" y="184" width="807.3" height="20" rx="4" fill="#F2F3F5" data-role="track"/>
+<rect x="352.7" y="184" width="728.2" height="20" rx="4" fill="#FF8800" data-role="bar"/>
+<text x="1088.9" y="198.5" font-size="13" fill="#646A73">78.98 s</text>
+<text x="338.7" y="250.9" font-size="14" fill="#1F2329" text-anchor="end">共享非对齐 EC/RAID6 (读饥饿 42.1%)</text>
+<rect x="352.7" y="224" width="807.3" height="20" rx="4" fill="#F2F3F5" data-role="track"/>
+<rect x="352.7" y="224" width="569.9" height="20" rx="4" fill="#F54A45" data-role="bar"/>
+<text x="930.6" y="238.5" font-size="13" fill="#646A73">61.81 s</text>
+<rect x="352.7" y="248" width="807.3" height="20" rx="4" fill="#F2F3F5" data-role="track"/>
+<rect x="352.7" y="248" width="645.4" height="20" rx="4" fill="#FF8800" data-role="bar"/>
+<text x="1006.1" y="262.5" font-size="13" fill="#646A73">70 s</text>
+<text x="338.7" y="314.9" font-size="14" fill="#1F2329" text-anchor="end">对齐 RS(8+2) + QoS 预留读 (0% 饥饿)</text>
+<rect x="352.7" y="288" width="807.3" height="20" rx="4" fill="#F2F3F5" data-role="track"/>
+<rect x="352.7" y="288" width="331.9" height="20" rx="4" fill="#F54A45" data-role="bar"/>
+<text x="692.6" y="302.5" font-size="13" fill="#646A73">36 s</text>
+<rect x="352.7" y="312" width="807.3" height="20" rx="4" fill="#F2F3F5" data-role="track"/>
+<rect x="352.7" y="312" width="608.5" height="20" rx="4" fill="#FF8800" data-role="bar"/>
+<text x="969.2" y="326.5" font-size="13" fill="#646A73">66 s</text>
+<text x="338.7" y="378.9" font-size="14" fill="#1F2329" text-anchor="end">3FS CRAQ + RDMA + Direct I/O (0% 饥饿)</text>
+<rect x="352.7" y="352" width="807.3" height="20" rx="4" fill="#F2F3F5" data-role="track"/>
+<rect x="352.7" y="352" width="281.6" height="20" rx="4" fill="#F54A45" data-role="bar"/>
+<text x="642.3" y="366.5" font-size="13" fill="#646A73">30.54 s</text>
+<rect x="352.7" y="376" width="807.3" height="20" rx="4" fill="#F2F3F5" data-role="track"/>
+<rect x="352.7" y="376" width="553.2" height="20" rx="4" fill="#FF8800" data-role="bar"/>
+<text x="913.9" y="390.5" font-size="13" fill="#646A73">60 s</text>
+<text x="338.7" y="442.9" font-size="14" fill="#1F2329" text-anchor="end">本地 NVMe Burst Buffer + 异步 (0% 饥饿)</text>
+<rect x="352.7" y="416" width="807.3" height="20" rx="4" fill="#F2F3F5" data-role="track"/>
+<rect x="352.7" y="416" width="13.2" height="20" rx="4" fill="#F54A45" data-role="bar"/>
+<text x="373.9" y="430.5" font-size="13" fill="#646A73">1.43 s</text>
+<rect x="352.7" y="440" width="807.3" height="20" rx="4" fill="#F2F3F5" data-role="track"/>
+<rect x="352.7" y="440" width="13.2" height="20" rx="4" fill="#FF8800" data-role="bar"/>
+<text x="373.9" y="454.5" font-size="13" fill="#646A73">1.43 s</text>
+<line x1="629.3" y1="154" x2="629.3" y2="466" stroke="#8F959E" stroke-width="1.5" stroke-dasharray="6 4"/>
+<text x="629.3" y="484" font-size="12" fill="#646A73" text-anchor="middle">30 s 同步检查点停顿目标线</text>
+<text x="40" y="528" font-size="12" fill="#646A73" data-role="source">来源：calc/25.py Model 3（共享池裸介质 120 GB/s，3FS 专用池 240 GB/s，本地 NVMe Burst Buffer 1,536 GB/s）</text>
+</svg>

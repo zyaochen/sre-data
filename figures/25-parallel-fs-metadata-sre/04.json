@@ -1,0 +1,30 @@
+{
+  "type": "bars",
+  "title": "未打包 64 KiB 文件令集群带宽跌至 1.3%",
+  "subtitle": "100 GB/s 聚合 OST 集群（MDS 上限 80,000 RPC/s，单文件 4 次元数据 RPC）下不同文件粒度的实测有效吞吐",
+  "source": "来源：calc/25.py Model 2（NVMe OST 上限 800,000 IOPS；HDD OST 上限 40,000 IOPS，单次流读 1 MiB）",
+  "unit": " GB/s",
+  "series": [
+    {
+      "name": "NVMe OST 有效吞吐",
+      "tone": "main"
+    },
+    {
+      "name": "HDD OST 有效吞吐",
+      "tone": "contrast"
+    }
+  ],
+  "rows": [
+    { "label": "4 KiB 裸小文件 (元占 80%)", "values": [0.08, 0.08] },
+    { "label": "16 KiB 裸小文件 (元占 80%)", "values": [0.33, 0.33] },
+    { "label": "64 KiB 裸小文件 (元占 80%)", "values": [1.31, 1.31] },
+    { "label": "256 KiB 中小文件 (元占 80%)", "values": [5.24, 5.24] },
+    { "label": "4 MiB 迷你分片 (元占 50%)", "values": [83.89, 41.94] },
+    { "label": "64 MiB WebDataset (元占 5.9%)", "values": [100.0, 41.94] },
+    { "label": "256 MiB Parquet/TAR (元占 1.5%)", "values": [100.0, 41.94] }
+  ],
+  "ref": {
+    "value": 100,
+    "label": "集群聚合 OST 标称带宽 100 GB/s"
+  }
+}
