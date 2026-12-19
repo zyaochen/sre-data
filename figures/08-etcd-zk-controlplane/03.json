@@ -1,7 +1,7 @@
 {
   "type": "cycle",
   "title": "压缩仅释放内部空闲页，须逐台碎片整理才归还配额空间",
-  "subtitle": "etcd v3 处理 NOSPACE 只读锁死或预防性回收磁盘水位的标准五步运维闭环",
+  "subtitle": "etcd v3 处理 NOSPACE 只读锁死或预防性回收磁盘水位的标准五步运维流程",
   "center": "守住 < 8 GiB 配额红线",
   "steps": [
     {

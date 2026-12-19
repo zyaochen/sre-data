@@ -39,7 +39,7 @@
 <text x="1136" y="173.7" font-size="13" fill="#2EA121" font-weight="bold" text-anchor="middle">5</text>
 <text x="1000.8" y="183.5" font-size="18" fill="#1F2329" font-weight="bold">双连接原</text>
 <text x="1000.8" y="211.5" font-size="18" fill="#1F2329" font-weight="bold">子切换</text>
-<text x="1000.8" y="241.1" font-size="14" fill="#646A73">锁超时 3 s 安全护栏</text>
+<text x="1000.8" y="241.1" font-size="14" fill="#646A73">锁超时 3 s 安全保护</text>
 <text x="1000.8" y="263.1" font-size="14" fill="#646A73">原子 RENAME 瞬时</text>
 <text x="1000.8" y="285.1" font-size="14" fill="#646A73">换表</text>
 <polyline points="225.2,238.2 259.2,238.2" fill="none" stroke="#8F959E" stroke-width="2"/>

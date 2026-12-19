@@ -37,7 +37,7 @@
 <text x="960" y="385.7" font-size="12" fill="#646A73" text-anchor="middle">加盐副本 + 客户端 L1</text>
 <polyline points="420,477 500,477" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
 <rect x="500" y="447.5" width="200" height="59" rx="8" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1" data-role="node"/>
-<text x="600" y="472.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">源库被打穿雪崩</text>
+<text x="600" y="472.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">源库被压垮雪崩</text>
 <text x="600" y="492.2" font-size="12" fill="#646A73" text-anchor="middle">回源流量暴涨十倍</text>
 <polyline points="700,477 780,477" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
 <polyline points="780,441.5 780,512.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>

@@ -24,7 +24,7 @@
 <circle cx="352" cy="328" r="13" fill="#F5F6F7" stroke="#BBBFC4" stroke-width="2"/>
 <text x="352" y="332.5" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">4</text>
 <text x="60" y="342.3" font-size="18" fill="#1F2329" font-weight="bold">独立 KMS 密钥</text>
-<text x="60" y="371.9" font-size="14" fill="#646A73">生产密钥吊销不连坐</text>
+<text x="60" y="371.9" font-size="14" fill="#646A73">生产密钥吊销不连带受波及</text>
 <text x="60" y="393.9" font-size="14" fill="#646A73">阻断加密勒索锁死</text>
 <rect x="432" y="302" width="336" height="118" rx="12" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1.5" data-role="step"/>
 <circle cx="744" cy="328" r="13" fill="#FFF1E0" stroke="#FF8800" stroke-width="2"/>

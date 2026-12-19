@@ -52,7 +52,7 @@
 <polyline points="420,619 500,619" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
 <rect x="500" y="589.5" width="200" height="59" rx="8" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1" data-role="node"/>
 <text x="600" y="614.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">缓存击穿 / AI 断粮</text>
-<text x="600" y="634.2" font-size="12" fill="#646A73" text-anchor="middle">缓存流与 AI 底座</text>
+<text x="600" y="634.2" font-size="12" fill="#646A73" text-anchor="middle">缓存流与 AI 基础设施</text>
 <polyline points="700,619 780,619" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
 <polyline points="780,583.5 780,654.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
 <polyline points="780,583.5 860,583.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>

@@ -9,19 +9,37 @@
       "note": "客户端侧",
       "tone": "main",
       "items": [
-        { "label": "Cache-Aside 旁路读", "sub": "先更主库再删缓存" },
-        { "label": "写后强读路由主库", "sub": "规避主从复制延迟窗" },
-        { "label": "TTL 随机抖动退避", "sub": "10%–20% 抖动防同刻雪崩" }
+        {
+          "label": "Cache-Aside 旁路读",
+          "sub": "先更主库再删缓存"
+        },
+        {
+          "label": "写后强读路由主库",
+          "sub": "规避主从复制延迟窗"
+        },
+        {
+          "label": "TTL 随机抖动退避",
+          "sub": "10%–20% 抖动防同刻雪崩"
+        }
       ]
     },
     {
-      "name": "并发护栏层",
+      "name": "并发保护机制层",
       "note": "防旧值回填",
       "tone": "good",
       "items": [
-        { "label": "64-bit Lease 租约", "sub": "delete 即作废在途令牌" },
-        { "label": "10 s 租约节流", "sub": "Hot-Miss 退避抑制重复回源" },
-        { "label": "CAS 单调版本号", "sub": "仅 new_ver > old_ver 可写" }
+        {
+          "label": "64-bit Lease 租约",
+          "sub": "delete 即作废在途令牌"
+        },
+        {
+          "label": "10 s 租约节流",
+          "sub": "Hot-Miss 退避抑制重复回源"
+        },
+        {
+          "label": "CAS 单调版本号",
+          "sub": "仅 new_ver > old_ver 可写"
+        }
       ]
     },
     {
@@ -29,9 +47,18 @@
       "note": "最终一致",
       "tone": "base",
       "items": [
-        { "label": "Binlog 顺序捕获", "sub": "ROW 模式提取变更主键" },
-        { "label": "主键哈希有序流", "sub": "同 Key 路由同 Kafka 分区" },
-        { "label": "退避重试与 DLQ", "sub": "3 次失败落死信防阻塞" }
+        {
+          "label": "Binlog 顺序捕获",
+          "sub": "ROW 模式提取变更主键"
+        },
+        {
+          "label": "主键哈希有序流",
+          "sub": "同 Key 路由同 Kafka 分区"
+        },
+        {
+          "label": "退避重试与 DLQ",
+          "sub": "3 次失败落死信防阻塞"
+        }
       ]
     },
     {
@@ -39,9 +66,18 @@
       "note": "唯一数据源",
       "tone": "base",
       "items": [
-        { "label": "事务 WAL 提交", "sub": "InnoDB / PG 持久化落盘" },
-        { "label": "GTID 主从复制", "sub": "监控复制延迟 < 500 ms" },
-        { "label": "5 分钟准实时对账", "sub": "比对差异并闭环清理漂移" }
+        {
+          "label": "事务 WAL 提交",
+          "sub": "InnoDB / PG 持久化落盘"
+        },
+        {
+          "label": "GTID 主从复制",
+          "sub": "监控复制延迟 < 500 ms"
+        },
+        {
+          "label": "5 分钟准实时对账",
+          "sub": "比对差异并完整链路清理漂移"
+        }
       ]
     }
   ],

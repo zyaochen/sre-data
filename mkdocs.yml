@@ -2,7 +2,7 @@
 # Local preview: pip install -r docs-site/requirements.txt && mkdocs serve
 site_name: SRE-Data
 site_url: https://zyaochen.github.io/sre-data/
-site_description: SRE 的有状态数据工程体系：从单机存储引擎（B+Tree/LSM、MVCC、Compaction/Vacuum、连接池、PITR）、多数派共识与无主复制一致性谱系（Raft、Dynamo/Cassandra、TrueTime/Fencing、etcd、Outbox/Saga）、主从高可用与分布式数据库多活、高并发缓存与消息流/派生数据（Redis、Kafka、Flink/CDC、ClickHouse/ES），讲到 AI 数据底座的对象存储纠删码、数据湖仓与向量/KV 存储池。24 篇，附排障清单与复算脚本。
+site_description: SRE 的有状态数据工程体系：从单机存储引擎（B+Tree/LSM、MVCC、Compaction/Vacuum、连接池、PITR）、多数派共识与无主复制一致性谱系（Raft、Dynamo/Cassandra、TrueTime/Fencing、etcd、Outbox/Saga）、主从高可用与分布式数据库多活、高并发缓存与消息流/派生数据（Redis、Kafka、Flink/CDC、ClickHouse/ES），讲到 AI 数据基础设施的对象存储纠删码、数据湖仓与向量/KV 存储池。24 篇，附排障清单与复算脚本。
 repo_url: https://github.com/zyaochen/sre-data
 repo_name: zyaochen/sre-data
 edit_uri: blob/main/book/
@@ -80,7 +80,7 @@ extra:
     共识与协调: 共识与协调层 · Raft 法定人数、时钟租约、etcd 控制面与跨服务一致性
     数据库与多活: 数据库与多活层 · 主从切换、在线分片 DDL、分布式 SQL 与异地多活对账
     缓存与流存储: 缓存与流存储层 · Redis 异常、缓存一致性、Kafka 流存储与列式检索运维
-    AI 数据底座: AI 数据底座层 · 对象存储纠删码、湖仓语料供给与向量检索/分布式 KV 池
+    AI 数据基础设施: AI 数据基础设施层 · 对象存储纠删码、湖仓语料供给与向量检索/分布式 KV 池
     索引: 索引 · 数据面排障清单总表、数据故障案例库与数据算术速查
   social:
     - icon: fontawesome/brands/github

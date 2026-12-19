@@ -19,7 +19,7 @@
 <text x="60" y="355" font-size="14" fill="#646A73">常见死穴</text>
 <text x="377.3" y="355" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">无节流冲垮读 p99</text>
 <line x1="60" y1="369" x2="377.3" y2="369" stroke="#EFF0F1" stroke-width="1"/>
-<text x="60" y="393" font-size="14" fill="#646A73">护栏参数</text>
+<text x="60" y="393" font-size="14" fill="#646A73">保护机制参数</text>
 <text x="377.3" y="393" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">rate_limiter 限流</text>
 <rect x="421.3" y="128" width="357.3" height="295" rx="12" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1.5" data-role="card"/>
 <circle cx="452.3" cy="157" r="11" fill="#FFFFFF" stroke="#BBBFC4" stroke-width="2" data-role="card-id"/>
@@ -38,7 +38,7 @@
 <text x="441.3" y="355" font-size="14" fill="#646A73">常见死穴</text>
 <text x="758.7" y="355" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">限速低与孤儿槽</text>
 <line x1="441.3" y1="369" x2="758.7" y2="369" stroke="#EFF0F1" stroke-width="1"/>
-<text x="441.3" y="393" font-size="14" fill="#646A73">护栏参数</text>
+<text x="441.3" y="393" font-size="14" fill="#646A73">保护机制参数</text>
 <text x="758.7" y="393" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">cost_limit=2000</text>
 <rect x="802.7" y="128" width="357.3" height="295" rx="12" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1.5" data-role="card"/>
 <circle cx="833.7" cy="157" r="11" fill="#FFFFFF" stroke="#BBBFC4" stroke-width="2" data-role="card-id"/>
@@ -57,7 +57,7 @@
 <text x="822.7" y="355" font-size="14" fill="#646A73">常见死穴</text>
 <text x="1140" y="355" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">长读视图堵 Purge</text>
 <line x1="822.7" y1="369" x2="1140" y2="369" stroke="#EFF0F1" stroke-width="1"/>
-<text x="822.7" y="393" font-size="14" fill="#646A73">护栏参数</text>
+<text x="822.7" y="393" font-size="14" fill="#646A73">保护机制参数</text>
 <text x="1140" y="393" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">purge_threads=4</text>
 <text x="40" y="463" font-size="12" fill="#646A73" data-role="source">来源：RocksDB 9.x、PostgreSQL 17 与 MySQL 8.0 官方运维手册</text>
 </svg>

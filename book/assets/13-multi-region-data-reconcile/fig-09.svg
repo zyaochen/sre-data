@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 748" width="1200" height="748">
 <rect x="0" y="0" width="1200" height="748" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
-<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">异地多活异常按路由跑偏、复制积压、冲突漂移、逃逸护栏四路排障</text>
-<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">先拦跨区穿回与双主脑裂，再压 CDC 复制水位，最后用准实时对账闭环存量差异</text>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">异地多活异常按路由跑偏、复制积压、冲突漂移、逃逸保护机制四路排障</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">先拦跨区穿回与双主脑裂，再压 CDC 复制水位，最后用准实时对账完整链路存量差异</text>
 <rect x="140" y="376.5" width="200" height="59" rx="8" fill="#E1EAFF" stroke="#3370FF" stroke-width="2" data-role="node"/>
 <text x="240" y="401.4" font-size="14" fill="#245BDB" font-weight="bold" text-anchor="middle">异地多活数据面异常</text>
 <text x="240" y="421.2" font-size="12" fill="#646A73" text-anchor="middle">12 项量化检查单</text>
@@ -24,12 +24,12 @@
 <polyline points="420,335 500,335" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
 <rect x="500" y="305.5" width="200" height="59" rx="8" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1" data-role="node"/>
 <text x="600" y="330.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">CDC 复制积压</text>
-<text x="600" y="350.2" font-size="12" fill="#646A73" text-anchor="middle">切流门禁红灯</text>
+<text x="600" y="350.2" font-size="12" fill="#646A73" text-anchor="middle">切流校验机制红灯</text>
 <polyline points="700,335 780,335" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
 <polyline points="780,299.5 780,370.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
 <polyline points="780,299.5 860,299.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
 <rect x="860" y="270" width="200" height="59" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="node"/>
-<text x="960" y="294.9" font-size="14" fill="#1F2329" text-anchor="middle">延迟破 5 s 护栏</text>
+<text x="960" y="294.9" font-size="14" fill="#1F2329" text-anchor="middle">延迟破 5 s 保护机制</text>
 <text x="960" y="314.7" font-size="12" fill="#646A73" text-anchor="middle">熔断计划切流 + 并行回放</text>
 <polyline points="780,370.5 860,370.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
 <rect x="860" y="341" width="200" height="59" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="node"/>

@@ -45,6 +45,6 @@
 <line x1="311.1" y1="310" x2="311.1" y2="350" stroke="#8F959E" stroke-width="1.5" stroke-dasharray="6 4"/>
 <line x1="311.1" y1="374" x2="311.1" y2="414" stroke="#8F959E" stroke-width="1.5" stroke-dasharray="6 4"/>
 <line x1="311.1" y1="462" x2="311.1" y2="466" stroke="#8F959E" stroke-width="1.5" stroke-dasharray="6 4"/>
-<text x="311.1" y="484" font-size="12" fill="#646A73" text-anchor="middle">max_slot_wal_keep_size 护栏 350 GiB</text>
-<text x="40" y="528" font-size="12" fill="#646A73" data-role="source">来源：calc/24.py Model 1（max_slot_wal_keep_size 护栏 350 GiB，水印切片 128 MiB / 2.00 s）</text>
+<text x="311.1" y="484" font-size="12" fill="#646A73" text-anchor="middle">max_slot_wal_keep_size 保护机制 350 GiB</text>
+<text x="40" y="528" font-size="12" fill="#646A73" data-role="source">来源：calc/24.py Model 1（max_slot_wal_keep_size 保护机制 350 GiB，水印切片 128 MiB / 2.00 s）</text>
 </svg>

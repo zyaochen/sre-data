@@ -2,18 +2,57 @@
   "type": "bars",
   "title": "非交错全量快照撑爆主库 WAL 盘，水印增量把滞留压至 0.16 GiB",
   "subtitle": "1.2 TiB 源表在主库 80 MiB/s 与 200 MiB/s WAL 写入速率下的 PostgreSQL 复制槽滞留量（WAL 盘 500 GiB）",
-  "source": "来源：calc/24.py Model 1（max_slot_wal_keep_size 护栏 350 GiB，水印切片 128 MiB / 2.00 s）",
+  "source": "来源：calc/24.py Model 1（max_slot_wal_keep_size 保护机制 350 GiB，水印切片 128 MiB / 2.00 s）",
   "unit": " GiB",
   "series": [
-    { "name": "主库 WAL 80 MiB/s", "tone": "main" },
-    { "name": "主库 WAL 200 MiB/s", "tone": "risk" }
+    {
+      "name": "主库 WAL 80 MiB/s",
+      "tone": "main"
+    },
+    {
+      "name": "主库 WAL 200 MiB/s",
+      "tone": "risk"
+    }
   ],
   "rows": [
-    { "label": "单线程全量快照 (5.83 h)", "values": [1638.4, 4096.0] },
-    { "label": "4 并发非交错 (1.75 h)", "values": [491.52, 1228.8] },
-    { "label": "8 并发非交错 (1.09 h)", "values": [307.2, 768.0] },
-    { "label": "16 并发非交错 (0.83 h)", "values": [234.06, 585.14] },
-    { "label": "DBLog 水印增量 (2.0 s/片)", "values": [0.16, 0.39] }
+    {
+      "label": "单线程全量快照 (5.83 h)",
+      "values": [
+        1638.4,
+        4096.0
+      ]
+    },
+    {
+      "label": "4 并发非交错 (1.75 h)",
+      "values": [
+        491.52,
+        1228.8
+      ]
+    },
+    {
+      "label": "8 并发非交错 (1.09 h)",
+      "values": [
+        307.2,
+        768.0
+      ]
+    },
+    {
+      "label": "16 并发非交错 (0.83 h)",
+      "values": [
+        234.06,
+        585.14
+      ]
+    },
+    {
+      "label": "DBLog 水印增量 (2.0 s/片)",
+      "values": [
+        0.16,
+        0.39
+      ]
+    }
   ],
-  "ref": { "value": 350, "label": "max_slot_wal_keep_size 护栏 350 GiB" }
+  "ref": {
+    "value": 350,
+    "label": "max_slot_wal_keep_size 保护机制 350 GiB"
+  }
 }

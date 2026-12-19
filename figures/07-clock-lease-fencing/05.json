@@ -8,13 +8,13 @@
       "label": "1000 ms 租约 (200 ppm, RTT 2 ms, GC 50 ms)",
       "value": 947.6,
       "tone": "good",
-      "note": "漂移护栏 0.40 ms，同城低停顿稳态"
+      "note": "漂移保护机制 0.40 ms，同城低停顿稳态"
     },
     {
       "label": "1000 ms 租约 (500 ppm, RTT 10 ms, GC 200 ms)",
       "value": 789.0,
       "tone": "good",
-      "note": "漂移护栏 1.00 ms，常规生产安全配置"
+      "note": "漂移保护机制 1.00 ms，常规生产安全配置"
     },
     {
       "label": "1000 ms 租约 (500 ppm, RTT 50 ms, GC 500 ms)",

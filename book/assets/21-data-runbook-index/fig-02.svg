@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 439" width="1200" height="439">
 <rect x="0" y="0" width="1200" height="439" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
-<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">高危排障动作会引爆脑裂或永久丢数，须严守只读与隔离护栏</text>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">高危排障动作会引爆脑裂或永久丢数，须严守只读与隔离保护机制</text>
 <text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">对比四类典型有状态值班误操作与零丢数标准处置动作</text>
 <rect x="40" y="128" width="548" height="247" rx="12" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1.5" data-role="card"/>
 <rect x="457" y="148" width="111" height="24" rx="12" fill="#F5F6F7" stroke="#DEE0E3" stroke-width="1" data-role="pill"/>

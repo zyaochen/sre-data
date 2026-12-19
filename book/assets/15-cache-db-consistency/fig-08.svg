@@ -14,7 +14,7 @@
 <text x="377.3" y="290" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">写 DB + 1 次 DEL</text>
 <line x1="60" y1="304" x2="377.3" y2="304" stroke="#EFF0F1" stroke-width="1"/>
 <text x="60" y="328" font-size="14" fill="#646A73">延迟窗</text>
-<text x="377.3" y="328" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">＜ 10 ms 租约护栏</text>
+<text x="377.3" y="328" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">＜ 10 ms 租约保护机制</text>
 <line x1="60" y1="342" x2="377.3" y2="342" stroke="#EFF0F1" stroke-width="1"/>
 <text x="60" y="366" font-size="14" fill="#646A73">防乱序</text>
 <text x="377.3" y="366" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="end">64-bit 令牌作废</text>

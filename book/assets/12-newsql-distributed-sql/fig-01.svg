@@ -46,7 +46,7 @@
 <polygon points="497.2,463 503.2,473 509.2,463" fill="#8F959E"/>
 <rect x="40" y="476" width="926.4" height="88" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="layer"/>
 <text x="60" y="516.8" font-size="18" fill="#646A73" font-weight="bold">本地存储层</text>
-<text x="60" y="538.2" font-size="12" fill="#646A73">有序 KV 底座</text>
+<text x="60" y="538.2" font-size="12" fill="#646A73">有序 KV 基础设施</text>
 <rect x="234.8" y="492" width="230.5" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
 <text x="350" y="515" font-size="14" fill="#1F2329" text-anchor="middle">LSM-Tree 引擎</text>
 <text x="350" y="535" font-size="12" fill="#646A73" text-anchor="middle">RocksDB / Pebble</text>

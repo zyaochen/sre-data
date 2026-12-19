@@ -5,7 +5,7 @@
 <rect x="40" y="128" width="1120" height="46" rx="8" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1" data-role="callout"/>
 <rect x="40" y="128" width="4" height="46" rx="2" fill="#3370FF"/>
 <text x="60" y="155.9" font-size="14" fill="#245BDB" font-weight="bold">选型铁律：</text>
-<text x="148" y="155.9" font-size="14" fill="#1F2329">光速无法绕过，高并发多活只能把用户的读写归属锚定在同一个本地单元闭环完成</text>
+<text x="148" y="155.9" font-size="14" fill="#1F2329">光速无法绕过，高并发多活只能把用户的读写归属锚定在同一个本地单元完整链路完成</text>
 <rect x="40" y="198" width="357.3" height="335" rx="12" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1.5" data-role="card"/>
 <circle cx="71" cy="227" r="11" fill="#FFFFFF" stroke="#BBBFC4" stroke-width="2" data-role="card-id"/>
 <text x="71" y="232" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">①</text>
@@ -51,8 +51,8 @@
 <circle cx="833.7" cy="227" r="11" fill="#FFFFFF" stroke="#3370FF" stroke-width="2" data-role="card-id"/>
 <text x="833.7" y="232" font-size="13" fill="#245BDB" font-weight="bold" text-anchor="middle">③</text>
 <text x="852.7" y="238.5" font-size="20" fill="#245BDB" font-weight="bold" data-role="card-title">✓ 异地单元化多活</text>
-<rect x="852.7" y="251" width="133.2" height="24" rx="12" fill="#E1EAFF" stroke="#82A7FC" stroke-width="1" data-role="pill"/>
-<text x="919.3" y="267.2" font-size="12" fill="#245BDB" text-anchor="middle" data-role="pill">本单元 ＜ 2 ms 闭环</text>
+<rect x="852.7" y="251" width="158.7" height="24" rx="12" fill="#E1EAFF" stroke="#82A7FC" stroke-width="1" data-role="pill"/>
+<text x="932" y="267.2" font-size="12" fill="#245BDB" text-anchor="middle" data-role="pill">本单元 ＜ 2 ms 完整链路</text>
 <text x="852.7" y="293.6" font-size="13" fill="#646A73">按 uid 分片本地独占写 + CDC</text>
 <line x1="822.7" y1="315" x2="1140" y2="315" stroke="#EFF0F1" stroke-width="1"/>
 <text x="822.7" y="349" font-size="14" fill="#646A73">写时延</text>

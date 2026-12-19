@@ -10,9 +10,18 @@
       "note": "水平扩缩容",
       "tone": "main",
       "items": [
-        { "label": "语法解析与鉴权", "sub": "兼容 PG / MySQL 协议" },
-        { "label": "代价优化器 CBO", "sub": "选索引或列存下推" },
-        { "label": "分片路由缓存", "sub": "Region / Range 寻址" }
+        {
+          "label": "语法解析与鉴权",
+          "sub": "兼容 PG / MySQL 协议"
+        },
+        {
+          "label": "代价优化器 CBO",
+          "sub": "选索引或列存下推"
+        },
+        {
+          "label": "分片路由缓存",
+          "sub": "Region / Range 寻址"
+        }
       ]
     },
     {
@@ -20,9 +29,18 @@
       "note": "MVCC + 2PC",
       "tone": "contrast",
       "items": [
-        { "label": "两阶段提交协调", "sub": "Percolator / 并行提交" },
-        { "label": "混合与中心授时", "sub": "TrueTime / TSO / HLC" },
-        { "label": "锁探测与清理", "sub": "ResolveLock 防阻塞" }
+        {
+          "label": "两阶段提交协调",
+          "sub": "Percolator / 并行提交"
+        },
+        {
+          "label": "混合与中心授时",
+          "sub": "TrueTime / TSO / HLC"
+        },
+        {
+          "label": "锁探测与清理",
+          "sub": "ResolveLock 防阻塞"
+        }
       ]
     },
     {
@@ -30,19 +48,37 @@
       "note": "Multi-Raft",
       "tone": "base",
       "items": [
-        { "label": "动态范围分片", "sub": "256 MiB / 512 MiB 分裂" },
-        { "label": "多数派日志复制", "sub": "3 副本或 5 副本跨区" },
-        { "label": "全局放置调度器", "sub": "PD 均衡容量与热点" }
+        {
+          "label": "动态范围分片",
+          "sub": "256 MiB / 512 MiB 分裂"
+        },
+        {
+          "label": "多数派日志复制",
+          "sub": "3 副本或 5 副本跨区"
+        },
+        {
+          "label": "全局放置调度器",
+          "sub": "PD 均衡容量与热点"
+        }
       ]
     },
     {
       "name": "本地存储层",
-      "note": "有序 KV 底座",
+      "note": "有序 KV 基础设施",
       "tone": "base",
       "items": [
-        { "label": "LSM-Tree 引擎", "sub": "RocksDB / Pebble" },
-        { "label": "多列族物理隔离", "sub": "Lock / Data / Write" },
-        { "label": "异构列存副本", "sub": "TiFlash DeltaTree" }
+        {
+          "label": "LSM-Tree 引擎",
+          "sub": "RocksDB / Pebble"
+        },
+        {
+          "label": "多列族物理隔离",
+          "sub": "Lock / Data / Write"
+        },
+        {
+          "label": "异构列存副本",
+          "sub": "TiFlash DeltaTree"
+        }
       ]
     }
   ],

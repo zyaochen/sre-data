@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 457" width="1200" height="457">
 <rect x="0" y="0" width="1200" height="457" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
 <text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">不对称分区 A 通 B、B 通 C、A 断 C 会触发连环抢主活锁</text>
-<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">A 与 C 断连却都能经桥接节点 B 凑够 2/3 多数派，未加租约护栏时会乒乓抢夺主权</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">A 与 C 断连却都能经桥接节点 B 凑够 2/3 多数派，未加租约保护机制时会乒乓抢夺主权</text>
 <text x="180" y="143" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">桥接拓扑故障</text>
 <text x="600" y="143" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">乒乓抢主活锁</text>
-<text x="1020" y="143" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">破局护栏机制</text>
+<text x="1020" y="143" font-size="13" fill="#646A73" font-weight="bold" text-anchor="middle">破局保护机制机制</text>
 <polyline points="294,190.5 427.7,190.5 427.7,233 476,233" fill="none" stroke="#8F959E" stroke-width="2"/>
 <polygon points="476,227 486,233 476,239" fill="#8F959E"/>
 <polyline points="294,275.5 346.3,275.5 346.3,233 476,233" fill="none" stroke="#8F959E" stroke-width="2"/>

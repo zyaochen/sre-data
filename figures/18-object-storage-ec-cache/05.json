@@ -1,6 +1,6 @@
 {
   "type": "graph",
-  "title": "4096 卡齐写同一前缀撞穿 3500 PUT/s，哈希散列扩出百倍吞吐",
+  "title": "4096 卡齐写同一前缀超出 3500 PUT/s，哈希散列扩出百倍吞吐",
   "subtitle": "对象存储按字典序切分元数据索引分区，单前缀热点触发 503 SlowDown，首层加 2 位十六进制盐值可线性扩展",
   "stages": [
     {
@@ -52,10 +52,26 @@
     }
   ],
   "edges": [
-    { "from": "ranks", "to": "hot", "label": "反模式直写" },
-    { "from": "hot", "to": "single_p", "label": "503 SlowDown" },
-    { "from": "ranks", "to": "hashed", "label": "哈希打散路径" },
-    { "from": "hashed", "to": "multi_p", "label": "每桶仅 16 PUT/s" }
+    {
+      "from": "ranks",
+      "to": "hot",
+      "label": "反模式直写"
+    },
+    {
+      "from": "hot",
+      "to": "single_p",
+      "label": "503 SlowDown"
+    },
+    {
+      "from": "ranks",
+      "to": "hashed",
+      "label": "哈希打散路径"
+    },
+    {
+      "from": "hashed",
+      "to": "multi_p",
+      "label": "每桶仅 16 PUT/s"
+    }
   ],
   "callout": {
     "label": "配对优化",
