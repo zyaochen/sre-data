@@ -1,0 +1,26 @@
+{
+  "type": "sequence",
+  "title": "零停机跨代切流靠 PAUSE、位点对齐、序列同步与反向订阅四步收口",
+  "subtitle": "4.5 s 冻结窗口内完成读写阻断、尾部 LSN 追平、Sequence 推进、流量切换与防回滚反向复制建链",
+  "source": "来源：PostgreSQL 17 Logical Replication、GitLab physical2logical 与 PgBouncer PAUSE 实践整理",
+  "actors": [
+    { "name": "应用与 PgBouncer", "sub": "连接池控制面", "tone": "main" },
+    { "name": "旧版本主库 (PG 14)", "sub": "Publisher / 原主" },
+    { "name": "逻辑复制槽与并行流", "sub": "Slot + 4 路 Apply", "tone": "contrast" },
+    { "name": "新版本主库 (PG 17)", "sub": "Subscriber / 新主", "tone": "good" }
+  ],
+  "sections": [
+    { "at": 0, "label": "阶段 A · 在线追平与预热（零停机）：physical2logical 转换、4 路并行追平、ANALYZE 与影子流量校验" },
+    { "at": 3, "label": "阶段 B · 4.5 s 冻结切流与反向保险（RPO = 0）：阻断写入、排空 LSN、同步 Sequence 并启动反向订阅" }
+  ],
+  "messages": [
+    { "from": "旧版本主库 (PG 14)", "to": "逻辑复制槽与并行流", "text": "创建逻辑槽并按精确 LSN 切入新主" },
+    { "from": "逻辑复制槽与并行流", "to": "新版本主库 (PG 17)", "text": "4 路并行 Apply 追平至延迟 < 50 ms" },
+    { "from": "应用与 PgBouncer", "to": "新版本主库 (PG 17)", "text": "预跑 ANALYZE 并回放只读影子查询" },
+    { "from": "应用与 PgBouncer", "to": "旧版本主库 (PG 14)", "text": "PgBouncer PAUSE + 旧主设 default_transaction_read_only" },
+    { "from": "逻辑复制槽与并行流", "to": "新版本主库 (PG 17)", "text": "确认 confirmed_flush_lsn == 旧主终态 LSN（1.5 s）" },
+    { "from": "应用与 PgBouncer", "to": "新版本主库 (PG 17)", "text": "批量执行 Sequence setval() 防主键冲突（1.2 s）" },
+    { "from": "新版本主库 (PG 17)", "to": "应用与 PgBouncer", "text": "解除只读、改池指向并 RESUME 放行流量（1.8 s）", "reply": true },
+    { "from": "新版本主库 (PG 17)", "to": "旧版本主库 (PG 14)", "text": "立即拉起反向逻辑订阅（确保 T+30 min 8 s 无损回退）" }
+  ]
+}

@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 484" width="1200" height="484">
+<rect x="0" y="0" width="1200" height="484" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">按需独立配置 IOPS 的 gp3 比超配 gp2 省 22%–55% 且无突发悬崖</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">AWS US-East-1 公开目录价下，满足相同确定性基线 IOPS 与吞吐目标时 gp2（被迫扩盘买 IOPS）、gp3 与 io2 的月费对照</text>
+<rect x="40" y="128" width="1120" height="292" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1" data-role="table"/>
+<rect x="41" y="129" width="1118" height="43" rx="11" fill="#F5F6F7"/>
+<rect x="41" y="160" width="1118" height="12" fill="#F5F6F7"/>
+<rect x="41" y="172" width="1118" height="62" fill="#F0F4FF"/>
+<line x1="40" y1="172" x2="1160" y2="172" stroke="#DEE0E3" stroke-width="1"/>
+<line x1="41" y1="234" x2="1159" y2="234" stroke="#EFF0F1" stroke-width="1"/>
+<line x1="41" y1="296" x2="1159" y2="296" stroke="#EFF0F1" stroke-width="1"/>
+<line x1="41" y1="358" x2="1159" y2="358" stroke="#EFF0F1" stroke-width="1"/>
+<line x1="41" y1="172" x2="1159" y2="172" stroke="#82A7FC" stroke-width="1"/>
+<line x1="41" y1="234" x2="1159" y2="234" stroke="#82A7FC" stroke-width="1"/>
+<rect x="40" y="128" width="1120" height="292" rx="12" fill="none" stroke="#DEE0E3" stroke-width="1"/>
+<text x="58" y="155" font-size="14" fill="#1F2329" font-weight="bold">目标容量 / 基线 IOPS / 吞吐</text>
+<text x="378.1" y="155" font-size="14" fill="#1F2329" font-weight="bold">gp2 被迫扩容与月费</text>
+<text x="565.9" y="155" font-size="14" fill="#1F2329" font-weight="bold">gp2 吞吐达标</text>
+<text x="696.6" y="155" font-size="14" fill="#1F2329" font-weight="bold">gp3 独立配额月费</text>
+<text x="850.8" y="155" font-size="14" fill="#1F2329" font-weight="bold">gp3 相对 gp2 节省</text>
+<text x="1011.6" y="155" font-size="14" fill="#1F2329" font-weight="bold">io2 月费与倍率</text>
+<text x="58" y="196.9" font-size="14" fill="#245BDB" font-weight="bold">500 GiB / 3,000 IOPS / 250</text>
+<text x="58" y="218.9" font-size="14" fill="#245BDB" font-weight="bold">MiB/s</text>
+<text x="378.1" y="196.9" font-size="14" fill="#245BDB" font-weight="bold">1,000 GiB ·</text>
+<text x="378.1" y="218.9" font-size="14" fill="#245BDB" font-weight="bold">$100.00</text>
+<text x="565.9" y="207.9" font-size="14" fill="#245BDB" font-weight="bold">达标 (250)</text>
+<text x="696.6" y="207.9" font-size="14" fill="#245BDB" font-weight="bold">$45.00</text>
+<text x="850.8" y="207.9" font-size="14" fill="#245BDB" font-weight="bold">省 55.0%</text>
+<text x="1011.6" y="196.9" font-size="14" fill="#245BDB" font-weight="bold">$257.50</text>
+<text x="1011.6" y="218.9" font-size="14" fill="#245BDB" font-weight="bold">(5.72x)</text>
+<text x="58" y="258.9" font-size="14" fill="#1F2329">1,000 GiB / 6,000 IOPS / 400</text>
+<text x="58" y="280.9" font-size="14" fill="#1F2329">MiB/s</text>
+<text x="378.1" y="258.9" font-size="14" fill="#1F2329">2,000 GiB ·</text>
+<text x="378.1" y="280.9" font-size="14" fill="#1F2329">$200.00</text>
+<text x="565.9" y="258.9" font-size="14" fill="#D83931" font-weight="bold">封顶 250</text>
+<text x="565.9" y="280.9" font-size="14" fill="#D83931" font-weight="bold">失败</text>
+<text x="696.6" y="269.9" font-size="14" fill="#1F2329" font-weight="bold">$106.00</text>
+<text x="850.8" y="269.9" font-size="14" fill="#1F2329" font-weight="bold">省 47.0%</text>
+<text x="1011.6" y="258.9" font-size="14" fill="#1F2329">$515.00</text>
+<text x="1011.6" y="280.9" font-size="14" fill="#1F2329">(4.86x)</text>
+<text x="58" y="320.9" font-size="14" fill="#1F2329">2,000 GiB / 10,000 IOPS / 500</text>
+<text x="58" y="342.9" font-size="14" fill="#1F2329">MiB/s</text>
+<text x="378.1" y="320.9" font-size="14" fill="#1F2329">3,334 GiB ·</text>
+<text x="378.1" y="342.9" font-size="14" fill="#1F2329">$333.40</text>
+<text x="565.9" y="320.9" font-size="14" fill="#D83931" font-weight="bold">封顶 250</text>
+<text x="565.9" y="342.9" font-size="14" fill="#D83931" font-weight="bold">失败</text>
+<text x="696.6" y="331.9" font-size="14" fill="#1F2329" font-weight="bold">$210.00</text>
+<text x="850.8" y="331.9" font-size="14" fill="#1F2329" font-weight="bold">省 37.0%</text>
+<text x="1011.6" y="320.9" font-size="14" fill="#1F2329">$900.00</text>
+<text x="1011.6" y="342.9" font-size="14" fill="#1F2329">(4.29x)</text>
+<text x="58" y="382.9" font-size="14" fill="#1F2329">4,096 GiB / 16,000 IOPS / 750</text>
+<text x="58" y="404.9" font-size="14" fill="#1F2329">MiB/s</text>
+<text x="378.1" y="382.9" font-size="14" fill="#1F2329">5,334 GiB ·</text>
+<text x="378.1" y="404.9" font-size="14" fill="#1F2329">$533.40</text>
+<text x="565.9" y="382.9" font-size="14" fill="#D83931" font-weight="bold">封顶 250</text>
+<text x="565.9" y="404.9" font-size="14" fill="#D83931" font-weight="bold">失败</text>
+<text x="696.6" y="393.9" font-size="14" fill="#1F2329" font-weight="bold">$417.68</text>
+<text x="850.8" y="393.9" font-size="14" fill="#1F2329" font-weight="bold">省 21.7%</text>
+<text x="1011.6" y="382.9" font-size="14" fill="#1F2329">$1,552.00</text>
+<text x="1011.6" y="404.9" font-size="14" fill="#1F2329">(3.72x)</text>
+<text x="40" y="460" font-size="12" fill="#646A73" data-role="source">来源：calc/26.py Model 4b（AWS US-East-1 公开价：gp2 $0.10/GiB；gp3 $0.08/GiB + $0.005/IOPS + $0.04/MiB/s；io2 $0.125/GiB + $0.065/IOPS）</text>
+</svg>

@@ -1,0 +1,95 @@
+{
+  "type": "layers",
+  "title": "大版本跨代升级须守住回滚可逆、复制追平与云盘基线四层防线",
+  "subtitle": "面向 4 TiB 生产关系型数据库跨代升级与云块存储承载，自底向上隔离云盘限速、计划跳变、复制槽爆盘与不可逆回滚",
+  "source": "来源：PostgreSQL 17 / MySQL 8.4 官方文档、AWS EBS / EC2 规格与 calc/26.py 综合整理",
+  "layers": [
+    {
+      "name": "切流窗口与可逆回滚层",
+      "note": "控冻结窗在 5 s 内并守 RPO=0",
+      "tone": "main",
+      "items": [
+        {
+          "label": "PgBouncer PAUSE 冻结",
+          "sub": "LSN 排空与序列同步 4.5 s"
+        },
+        {
+          "label": "预建反向逻辑订阅",
+          "sub": "T+30 min 回滚压至 8 s / RPO=0"
+        },
+        {
+          "label": "影子流量计划比对",
+          "sub": "拦截 10x 计划回退与 SQL 报错"
+        }
+      ]
+    },
+    {
+      "name": "跨代复制追平与槽控层",
+      "note": "阻断 WAL 撑爆主库磁盘",
+      "tone": "base",
+      "items": [
+        {
+          "label": "physical2logical 转换",
+          "sub": "WAL 保留从 1,280 压至 22 GiB"
+        },
+        {
+          "label": "多路并行 Apply 订阅",
+          "sub": "320 GiB 追平从 18.2 h 缩至 78 min"
+        },
+        {
+          "label": "无主键表与序列清单",
+          "sub": "消除 REPLICA IDENTITY FULL 行扫"
+        }
+      ]
+    },
+    {
+      "name": "语义兼容与统计预热层",
+      "note": "消灭隐式索引损坏与冷计划",
+      "tone": "base",
+      "items": [
+        {
+          "label": "glibc / ICU 排序校验",
+          "sub": "amcheck 扫描并按需 REINDEX"
+        },
+        {
+          "label": "分阶段 ANALYZE 预热",
+          "sub": "防升级重置统计触发全表扫"
+        },
+        {
+          "label": "数据字典与参数审计",
+          "sub": "MySQL Shell 预检阻断启动失败"
+        }
+      ]
+    },
+    {
+      "name": "云块存储与带宽基线层",
+      "note": "消灭卷级与实例级突发悬崖",
+      "tone": "contrast",
+      "items": [
+        {
+          "label": "gp2 迁 gp3 独立配额",
+          "sub": "脱离 5.4M 积分桶且降本 22%–55%"
+        },
+        {
+          "label": "实例基线带宽核算",
+          "sub": "避开 r6i.2xlarge 30 min 突发限幅"
+        },
+        {
+          "label": "拷贝限速与 Checkpoint 平滑",
+          "sub": "峰值压在卷与实例基线 65% 以内"
+        }
+      ]
+    }
+  ],
+  "side": {
+    "title": "五大高危共振雷区",
+    "tone": "risk",
+    "items": [
+      "pg_upgrade --link 启动即不可逆",
+      "glibc 2.28 致文本索引静默损坏",
+      "低速 copy_data 触发复制槽失效",
+      "500 GiB gp2 积分归零延迟跳百倍",
+      "小规格实例 EBS 30 min 突发腰斩"
+    ]
+  }
+}

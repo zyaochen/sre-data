@@ -1,0 +1,73 @@
+{
+  "type": "tree",
+  "title": "升级计划跳变、复制槽爆盘与云盘突发限速四路定界树",
+  "subtitle": "遇大版本升级后慢查询暴涨、逻辑复制滞后磁盘告急或云盘延迟百毫秒断崖时，5 分钟内四路定位并止血",
+  "source": "来源：本文第 6 章 12 步值班与升级 Runbook 检查清单汇总",
+  "root": {
+    "label": "大版本升级 / 云盘限速异常",
+    "sub": "计划回退 / 槽爆盘 / 延迟悬崖",
+    "tone": "base",
+    "children": [
+      {
+        "label": "1. 执行计划跳变与排序损坏",
+        "sub": "CPU 满载 / 查不到行",
+        "tone": "risk",
+        "children": [
+          {
+            "label": "核查统计信息与慢 SQL 计划",
+            "sub": "立刻跑 ANALYZE 分阶段预热"
+          },
+          {
+            "label": "审计 glibc 版本与 amcheck",
+            "sub": "REINDEX CONCURRENTLY 修复索引"
+          }
+        ]
+      },
+      {
+        "label": "2. 逻辑复制槽爆盘与追平停滞",
+        "sub": "pg_wal 暴涨 / 延迟发散",
+        "tone": "contrast",
+        "children": [
+          {
+            "label": "查 pg_stat_replication_slots",
+            "sub": "核对 max_slot_wal_keep_size"
+          },
+          {
+            "label": "排无主键表与单核 Apply 墙",
+            "sub": "拆分并行订阅或停槽止血"
+          }
+        ]
+      },
+      {
+        "label": "3. 云盘突发积分耗尽与排队",
+        "sub": "BurstBalance 跌至 0%",
+        "tone": "main",
+        "children": [
+          {
+            "label": "核对 iostat await 与队列深度",
+            "sub": "确认 VolumeQueueLength 冲顶"
+          },
+          {
+            "label": "在线 modify-volume 切 gp3",
+            "sub": "立调高 IOPS/吞吐解除限速"
+          }
+        ]
+      },
+      {
+        "label": "4. 实例级 EBS 封顶与紧急回滚",
+        "sub": "卷未满但带宽被压死",
+        "tone": "extra",
+        "children": [
+          {
+            "label": "查 EBSByteBalance% / IO%",
+            "sub": "限速备份拷贝或切高规格主备"
+          },
+          {
+            "label": "触发反向订阅 8 s 回切",
+            "sub": "严守序列同步与 RPO=0 红线"
+          }
+        ]
+      }
+    ]
+  }
+}

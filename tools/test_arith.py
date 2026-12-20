@@ -176,7 +176,29 @@ class ArithTest(unittest.TestCase):
         self.assertAlmostEqual(sq8, 83.4465027, places=5)
         self.assertEqual(kve, 16384)
 
-    def test_all_twenty_cli_subcommands_and_exit_codes(self):
+    def test_ebs_burst_depletion_and_run_26(self):
+        base, burst, dmin, ref_h, drop = arith.ebs_burst_depletion(200.0, 2400.0)
+        self.assertAlmostEqual(base, 600.0)
+        self.assertAlmostEqual(burst, 3000.0)
+        self.assertAlmostEqual(dmin, 50.0)
+        self.assertAlmostEqual(ref_h, 2.5)
+        self.assertAlmostEqual(drop, 4.0)
+
+        base500, _, dmin500, ref500, drop500 = arith.ebs_burst_depletion(500.0, 2400.0)
+        self.assertAlmostEqual(base500, 1500.0)
+        self.assertAlmostEqual(dmin500, 100.0)
+        self.assertAlmostEqual(ref500, 1.0)
+        self.assertAlmostEqual(drop500, 1.6)
+
+        _, _, dmin1000, _, drop1000 = arith.ebs_burst_depletion(1000.0, 2400.0)
+        self.assertTrue(math.isinf(dmin1000))
+        self.assertAlmostEqual(drop1000, 1.0)
+
+        out = arith.run("run", ["26"])
+        self.assertIn("MODEL 1:", out)
+        self.assertIn("MODEL 4b:", out)
+
+    def test_all_twenty_one_cli_subcommands_and_exit_codes(self):
         valid_calls = [
             ["btree", "100000000", "16", "200", "24", "0.7", "10000", "95"],
             ["lsm_waf", "4", "10", "1"],
@@ -198,8 +220,9 @@ class ArithTest(unittest.TestCase):
             ["es_shards", "1800", "3600", "64", "30", "4"],
             ["ec_rebuild", "8", "4", "16", "4", "1.5"],
             ["hnsw_mem", "100000000", "768", "16", "4", "512", "32"],
+            ["ebs_burst", "200", "2400"],
         ]
-        self.assertEqual(len(valid_calls), 20)
+        self.assertEqual(len(valid_calls), 21)
         buf = io.StringIO()
         with redirect_stdout(buf):
             for argv in valid_calls:

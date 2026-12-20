@@ -1,0 +1,35 @@
+{
+  "type": "line",
+  "title": "500 GiB gp2 突发积分耗尽瞬间，2,400 IOPS 响应延迟跳升 102 倍",
+  "subtitle": "示意：500 GiB gp2（突发 3,000 IOPS / 基线 1,500 IOPS）在 BurstBalance > 0% 与跌回 0% 后的平均 I/O 响应耗时（ms）",
+  "source": "来源：calc/26.py Model 3b（M/M/1 稳态排队 + 过载闭环连接池 Little 定律，1,800/2,400 IOPS 队列锁死在 128/256）",
+  "x": {
+    "labels": ["900 IOPS", "1,200 IOPS", "1,425 IOPS", "1,800 IOPS", "2,400 IOPS"],
+    "title": "数据库持续施加的混合读写负载（IOPS）"
+  },
+  "y": {
+    "title": "卷平均 I/O 响应延迟",
+    "unit": " ms",
+    "min": 0
+  },
+  "series": [
+    {
+      "name": "BurstBalance = 0%（跌回 1,500 基线）",
+      "values": [1.67, 3.33, 13.33, 85.33, 170.67],
+      "tone": "risk",
+      "area": true,
+      "labels": true
+    },
+    {
+      "name": "BurstBalance > 0%（3,000 IOPS 突发期）",
+      "values": [0.48, 0.56, 0.63, 0.83, 1.67],
+      "tone": "main",
+      "labels": false
+    }
+  ],
+  "notes": [
+    { "series": 0, "index": 2, "text": "95% 水位即跳涨 21x" },
+    { "series": 0, "index": 4, "text": "队列锁死 256 · 延迟 170.67 ms" },
+    { "series": 1, "index": 3, "text": "突发期全程 0.48–1.67 ms" }
+  ]
+}

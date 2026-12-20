@@ -1,0 +1,40 @@
+{
+  "type": "flow",
+  "title": "冷统计信息叠加云盘突发耗尽，五步引爆数据库大版本切流雪崩",
+  "subtitle": "大版本升级隐式计划跳变与 AWS EBS gp2 / 实例突发积分耗尽形成正反馈共振的完整失效链路",
+  "source": "来源：calc/26.py Model 3b & Model 4a 机制推演",
+  "numbered": true,
+  "steps": [
+    {
+      "title": "冷统计触发全表扫",
+      "lines": ["pg_upgrade 重置统计", "或优化器代价跳变"],
+      "metric": "6.8k",
+      "tone": "base"
+    },
+    {
+      "title": "双重消费突发积分",
+      "lines": ["全表扫叠加刷脏写", "gp2 5.4M 桶加速枯竭"],
+      "metric": "4.53x",
+      "tone": "contrast"
+    },
+    {
+      "title": "卷与实例同时限速",
+      "lines": ["gp2 跌回 1,500 IOPS", "实例 30 min 突发归零"],
+      "metric": "0%",
+      "tone": "risk",
+      "emph": true
+    },
+    {
+      "title": "I/O 队列锁死雪崩",
+      "lines": ["VolumeQueueLength 冲 256", "单次 I/O 跳至 170.7 ms"],
+      "metric": "102x",
+      "tone": "risk"
+    },
+    {
+      "title": "连接池爆满进退维谷",
+      "lines": ["应用重连放大查询风暴", "--link 无法原地回退"],
+      "metric": "175m",
+      "tone": "risk"
+    }
+  ]
+}

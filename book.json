@@ -3,7 +3,7 @@
   "github_user": "zyaochen",
   "repo": "sre-data",
   "author": "陈子瑶",
-  "description": "SRE 的有状态数据工程体系：从单机存储引擎（B+Tree/LSM、MVCC、Compaction/Vacuum、连接池、PITR）、多数派共识与无主复制一致性谱系（Raft、Dynamo/Cassandra、TrueTime/Fencing、etcd、Outbox/Saga）、主从高可用与分布式数据库多活、高并发缓存与消息流/派生数据（Redis、Kafka、Flink/CDC、ClickHouse/ES），讲到 AI 数据基础设施的对象存储纠删码、并行文件系统、数据湖仓与向量/KV 存储池。25 篇，附排障清单与复算脚本。",
+  "description": "SRE 的有状态数据工程体系：从单机存储引擎（B+Tree/LSM、MVCC、Compaction/Vacuum、连接池、PITR）、多数派共识与无主复制一致性谱系（Raft、Dynamo/Cassandra、TrueTime/Fencing、etcd、Outbox/Saga）、主从高可用与分布式数据库多活（含大版本跨代升级与云盘突发限速）、高并发缓存与消息流/派生数据（Redis、Kafka、Flink/CDC、ClickHouse/ES），讲到 AI 数据基础设施的对象存储纠删码、并行文件系统、数据湖仓与向量/KV 存储池。26 篇，附排障清单与复算脚本。",
   "prefix": "DATA",
   "stages": [
     "存储引擎",
