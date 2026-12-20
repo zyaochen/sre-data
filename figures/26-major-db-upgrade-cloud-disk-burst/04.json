@@ -1,0 +1,27 @@
+{
+  "type": "bars",
+  "title": "低速全量拷贝会撑爆 512 GiB 复制槽，physical2logical 压 WAL 至 22 GiB",
+  "subtitle": "示意：4 TiB 活跃主库在平峰（25.0 MiB/s）与夜间低谷（12.5 MiB/s）WAL 速率下的主库复制槽保留体积（GiB）",
+  "source": "来源：calc/26.py Model 2a（主库 max_slot_wal_keep_size 槽失效红线 512 GiB）",
+  "unit": " GiB",
+  "series": [
+    {
+      "name": "平峰 WAL 25.0 MiB/s 保留体积",
+      "tone": "risk"
+    },
+    {
+      "name": "低谷 WAL 12.5 MiB/s 保留体积",
+      "tone": "contrast"
+    }
+  ],
+  "rows": [
+    { "label": "copy_data 限速 80 MiB/s (14.56 h)", "values": [1280.0, 640.0] },
+    { "label": "copy_data 限速 160 MiB/s (7.28 h)", "values": [640.0, 320.0] },
+    { "label": "copy_data 高速 320 MiB/s (3.64 h)", "values": [320.0, 160.0] },
+    { "label": "physical2logical 转换 (0.25 h)", "values": [21.97, 10.99] }
+  ],
+  "ref": {
+    "value": 512,
+    "label": "max_slot_wal_keep_size 槽失效红线 512 GiB"
+  }
+}

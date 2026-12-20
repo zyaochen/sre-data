@@ -1,0 +1,43 @@
+{
+  "type": "table",
+  "title": "按需独立配置 IOPS 的 gp3 比超配 gp2 省 22%–55% 且无突发悬崖",
+  "subtitle": "AWS US-East-1 公开目录价下，满足相同确定性基线 IOPS 与吞吐目标时 gp2（被迫扩盘买 IOPS）、gp3 与 io2 的月费对照",
+  "source": "来源：calc/26.py Model 4b（AWS US-East-1 公开价：gp2 $0.10/GiB；gp3 $0.08/GiB + $0.005/IOPS + $0.04/MiB/s；io2 $0.125/GiB + $0.065/IOPS）",
+  "columns": ["目标容量 / 基线 IOPS / 吞吐", "gp2 被迫扩容与月费", "gp2 吞吐达标", "gp3 独立配额月费", "gp3 相对 gp2 节省", "io2 月费与倍率"],
+  "rows": [
+    [
+      "500 GiB / 3,000 IOPS / 250 MiB/s",
+      "1,000 GiB · $100.00",
+      "达标 (250)",
+      { "text": "$45.00", "bold": true },
+      { "text": "省 55.0%", "bold": true },
+      "$257.50 (5.72x)"
+    ],
+    [
+      "1,000 GiB / 6,000 IOPS / 400 MiB/s",
+      "2,000 GiB · $200.00",
+      { "text": "封顶 250 失败", "tone": "risk" },
+      { "text": "$106.00", "bold": true },
+      { "text": "省 47.0%", "bold": true },
+      "$515.00 (4.86x)"
+    ],
+    [
+      "2,000 GiB / 10,000 IOPS / 500 MiB/s",
+      "3,334 GiB · $333.40",
+      { "text": "封顶 250 失败", "tone": "risk" },
+      { "text": "$210.00", "bold": true },
+      { "text": "省 37.0%", "bold": true },
+      "$900.00 (4.29x)"
+    ],
+    [
+      "4,096 GiB / 16,000 IOPS / 750 MiB/s",
+      "5,334 GiB · $533.40",
+      { "text": "封顶 250 失败", "tone": "risk" },
+      { "text": "$417.68", "bold": true },
+      { "text": "省 21.7%", "bold": true },
+      "$1,552.00 (3.72x)"
+    ]
+  ],
+  "highlight_row": 0,
+  "tone": "main"
+}

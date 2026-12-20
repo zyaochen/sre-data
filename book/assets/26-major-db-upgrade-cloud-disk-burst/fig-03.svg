@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 762" width="1200" height="762">
+<rect x="0" y="0" width="1200" height="762" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">零停机跨代切流靠 PAUSE、位点对齐、序列同步与反向订阅四步收口</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">4.5 s 冻结窗口内完成读写阻断、尾部 LSN 追平、Sequence 推进、流量切换与防回滚反向复制建链</text>
+<line x1="180" y1="186" x2="180" y2="698" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="80" y="128" width="200" height="58" rx="8" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="actor"/>
+<text x="180" y="153" font-size="14" fill="#245BDB" font-weight="bold" text-anchor="middle">应用与 PgBouncer</text>
+<text x="180" y="172" font-size="12" fill="#646A73" text-anchor="middle">连接池控制面</text>
+<line x1="460" y1="186" x2="460" y2="698" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="360" y="128" width="200" height="58" rx="8" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="actor"/>
+<text x="460" y="153" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">旧版本主库 (PG 14)</text>
+<text x="460" y="172" font-size="12" fill="#646A73" text-anchor="middle">Publisher / 原主</text>
+<line x1="740" y1="186" x2="740" y2="698" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="640" y="128" width="200" height="58" rx="8" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1.5" data-role="actor"/>
+<text x="740" y="153" font-size="14" fill="#D46B08" font-weight="bold" text-anchor="middle">逻辑复制槽与并行流</text>
+<text x="740" y="172" font-size="12" fill="#646A73" text-anchor="middle">Slot + 4 路 Apply</text>
+<line x1="1020" y1="186" x2="1020" y2="698" stroke="#C9CDD4" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="920" y="128" width="200" height="58" rx="8" fill="#F0FBEF" stroke="#8EE085" stroke-width="1.5" data-role="actor"/>
+<text x="1020" y="153" font-size="14" fill="#2EA121" font-weight="bold" text-anchor="middle">新版本主库 (PG 17)</text>
+<text x="1020" y="172" font-size="12" fill="#646A73" text-anchor="middle">Subscriber / 新主</text>
+<rect x="40" y="204" width="611.4" height="24" rx="12" fill="#F5F6F7" stroke="#DEE0E3" stroke-width="1" data-role="pill"/>
+<text x="345.7" y="220.2" font-size="12" fill="#646A73" text-anchor="middle" data-role="pill">阶段 A · 在线追平与预热（零停机）：physical2logical 转换、4 路并行追平、ANALYZE 与影子流量校验</text>
+<line x1="659.4" y1="216" x2="1160" y2="216" stroke="#EFF0F1" stroke-width="1"/>
+<text x="470" y="254.6" font-size="13" fill="#1F2329">创建逻辑槽并按精确 LSN 切入新主</text>
+<polyline points="460,263 728,263" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="728,257 738,263 728,269" fill="#8F959E"/>
+<text x="750" y="295.6" font-size="13" fill="#1F2329">4 路并行 Apply 追平至延迟 ＜ 50 ms</text>
+<polyline points="740,304 1008,304" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="1008,298 1018,304 1008,310" fill="#8F959E"/>
+<text x="190" y="336.6" font-size="13" fill="#1F2329">预跑 ANALYZE 并回放只读影子查询</text>
+<polyline points="180,345 1008,345" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="1008,339 1018,345 1008,351" fill="#8F959E"/>
+<rect x="40" y="361" width="611.7" height="24" rx="12" fill="#F5F6F7" stroke="#DEE0E3" stroke-width="1" data-role="pill"/>
+<text x="345.8" y="377.2" font-size="12" fill="#646A73" text-anchor="middle" data-role="pill">阶段 B · 4.5 s 冻结切流与反向保险（RPO = 0）：阻断写入、排空 LSN、同步 Sequence 并启动反向订阅</text>
+<line x1="659.7" y1="373" x2="1160" y2="373" stroke="#EFF0F1" stroke-width="1"/>
+<text x="190" y="411.6" font-size="13" fill="#1F2329">PgBouncer PAUSE + 旧主设</text>
+<text x="190" y="431.6" font-size="13" fill="#1F2329">default_transaction_read_only</text>
+<polyline points="180,440 448,440" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="448,434 458,440 448,446" fill="#8F959E"/>
+<text x="750" y="472.6" font-size="13" fill="#1F2329">确认 confirmed_flush_lsn == 旧主终态</text>
+<text x="750" y="492.6" font-size="13" fill="#1F2329">LSN（1.5 s）</text>
+<polyline points="740,501 1008,501" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="1008,495 1018,501 1008,507" fill="#8F959E"/>
+<text x="190" y="533.5" font-size="13" fill="#1F2329">批量执行 Sequence setval() 防主键冲突</text>
+<text x="190" y="553.5" font-size="13" fill="#1F2329">（1.2 s）</text>
+<polyline points="180,562 1008,562" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="1008,556 1018,562 1008,568" fill="#8F959E"/>
+<text x="1010" y="594.5" font-size="13" fill="#1F2329" text-anchor="end">解除只读、改池指向并 RESUME 放行流</text>
+<text x="1010" y="614.5" font-size="13" fill="#1F2329" text-anchor="end">量（1.8 s）</text>
+<polyline points="1020,623 192,623" fill="none" stroke="#8F959E" stroke-width="2" stroke-dasharray="6 4"/>
+<polygon points="192,617 182,623 192,629" fill="#8F959E"/>
+<text x="1010" y="655.5" font-size="13" fill="#1F2329" text-anchor="end">立即拉起反向逻辑订阅（确保 T+30 min</text>
+<text x="1010" y="675.5" font-size="13" fill="#1F2329" text-anchor="end">8 s 无损回退）</text>
+<polyline points="1020,684 472,684" fill="none" stroke="#8F959E" stroke-width="2"/>
+<polygon points="472,678 462,684 472,690" fill="#8F959E"/>
+<text x="40" y="738" font-size="12" fill="#646A73" data-role="source">来源：PostgreSQL 17 Logical Replication、GitLab physical2logical 与 PgBouncer PAUSE 实践整理</text>
+</svg>

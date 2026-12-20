@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 902" width="1200" height="902">
+<rect x="0" y="0" width="1200" height="902" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">升级计划跳变、复制槽爆盘与云盘突发限速四路定界树</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">遇大版本升级后慢查询暴涨、逻辑复制滞后磁盘告急或云盘延迟百毫秒断崖时，5 分钟内四路定位并止血</text>
+<rect x="80" y="461.8" width="240" height="59" rx="8" fill="#F5F6F7" stroke="#BBBFC4" stroke-width="2" data-role="node"/>
+<text x="200" y="486.6" font-size="14" fill="#646A73" font-weight="bold" text-anchor="middle">大版本升级 / 云盘限速异常</text>
+<text x="200" y="506.4" font-size="12" fill="#646A73" text-anchor="middle">计划回退 / 槽爆盘 / 延迟悬崖</text>
+<polyline points="320,491.2 400,491.2" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="400,215 400,767.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="400,215 480,215" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="480" y="185.5" width="240" height="59" rx="8" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1" data-role="node"/>
+<text x="600" y="210.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">1. 执行计划跳变与排序损坏</text>
+<text x="600" y="230.2" font-size="12" fill="#646A73" text-anchor="middle">CPU 满载 / 查不到行</text>
+<polyline points="720,215 800,215" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="800,168.5 800,261.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="800,168.5 880,168.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="880" y="128" width="240" height="81" rx="8" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="node"/>
+<text x="1000" y="152.9" font-size="14" fill="#1F2329" text-anchor="middle">核查统计信息与慢 SQL</text>
+<text x="1000" y="174.9" font-size="14" fill="#1F2329" text-anchor="middle">计划</text>
+<text x="1000" y="194.7" font-size="12" fill="#646A73" text-anchor="middle">立刻跑 ANALYZE 分阶段预热</text>
+<polyline points="800,261.5 880,261.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="880" y="221" width="240" height="81" rx="8" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1" data-role="node"/>
+<text x="1000" y="245.9" font-size="14" fill="#1F2329" text-anchor="middle">审计 glibc 版本与</text>
+<text x="1000" y="267.9" font-size="14" fill="#1F2329" text-anchor="middle">amcheck</text>
+<text x="1000" y="287.7" font-size="12" fill="#646A73" text-anchor="middle">REINDEX CONCURRENTLY 修复索引</text>
+<polyline points="400,412 480,412" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="480" y="371.5" width="240" height="81" rx="8" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1" data-role="node"/>
+<text x="600" y="396.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">2. 逻辑复制槽爆盘与追平</text>
+<text x="600" y="418.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">停滞</text>
+<text x="600" y="438.2" font-size="12" fill="#646A73" text-anchor="middle">pg_wal 暴涨 / 延迟发散</text>
+<polyline points="720,412 800,412" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="800,365.5 800,458.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="800,365.5 880,365.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="880" y="314" width="240" height="103" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="node"/>
+<text x="1000" y="338.9" font-size="14" fill="#1F2329" text-anchor="middle">查</text>
+<text x="1000" y="360.9" font-size="14" fill="#1F2329" text-anchor="middle">pg_stat_replication_sl</text>
+<text x="1000" y="382.9" font-size="14" fill="#1F2329" text-anchor="middle">ots</text>
+<text x="1000" y="402.7" font-size="12" fill="#646A73" text-anchor="middle">核对 max_slot_wal_keep_size</text>
+<polyline points="800,458.5 880,458.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="880" y="429" width="240" height="59" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="node"/>
+<text x="1000" y="453.9" font-size="14" fill="#1F2329" text-anchor="middle">排无主键表与单核 Apply 墙</text>
+<text x="1000" y="473.7" font-size="12" fill="#646A73" text-anchor="middle">拆分并行订阅或停槽止血</text>
+<polyline points="400,587 480,587" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="480" y="557.5" width="240" height="59" rx="8" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1" data-role="node"/>
+<text x="600" y="582.4" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">3. 云盘突发积分耗尽与排队</text>
+<text x="600" y="602.2" font-size="12" fill="#646A73" text-anchor="middle">BurstBalance 跌至 0%</text>
+<polyline points="720,587 800,587" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="800,540.5 800,633.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="800,540.5 880,540.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="880" y="500" width="240" height="81" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="node"/>
+<text x="1000" y="524.9" font-size="14" fill="#1F2329" text-anchor="middle">核对 iostat await 与队列</text>
+<text x="1000" y="546.9" font-size="14" fill="#1F2329" text-anchor="middle">深度</text>
+<text x="1000" y="566.7" font-size="12" fill="#646A73" text-anchor="middle">确认 VolumeQueueLength 冲顶</text>
+<polyline points="800,633.5 880,633.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="880" y="593" width="240" height="81" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="node"/>
+<text x="1000" y="617.9" font-size="14" fill="#1F2329" text-anchor="middle">在线 modify-volume 切</text>
+<text x="1000" y="639.9" font-size="14" fill="#1F2329" text-anchor="middle">gp3</text>
+<text x="1000" y="659.7" font-size="12" fill="#646A73" text-anchor="middle">立调高 IOPS/吞吐解除限速</text>
+<polyline points="400,767.5 480,767.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="480" y="727" width="240" height="81" rx="8" fill="#F6F1FE" stroke="#AD82F7" stroke-width="1" data-role="node"/>
+<text x="600" y="751.9" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">4. 实例级 EBS 封顶与紧急</text>
+<text x="600" y="773.9" font-size="14" fill="#1F2329" font-weight="bold" text-anchor="middle">回滚</text>
+<text x="600" y="793.7" font-size="12" fill="#646A73" text-anchor="middle">卷未满但带宽被压死</text>
+<polyline points="720,767.5 800,767.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="800,726.5 800,808.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<polyline points="800,726.5 880,726.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="880" y="686" width="240" height="81" rx="8" fill="#FFFFFF" stroke="#AD82F7" stroke-width="1" data-role="node"/>
+<text x="1000" y="710.9" font-size="14" fill="#1F2329" text-anchor="middle">查 EBSByteBalance% /</text>
+<text x="1000" y="732.9" font-size="14" fill="#1F2329" text-anchor="middle">IO%</text>
+<text x="1000" y="752.7" font-size="12" fill="#646A73" text-anchor="middle">限速备份拷贝或切高规格主备</text>
+<polyline points="800,808.5 880,808.5" fill="none" stroke="#C9CDD4" stroke-width="1.5"/>
+<rect x="880" y="779" width="240" height="59" rx="8" fill="#FFFFFF" stroke="#AD82F7" stroke-width="1" data-role="node"/>
+<text x="1000" y="803.9" font-size="14" fill="#1F2329" text-anchor="middle">触发反向订阅 8 s 回切</text>
+<text x="1000" y="823.7" font-size="12" fill="#646A73" text-anchor="middle">严守序列同步与 RPO=0 红线</text>
+<text x="40" y="878" font-size="12" fill="#646A73" data-role="source">来源：本文第 6 章 12 步值班与升级 Runbook 检查清单汇总</text>
+</svg>

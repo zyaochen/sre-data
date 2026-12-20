@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;PingFang SC&quot;, &quot;Hiragino Sans GB&quot;, &quot;Microsoft YaHei&quot;, &quot;Noto Sans CJK SC&quot;, &quot;Source Han Sans SC&quot;, Helvetica, Arial, sans-serif" viewBox="0 0 1200 852" width="1200" height="852">
+<rect x="0" y="0" width="1200" height="852" rx="16" fill="#FAFBFD" stroke="#DEE0E3" stroke-width="1" data-role="frame"/>
+<text x="40" y="58" font-size="28" fill="#1F2329" font-weight="bold" data-role="title">大版本跨代升级须守住回滚可逆、复制追平与云盘基线四层防线</text>
+<text x="40" y="92" font-size="14" fill="#646A73" data-role="subtitle">面向 4 TiB 生产关系型数据库跨代升级与云块存储承载，自底向上隔离云盘限速、计划跳变、复制槽爆盘与不可逆回滚</text>
+<rect x="40" y="128" width="834.1" height="156" rx="12" fill="#F0F4FF" stroke="#82A7FC" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="202.8" font-size="18" fill="#245BDB" font-weight="bold">切流窗口与可逆回滚层</text>
+<text x="60" y="224.2" font-size="12" fill="#646A73">控冻结窗在 5 s 内并守 RPO=0</text>
+<rect x="280" y="144" width="283" height="56" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="layer-chip"/>
+<text x="421.5" y="167" font-size="14" fill="#1F2329" text-anchor="middle">PgBouncer PAUSE 冻结</text>
+<text x="421.5" y="187" font-size="12" fill="#646A73" text-anchor="middle">LSN 排空与序列同步 4.5 s</text>
+<rect x="575" y="144" width="283" height="56" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="layer-chip"/>
+<text x="716.6" y="167" font-size="14" fill="#1F2329" text-anchor="middle">预建反向逻辑订阅</text>
+<text x="716.6" y="187" font-size="12" fill="#646A73" text-anchor="middle">T+30 min 回滚压至 8 s / RPO=0</text>
+<rect x="280" y="212" width="578.1" height="56" rx="8" fill="#FFFFFF" stroke="#82A7FC" stroke-width="1" data-role="layer-chip"/>
+<text x="569" y="235" font-size="14" fill="#1F2329" text-anchor="middle">影子流量计划比对</text>
+<text x="569" y="255" font-size="12" fill="#646A73" text-anchor="middle">拦截 10x 计划回退与 SQL 报错</text>
+<rect x="40" y="296" width="834.1" height="156" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="370.8" font-size="18" fill="#646A73" font-weight="bold">跨代复制追平与槽控层</text>
+<text x="60" y="392.2" font-size="12" fill="#646A73">阻断 WAL 撑爆主库磁盘</text>
+<rect x="280" y="312" width="283" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="421.5" y="335" font-size="14" fill="#1F2329" text-anchor="middle">physical2logical 转换</text>
+<text x="421.5" y="355" font-size="12" fill="#646A73" text-anchor="middle">WAL 保留从 1,280 压至 22 GiB</text>
+<rect x="575" y="312" width="283" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="716.6" y="335" font-size="14" fill="#1F2329" text-anchor="middle">多路并行 Apply 订阅</text>
+<text x="716.6" y="355" font-size="12" fill="#646A73" text-anchor="middle">320 GiB 追平从 18.2 h 缩至 78 min</text>
+<rect x="280" y="380" width="578.1" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="569" y="403" font-size="14" fill="#1F2329" text-anchor="middle">无主键表与序列清单</text>
+<text x="569" y="423" font-size="12" fill="#646A73" text-anchor="middle">消除 REPLICA IDENTITY FULL 行扫</text>
+<rect x="40" y="464" width="834.1" height="156" rx="12" fill="#FFFFFF" stroke="#DEE0E3" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="538.8" font-size="18" fill="#646A73" font-weight="bold">语义兼容与统计预热层</text>
+<text x="60" y="560.2" font-size="12" fill="#646A73">消灭隐式索引损坏与冷计划</text>
+<rect x="280" y="480" width="283" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="421.5" y="503" font-size="14" fill="#1F2329" text-anchor="middle">glibc / ICU 排序校验</text>
+<text x="421.5" y="523" font-size="12" fill="#646A73" text-anchor="middle">amcheck 扫描并按需 REINDEX</text>
+<rect x="575" y="480" width="283" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="716.6" y="503" font-size="14" fill="#1F2329" text-anchor="middle">分阶段 ANALYZE 预热</text>
+<text x="716.6" y="523" font-size="12" fill="#646A73" text-anchor="middle">防升级重置统计触发全表扫</text>
+<rect x="280" y="548" width="578.1" height="56" rx="8" fill="#FFFFFF" stroke="#C9CDD4" stroke-width="1" data-role="layer-chip"/>
+<text x="569" y="571" font-size="14" fill="#1F2329" text-anchor="middle">数据字典与参数审计</text>
+<text x="569" y="591" font-size="12" fill="#646A73" text-anchor="middle">MySQL Shell 预检阻断启动失败</text>
+<rect x="40" y="632" width="834.1" height="156" rx="12" fill="#FFF5EB" stroke="#FFBA6B" stroke-width="1.5" data-role="layer"/>
+<text x="60" y="706.8" font-size="18" fill="#D46B08" font-weight="bold">云块存储与带宽基线层</text>
+<text x="60" y="728.2" font-size="12" fill="#646A73">消灭卷级与实例级突发悬崖</text>
+<rect x="280" y="648" width="283" height="56" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="layer-chip"/>
+<text x="421.5" y="671" font-size="14" fill="#1F2329" text-anchor="middle">gp2 迁 gp3 独立配额</text>
+<text x="421.5" y="691" font-size="12" fill="#646A73" text-anchor="middle">脱离 5.4M 积分桶且降本 22%–55%</text>
+<rect x="575" y="648" width="283" height="56" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="layer-chip"/>
+<text x="716.6" y="671" font-size="14" fill="#1F2329" text-anchor="middle">实例基线带宽核算</text>
+<text x="716.6" y="691" font-size="12" fill="#646A73" text-anchor="middle">避开 r6i.2xlarge 30 min 突发限幅</text>
+<rect x="280" y="716" width="578.1" height="56" rx="8" fill="#FFFFFF" stroke="#FFBA6B" stroke-width="1" data-role="layer-chip"/>
+<text x="569" y="739" font-size="14" fill="#1F2329" text-anchor="middle">拷贝限速与 Checkpoint 平滑</text>
+<text x="569" y="759" font-size="12" fill="#646A73" text-anchor="middle">峰值压在卷与实例基线 65% 以内</text>
+<rect x="886.1" y="128" width="273.9" height="660" rx="12" fill="#FEF1F1" stroke="#F98E8B" stroke-width="1.5" data-role="side"/>
+<text x="1023" y="162" font-size="18" fill="#D83931" font-weight="bold" text-anchor="middle">五大高危共振雷区</text>
+<rect x="902.1" y="184" width="241.9" height="44" rx="8" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1"/>
+<text x="1023" y="211" font-size="14" fill="#1F2329" text-anchor="middle">pg_upgrade --link 启动即不可逆</text>
+<rect x="902.1" y="238" width="241.9" height="44" rx="8" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1"/>
+<text x="1023" y="265" font-size="14" fill="#1F2329" text-anchor="middle">glibc 2.28 致文本索引静默损坏</text>
+<rect x="902.1" y="292" width="241.9" height="44" rx="8" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1"/>
+<text x="1023" y="319" font-size="14" fill="#1F2329" text-anchor="middle">低速 copy_data 触发复制槽失效</text>
+<rect x="902.1" y="346" width="241.9" height="44" rx="8" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1"/>
+<text x="1023" y="373" font-size="14" fill="#1F2329" text-anchor="middle">500 GiB gp2 积分归零延迟跳百倍</text>
+<rect x="902.1" y="400" width="241.9" height="44" rx="8" fill="#FFFFFF" stroke="#F98E8B" stroke-width="1"/>
+<text x="1023" y="427" font-size="14" fill="#1F2329" text-anchor="middle">小规格实例 EBS 30 min 突发腰斩</text>
+<text x="40" y="828" font-size="12" fill="#646A73" data-role="source">来源：PostgreSQL 17 / MySQL 8.4 官方文档、AWS EBS / EC2 规格与 calc/26.py 综合整理</text>
+</svg>

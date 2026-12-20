@@ -1,0 +1,57 @@
+{
+  "type": "compare",
+  "aspect": "wide",
+  "title": "原地升级停机短却不可逆，逻辑复制配反向同步才消回滚悬崖",
+  "subtitle": "示意：4 TiB 生产库（8 万对象、6,000 TPS）在计划停机窗与 T+30 min 紧急回滚代价上的三类路线对照",
+  "source": "来源：calc/26.py Model 1（4 TiB 快照恢复按 400 MiB/s 需 174.76 min，30 min 产生 1,080 万事务）",
+  "cards": [
+    {
+      "id": "①",
+      "title": "原地硬链 / 数据字典升级",
+      "subtitle": "pg_upgrade --link · MySQL 5.7→8.0",
+      "tone": "risk",
+      "verdict": "回滚悬崖极高",
+      "rows": [
+        { "k": "计划停机", "v": "7.33 min / 13.89 min" },
+        { "k": "原地可逆", "v": "启动后即不可原地降级", "tone": "risk" },
+        { "k": "T+30 回滚", "v": "恢复快照需 174.76 min", "tone": "risk" },
+        { "k": "数据损失", "v": "RPO 30 min（1,080 万事务）", "tone": "risk" },
+        { "k": "适用场景", "v": "容忍小时级停机的非核心库" }
+      ]
+    },
+    {
+      "id": "②",
+      "title": "逻辑复制（无反向同步）",
+      "subtitle": "标准 PUBLICATION / Binlog 切流",
+      "tone": "contrast",
+      "verdict": "快切但丢新写",
+      "rows": [
+        { "k": "写入冻结", "v": "4.5 s（PgBouncer PAUSE）", "tone": "good" },
+        { "k": "跨 OS 风险", "v": "天然重建索引绕开 glibc 损坏", "tone": "good" },
+        { "k": "T+30 回滚", "v": "切回旧主 RTO 仅 2.00 min" },
+        { "k": "数据损失", "v": "仍丢切流后 30 min 新写入", "tone": "risk" },
+        { "k": "适用场景", "v": "可接受回滚重放日志的准核心库" }
+      ]
+    },
+    {
+      "id": "③",
+      "title": "physical2logical + 反向同步",
+      "subtitle": "物理备库转逻辑 + 双向安全网",
+      "tone": "main",
+      "primary": true,
+      "icon": "✓",
+      "verdict": "核心库零停机优选",
+      "rows": [
+        { "k": "写入冻结", "v": "4.5 s（LSN 排空 + 序列同步）", "tone": "good" },
+        { "k": "WAL 保留", "v": "仅 21.97 GiB（无爆盘风险）", "tone": "good" },
+        { "k": "T+30 回滚", "v": "反向切回仅 8.0 s（0.13 min）", "tone": "good" },
+        { "k": "数据损失", "v": "RPO = 0（零事务丢失）", "tone": "good" },
+        { "k": "适用场景", "v": "高并发账务与核心交易大库" }
+      ]
+    }
+  ],
+  "footline": {
+    "text": "结论：评审大版本升级不能只看计划停机分钟数，必须把 T+30 min 发现隐式计划回退时的回滚 RTO 与 RPO 写进门禁",
+    "dashed": true
+  }
+}

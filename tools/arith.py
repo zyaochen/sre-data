@@ -21,7 +21,8 @@
   python3 tools/arith.py es_shards 1800 3600 64 30 4              # 1.8TiB across 3600 shards on 64GiB heap
   python3 tools/arith.py ec_rebuild 8 4 16 4 1.5                  # RS(8+4), 16TB drive, 4h rebuild, 1.5% AFR
   python3 tools/arith.py hnsw_mem 100000000 768 16 4 512 32       # 100M*768d HNSW RAM + 512GiB KV pool
-  python3 tools/arith.py run 23                                   # Execute calc/23.py (or 24 / all)
+  python3 tools/arith.py ebs_burst 200 2400                       # 200GiB gp2 @ 2400 IOPS -> burst depletion & drop
+  python3 tools/arith.py run 26                                   # Execute calc/26.py (or 01..26 / all)
 
 Standard library only.
 """
@@ -434,6 +435,30 @@ def hnsw_kv_footprint(
     return vec_gib, graph_gib, total_gib, sq8_gib, kv_entries
 
 
+def ebs_burst_depletion(
+    vol_gib,
+    demand_iops,
+    burst_cap_iops=3000.0,
+    bucket_credits=5_400_000.0,
+):
+    """Return (base_iops, burst_iops, deplete_min, refill_idle_h, drop_ratio_x) for AWS EBS gp2."""
+    if vol_gib <= 0 or demand_iops <= 0 or burst_cap_iops <= 0 or bucket_credits <= 0:
+        raise ValueError(
+            "positive vol_gib, demand_iops, burst_cap_iops, and bucket_credits required"
+        )
+    base_iops = max(100.0, min(16_000.0, 3.0 * vol_gib))
+    burst_iops = max(burst_cap_iops, base_iops)
+    eff_demand = min(demand_iops, burst_iops)
+    if eff_demand > base_iops:
+        deplete_min = (bucket_credits / (eff_demand - base_iops)) / 60.0
+        drop_ratio_x = eff_demand / base_iops
+    else:
+        deplete_min = math.inf
+        drop_ratio_x = 1.0
+    refill_idle_h = (bucket_credits / base_iops) / 3600.0
+    return base_iops, burst_iops, deplete_min, refill_idle_h, drop_ratio_x
+
+
 def run(cmd, a):
     if cmd == "run":
         target = a[0] if a else "all"
@@ -576,6 +601,19 @@ def run(cmd, a):
         return (
             f"vectors {vg:.2f} GiB + graph {gg:.2f} GiB = {tg:.2f} GiB "
             f"(SQ8 {sq8:.2f} GiB){kv_part}"
+        )
+    if cmd == "ebs_burst":
+        bcap = f[2] if len(f) > 2 else 3000.0
+        cred = f[3] if len(f) > 3 else 5_400_000.0
+        base, burst, dmin, ref_h, drop = ebs_burst_depletion(f[0], f[1], bcap, cred)
+        dep_part = (
+            f"depletes in {dmin:.2f} min (post-cliff {drop:.2f}x drop)"
+            if math.isfinite(dmin)
+            else "sustained (no burst credit drain)"
+        )
+        return (
+            f"base {base:.0f} IOPS, burst {burst:.0f} IOPS, {dep_part}, "
+            f"idle refill {ref_h:.2f} h"
         )
     raise KeyError(cmd)
 
