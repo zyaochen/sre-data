@@ -4,10 +4,10 @@
 
 ## 核心结论
 
-- **列存扫描与多模态随机抽样存在物理布局冲突，Lance 偏移直跳可将 256 KiB 样本点查读放大从 102x 压回 1.0x**。Parquet 靠粗粒度行组（默认 128 MiB，规范推荐 `512 MB–1 GB`）与 1 MiB 默认数据页换取高压缩率 [[1]](https://parquet.apache.org/docs/file-format/)，但在第 1.2 节示意算例下，随机点查单张 256 KiB（0.25 MiB）图像被迫整页拉取解压 25.6 MiB（102x 放大），对象存储延迟常达数十至数百毫秒。顺序预训练宜选 1 GB WebDataset TAR [[4]](https://arxiv.org/abs/2001.01858)，动态重采样宜选无行组、按偏移直跳的 Lance [[5]](https://lance.org/format/file/) 或本地分块缓存的 MDS [[6]](https://docs.mosaicml.com/projects/streaming/en/stable/)。
-- **Iceberg 靠四级不可变树实现无锁快照隔离，但高频微批会让清单层先于存储容量触顶**。60 s 微批在 8,192 并发槽位下单日制造约 1,180 万 个约 1.54 MiB 碎文件（示意参数），堆积 4,800 个 Manifest 时 Driver 解析耗时可达数十秒甚至 OOM [[7]](https://iceberg.apache.org/spec/) [[8]](https://iceberg.apache.org/docs/latest/maintenance/)。后台须常驻 Binpack 重写至 512 MiB，且孤儿文件清理保留期守住官方默认的 3 天（72 h）安全窗。
-- **100 TB 语料去重效率取决于 MinHash LSH 波段拐点与远端推式 Shuffle 合并**。128 维签名下 `b=16, r=8` 将阶跃拐点定在 0.707（`s=0.8` 捕获率 94.7%，`s=0.4` 误入仅 1.0%），误配 `b=32, r=4`（拐点 0.420）会使 `s=0.4` 误入率升至 56.4% [[13]](http://www.mmds.org/)。`10,000 Map × 10,000 Reduce` 洗牌 100 TB 时，Celeborn [[17]](https://celeborn.apache.org/docs/latest/developers/overview/) 推式聚合将 1 亿 个 1.0 MB 随机块合并为 10,000 个 10 GB 顺序文件。
-- **可复现续训要求 $`O(1)`$ 算术置换且数据游标随模型权重同目录原子提交**。广义 Feistel 置换以 $`O(1)`$ 内存定位分片与样本 [[20]](https://web.cs.ucdavis.edu/~rogaway/papers/subset.pdf)；`StatefulDataLoader` 聚合单 Rank 多进程 Worker 游标并隔离预取残留 [[21]](https://meta-pytorch.org/data/main/torchdata.stateful_dataloader.html)。配合支持按全局样本偏移重分片的数据集（如 `StreamingDataset` 或 Feistel 索引集）并将游标随权重写入同一 DCP 目录 [[22]](https://docs.pytorch.org/docs/stable/distributed.checkpoint.html)，可在 `DP 128→96` 变轨时快进衔接第 42,001 步，做到 0 重复与 0 遗漏。
+- **列存扫描与多模态随机抽样存在物理布局冲突，Lance 偏移直跳可将 256 KiB 样本点查读放大从 102x 压回 1.0x**。Parquet 靠粗粒度行组（默认 128 MiB，规范推荐 `512 MB–1 GB`）与 1 MiB 默认数据页换取高压缩率 [[1]](https://parquet.apache.org/docs/file-format/)，但在第 1.2 节示意算例下，随机点查单张 256 KiB（0.25 MiB）图像被迫整页拉取解压 25.6 MiB（102x 放大），对象存储延迟常达数十至数百毫秒。顺序预训练宜选 1 GB WebDataset TAR [[2]](https://arxiv.org/abs/2001.01858)，动态重采样宜选无行组、按偏移直跳的 Lance [[3]](https://lance.org/format/file/) 或本地分块缓存的 MDS [[4]](https://docs.mosaicml.com/projects/streaming/en/stable/)。
+- **Iceberg 靠四级不可变树实现无锁快照隔离，但高频微批会让清单层先于存储容量触顶**。60 s 微批在 8,192 并发槽位下单日制造约 1,180 万 个约 1.54 MiB 碎文件（示意参数），堆积 4,800 个 Manifest 时 Driver 解析耗时可达数十秒甚至 OOM [[5]](https://iceberg.apache.org/spec/) [[6]](https://iceberg.apache.org/docs/latest/maintenance/)。后台须常驻 Binpack 重写至 512 MiB，且孤儿文件清理保留期守住官方默认的 3 天（72 h）安全窗。
+- **100 TB 语料去重效率取决于 MinHash LSH 波段拐点与远端推式 Shuffle 合并**。128 维签名下 `b=16, r=8` 将阶跃拐点定在 0.707（`s=0.8` 捕获率 94.7%，`s=0.4` 误入仅 1.0%），误配 `b=32, r=4`（拐点 0.420）会使 `s=0.4` 误入率升至 56.4% [[7]](http://www.mmds.org/)。`10,000 Map × 10,000 Reduce` 洗牌 100 TB 时，Celeborn [[8]](https://celeborn.apache.org/docs/latest/developers/overview/) 推式聚合将 1 亿 个 1.0 MB 随机块合并为 10,000 个 10 GB 顺序文件。
+- **可复现续训要求 $`O(1)`$ 算术置换且数据游标随模型权重同目录原子提交**。广义 Feistel 置换以 $`O(1)`$ 内存定位分片与样本 [[9]](https://web.cs.ucdavis.edu/~rogaway/papers/subset.pdf)；`StatefulDataLoader` 聚合单 Rank 多进程 Worker 游标并隔离预取残留 [[10]](https://meta-pytorch.org/data/main/torchdata.stateful_dataloader.html)。配合支持按全局样本偏移重分片的数据集（如 `StreamingDataset` 或 Feistel 索引集）并将游标随权重写入同一 DCP 目录 [[11]](https://docs.pytorch.org/docs/stable/distributed.checkpoint.html)，可在 `DP 128→96` 变轨时快进衔接第 42,001 步，做到 0 重复与 0 遗漏。
 
 本文对应全书四个数据维度中的吞吐与放大（列存点查读放大、小文件清单放大、Shuffle 随机 I/O 放大）与持久与事务（`metadata.json` CAS 提交、快照隔离、权重与游标协同快照）。同时联动分片与恢复（倾斜桶拆分、变轨重分片、72 h 安全回收）与复制与共识（Shuffle 双副本与目录锁，见 [DATA-06](./06-raft-paxos-quorum.md)、[DATA-08](./08-etcd-zk-controlplane.md)），上承 [DATA-18](./18-object-storage-ec-cache.md)，下启 [DATA-20](./20-vector-db-kv-store.md)。
 
@@ -27,12 +27,12 @@
 
 ### 1.1 Parquet 行组、列块与页结构：Dremel 嵌套编码、字典压缩与 Bloom 过滤器算术
 
-Apache Parquet [[1]](https://parquet.apache.org/docs/file-format/) 源自 Google Dremel 列式嵌套存储模型 [[2]](https://research.google/pubs/dremel-interactive-analysis-of-web-scale-datasets/)，采用“水平切行组、垂直切列块、块内分页压缩、尾部集中写 Footer”的四层物理布局：
+Apache Parquet [[1]](https://parquet.apache.org/docs/file-format/) 源自 Google Dremel 列式嵌套存储模型 [[12]](https://research.google/pubs/dremel-interactive-analysis-of-web-scale-datasets/)，采用“水平切行组、垂直切列块、块内分页压缩、尾部集中写 Footer”的四层物理布局：
 
 1. **Row Group（行组）**：水平切分的批量并行扫描单元，常见 128 MiB–512 MiB，Parquet 配置指南推荐 `512 MB–1 GB`。
 2. **Column Chunk（列块）**：同列数据在行组内连续存放。宽表含 32 列时，过滤只读 `quality_score` 与 `lang` 两列仅需发起 HTTP `Range` 拉取对应列块，跳过 `95%+` 无关字节。
 3. **Page（数据页，默认 1 MiB）**：列块内的最小压缩与校验单元，用 Dremel Repetition / Definition Level 表示任意嵌套结构并配字典与 RLE 编码。压缩作用于整页，无法不解压整页而单取第 `k` 行。
-4. **Footer 与 Page Index**：尾部存放 `FileMetaData`（Schema、偏移、列级 `min`/`max`）与魔数 `PAR1`。`parquet-mr` 1.11+ 外置页级 `ColumnIndex`/`OffsetIndex`，1.12+ 支持按列块写入 Split Block Bloom Filter 加速高基数 `doc_id` 等值裁剪 [[3]](https://parquet.apache.org/docs/file-format/bloomfilter/)。
+4. **Footer 与 Page Index**：尾部存放 `FileMetaData`（Schema、偏移、列级 `min`/`max`）与魔数 `PAR1`。`parquet-mr` 1.11+ 外置页级 `ColumnIndex`/`OffsetIndex`，1.12+ 支持按列块写入 Split Block Bloom Filter 加速高基数 `doc_id` 等值裁剪 [[13]](https://parquet.apache.org/docs/file-format/bloomfilter/)。
 
 高基数哈希串无法靠 `min`/`max` 裁剪。若单 128 MiB 行组含 1,000,000 条唯一文档、目标误判率 1%（0.01），用 `tools/arith.py bloom` 复算单行组与 1 亿 键开销：
 
@@ -64,7 +64,7 @@ for idx in range(rg0.num_columns):
 
 ### 1.2 多模态随机抽样的读放大陷阱：单张 256 KiB 图像为何在 Parquet 触发 102x 读放大
 
-进入多模态大模型训练（如图文对对比学习、视觉指令微调或视频帧抽样）后，训练引擎常需根据实时域损失动态调整数据配比，或按全局随机排列下标 `idx` 点查单条样本 `(caption, image_bytes)`。此时，Parquet、WebDataset TAR 与面向 AI 训练的 Lance / MDS 在物理 I/O 路径上呈现出数量级差异 [[4]](https://arxiv.org/abs/2001.01858) [[5]](https://lance.org/format/file/) [[6]](https://docs.mosaicml.com/projects/streaming/en/stable/)：
+进入多模态大模型训练（如图文对对比学习、视觉指令微调或视频帧抽样）后，训练引擎常需根据实时域损失动态调整数据配比，或按全局随机排列下标 `idx` 点查单条样本 `(caption, image_bytes)`。此时，Parquet、WebDataset TAR 与面向 AI 训练的 Lance / MDS 在物理 I/O 路径上呈现出数量级差异 [[2]](https://arxiv.org/abs/2001.01858) [[3]](https://lance.org/format/file/) [[4]](https://docs.mosaicml.com/projects/streaming/en/stable/)：
 
 ![多模态随机点查下，Lance 将读放大从百倍压回 1.0x](assets/19-lakehouse-training-data/fig-02.svg)
 
@@ -81,17 +81,17 @@ $$\text{RAF}_{\text{point}} = \frac{B_{\text{read}}}{S_{\text{payload}}}$$
 ![Parquet 随机抽样单张 256 KiB 图像触发 102x 读放大](assets/19-lakehouse-training-data/fig-03.svg)
 
 1. **Parquet 默认大页块（102x 放大，示意算例）**：每批 100 条图像打入同一页块，随机点查 1 条被迫拉取并解压整块 25.6 MiB，读放大达 $`25.6 / 0.25 = 102.4\text{x}`$（约 102x），对象存储点查耗时常达 50–200 ms。若 8 卡节点每秒需喂入 1,600 张图（净流量 400 MiB/s），网卡将承受约 $`400 \times 102.4 \approx 40.0\text{ GiB/s}`$ 无效带宽而迅速饱和。
-2. **MDS 未命中本地分片缓存（64x 放大）**：MosaicML MDS 按压缩分块（如 16.0 MiB Shard）打包；冷随机点查未命中本地 NVMe 缓存时整块拉取 16.0 MiB，放大 $`16.0 / 0.25 = 64\text{x}`$ [[6]](https://docs.mosaicml.com/projects/streaming/en/stable/)（顺序流式消费时摊销趋近 1.0x）。
+2. **MDS 未命中本地分片缓存（64x 放大）**：MosaicML MDS 按压缩分块（如 16.0 MiB Shard）打包；冷随机点查未命中本地 NVMe 缓存时整块拉取 16.0 MiB，放大 $`16.0 / 0.25 = 64\text{x}`$ [[4]](https://docs.mosaicml.com/projects/streaming/en/stable/)（顺序流式消费时摊销趋近 1.0x）。
 3. **Parquet 调小页尺寸（16x 放大）**：收紧页阈值至 4.0 MiB 仍有 16x 放大；若强压至每行一页，亿行文件的 Page Header 与 `OffsetIndex` 会膨胀至数 `GiB` 占满内存。
-4. **Lance 偏移索引直读（1.0x 零放大）**：JPEG/MP4 本属高熵编码，Lance 避免对大对象做无效整页二次压缩，按 `uint64` 偏移与长度定位载荷，文件层存 `buffer_offsets`，Blob v2 存 `[position, position + size)` [[5]](https://lance.org/format/file/)。查询时精准发起 256 KiB（0.25 MiB）Range 读，放大压回 1.0x，本地 NVMe < 1 ms，对象存储仅 `1–2 RTT`。
+4. **Lance 偏移索引直读（1.0x 零放大）**：JPEG/MP4 本属高熵编码，Lance 避免对大对象做无效整页二次压缩，按 `uint64` 偏移与长度定位载荷，文件层存 `buffer_offsets`，Blob v2 存 `[position, position + size)` [[3]](https://lance.org/format/file/)。查询时精准发起 256 KiB（0.25 MiB）Range 读，放大压回 1.0x，本地 NVMe < 1 ms，对象存储仅 `1–2 RTT`。
 
 ### 1.3 WebDataset、MosaicML MDS 与 Lance 选型边界：固定顺序预训练 vs 动态重采样与课程学习
 
 按语料生命周期与访问模式分层选型：
 - **原始入湖与纯文本清洗 → Parquet（128 MiB–512 MiB 行组 + Zstd）**：文本压缩率 `4x–8x`，Spark/Ray/DuckDB 原生列裁剪最高效。
-- **固定配比流式预训练 → WebDataset（1 GB POSIX TAR 分片）** [[4]](https://arxiv.org/abs/2001.01858)：将图文同名文件紧邻打入 1 GB 连续 TAR 包，Worker 顺序流读取并在内存窗口局部打乱，顺序吞吐满载，但不支持列过滤与跨片随机寻址。
-- **多源动态配比流式训练 → MosaicML MDS** [[6]](https://docs.mosaicml.com/projects/streaming/en/stable/)：靠紧凑 `index.json` 支持按步调整混合权重与本地 NVMe 环形缓存淘汰。
-- **多模态过滤、重采样与课程学习 → Lance** [[5]](https://lance.org/format/file/)：标量列先过滤行号，再延迟物化（Late Materialization）精准拉取图像列：
+- **固定配比流式预训练 → WebDataset（1 GB POSIX TAR 分片）** [[2]](https://arxiv.org/abs/2001.01858)：将图文同名文件紧邻打入 1 GB 连续 TAR 包，Worker 顺序流读取并在内存窗口局部打乱，顺序吞吐满载，但不支持列过滤与跨片随机寻址。
+- **多源动态配比流式训练 → MosaicML MDS** [[4]](https://docs.mosaicml.com/projects/streaming/en/stable/)：靠紧凑 `index.json` 支持按步调整混合权重与本地 NVMe 环形缓存淘汰。
+- **多模态过滤、重采样与课程学习 → Lance** [[3]](https://lance.org/format/file/)：标量列先过滤行号，再延迟物化（Late Materialization）精准拉取图像列：
 
 ```python
 import lance
@@ -105,15 +105,15 @@ batch = ds.take_row_ids(tbl_ids["_rowid"].to_pylist()[:64], columns=["caption", 
 
 ## 第 2 章 · Apache Iceberg 元数据树与小文件风暴：原子快照隔离、清单膨胀与后台并发合并
 
-当数十条爬虫流、合成数据生成管线、人工标注回流与清洗任务并发向同一个百 `PB` 对象存储桶增删改语料时，传统的「Hive 分区目录 + `LIST` 对象前缀」模式暴露出两类结构性缺陷：第一，跨多个文件与分区的写入不具备原子性，下游训练作业可能读到写了一半的残缺批次；第二，对象存储按前缀列举百万级文件耗时数分钟且极易撞上请求速率上限 [[9]](https://www.cidrdb.org/cidr2021/papers/cidr2021_paper17.pdf) [[11]](https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance.html)。Apache Iceberg 在不可变数据文件之上架设四级元数据树，把目录扫描替换为确定性的快照文件寻址 [[7]](https://iceberg.apache.org/spec/)。
+当数十条爬虫流、合成数据生成管线、人工标注回流与清洗任务并发向同一个百 `PB` 对象存储桶增删改语料时，传统的「Hive 分区目录 + `LIST` 对象前缀」模式暴露出两类结构性缺陷：第一，跨多个文件与分区的写入不具备原子性，下游训练作业可能读到写了一半的残缺批次；第二，对象存储按前缀列举百万级文件耗时数分钟且极易撞上请求速率上限 [[14]](https://www.cidrdb.org/cidr2021/papers/cidr2021_paper17.pdf) [[15]](https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance.html)。Apache Iceberg 在不可变数据文件之上架设四级元数据树，把目录扫描替换为确定性的快照文件寻址 [[5]](https://iceberg.apache.org/spec/)。
 
 ### 2.1 Iceberg 四级元数据树与乐观并发：Catalog CAS 切换、Manifest List 与列级裁剪
 
-Iceberg Table Spec v2 [[7]](https://iceberg.apache.org/spec/) 将表的每次变更固化为四级不可变树：
+Iceberg Table Spec v2 [[5]](https://iceberg.apache.org/spec/) 将表的每次变更固化为四级不可变树：
 1. **Iceberg Catalog（原子目录指针）**：维护表名到最新 `v*.metadata.json` 的唯一映射，事务提交收敛为顶层指针的一次 CAS 原子切换。
 2. **Metadata File（`v*.metadata.json`）**：记录 Schema 演进、分区规则（支持隐藏分区演进）及全部存活快照列表与 `current-snapshot-id`。
 3. **Manifest List（`snap-*.avro`）**：每个快照对应一份清单列表，指向子层各 Manifest 并保存分区上下界，供计划阶段整批裁剪。
-4. **Manifest File（`*-m*.avro`）与 Data / Delete Files**：列出物理数据文件或行级删除文件，并持久化单文件行数、字节数及各列 `lower_bounds`/`upper_bounds` [[7]](https://iceberg.apache.org/spec/)。其中 v2 的删除文件分为按路径加行号的 Position Delete 与按列值的 Equality Delete。
+4. **Manifest File（`*-m*.avro`）与 Data / Delete Files**：列出物理数据文件或行级删除文件，并持久化单文件行数、字节数及各列 `lower_bounds`/`upper_bounds` [[5]](https://iceberg.apache.org/spec/)。其中 v2 的删除文件分为按路径加行号的 Position Delete 与按列值的 Equality Delete。
 
 该结构带来两项训练级保障：一是零 `LIST` 确定性寻址，绕开对象存储目录枚举；二是快照时间旅行，训练启动固定 `VERSION AS OF <snapshot_id>`（如快照 `s10`），持续数周读取字节级恒定视图。
 
@@ -129,7 +129,7 @@ Iceberg 消除了目录 `LIST`，却将小文件代价转嫁到了清单层。�
 $$N_{\text{files/day}} = 1,440 \times 8,192 = 11,796,480 \approx 1,180\text{ 万个}$$
 
 - 日增 17.3 TiB 语料摊至约 1,180 万 个文件，均值约 1.54 MiB（远低于 512 MiB 目标水位）；连续运行 80 h 未合并清单时，快照 `s11`（`snap-11.avro`）下堆积 4,800 个 Manifest（含大量碎 Position Delete 清单）。
-- 下游读取 `s11` 时先遇 Driver 计划停滞与 OOM：示意负载下反序列化千万条 `DataFile` 统计可占去 14–22 GiB 堆内存，解析 4,800 个清单耗时数十秒直至 OOM（清单维护机制见 [[8]](https://iceberg.apache.org/docs/latest/maintenance/)）。紧接着会触发 S3 `503 SlowDown`：千卡并发拉取 1.5 MiB 碎文件会迅速推高单前缀请求率，在自动分区扩展完成前大批请求返回 HTTP 503；AWS S3 现行基线为每分区前缀至少 `11,000 GET/HEAD/s` 且自动扩展 [[11]](https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance.html)。
+- 下游读取 `s11` 时先遇 Driver 计划停滞与 OOM：示意负载下反序列化千万条 `DataFile` 统计可占去 14–22 GiB 堆内存，解析 4,800 个清单耗时数十秒直至 OOM（清单维护机制见 [[6]](https://iceberg.apache.org/docs/latest/maintenance/)）。紧接着会触发 S3 `503 SlowDown`：千卡并发拉取 1.5 MiB 碎文件会迅速推高单前缀请求率，在自动分区扩展完成前大批请求返回 HTTP 503；AWS S3 现行基线为每分区前缀至少 `11,000 GET/HEAD/s` 且自动扩展 [[15]](https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance.html)。
 
 值班 SRE 可查 Iceberg 的 Spark 隐藏元数据表 `.manifests` 与 `.files`（见 Iceberg Spark Queries 文档）快速完成碎片体检：
 
@@ -152,15 +152,15 @@ GROUP BY content;
 
 ### 2.3 流式微批并发合并与孤儿文件清理：乐观并发 OCC 与 72 h 安全保留窗
 
-治理千万级碎文件绝不能停掉上游 60 s 实时入湖链路。Iceberg 依靠快照级乐观并发控制（Optimistic Concurrency Control, OCC），让后台异步 Binpack 合并器与前台 Flink 写入器无锁并行运行 [[7]](https://iceberg.apache.org/spec/) [[8]](https://iceberg.apache.org/docs/latest/maintenance/)：
+治理千万级碎文件绝不能停掉上游 60 s 实时入湖链路。Iceberg 依靠快照级乐观并发控制（Optimistic Concurrency Control, OCC），让后台异步 Binpack 合并器与前台 Flink 写入器无锁并行运行 [[5]](https://iceberg.apache.org/spec/) [[6]](https://iceberg.apache.org/docs/latest/maintenance/)：
 
 ![流式微批写入与后台合并靠乐观并发和保留窗协同](assets/19-lakehouse-training-data/fig-05.svg)
 
 完整的无锁协同与回收分两阶段：
 1. **并发重写与 OCC 提交**：Flink 持续写出 1.5 MiB 碎文件并 CAS 提交 `s10 → s11`；后台合并器基于 `s10` 读取旧碎文件重写为 512 MiB 大文件，期间 Flink 又提交 `s11 → s12`。合并器提交 `s13` 时校验 `s10..s12` 未对被重写文件追加行级删除，即原子生效 `s13`（旧碎文件逻辑退役，仅保留供历史快照时间旅行读取）。
-2. **快照过期与逾 72 h 孤儿清理**：先调 `expire_snapshots` 摘除超期快照，再调 `remove_orphan_files` 物理删除无主孤儿文件 [[8]](https://iceberg.apache.org/docs/latest/maintenance/) [[10]](https://iceberg.apache.org/docs/latest/spark-procedures/)。硬红线是 `remove_orphan_files` 的 `older_than` 严禁小于 72 h：新文件先写对象存储，数小时后才随快照提交进 Manifest；若误设为 1 h，清理器会直接抹除在途长作业的未提交文件，导致提交后整表报 `FileNotFoundException`。
+2. **快照过期与逾 72 h 孤儿清理**：先调 `expire_snapshots` 摘除超期快照，再调 `remove_orphan_files` 物理删除无主孤儿文件 [[6]](https://iceberg.apache.org/docs/latest/maintenance/) [[16]](https://iceberg.apache.org/docs/latest/spark-procedures/)。硬红线是 `remove_orphan_files` 的 `older_than` 严禁小于 72 h：新文件先写对象存储，数小时后才随快照提交进 Manifest；若误设为 1 h，清理器会直接抹除在途长作业的未提交文件，导致提交后整表报 `FileNotFoundException`。
 
-标准 Iceberg 定时维护 Spark SQL 存储过程如下 [[10]](https://iceberg.apache.org/docs/latest/spark-procedures/)：
+标准 Iceberg 定时维护 Spark SQL 存储过程如下 [[16]](https://iceberg.apache.org/docs/latest/spark-procedures/)：
 
 ```sql
 -- 1) 按分区渐进执行 Binpack 合并，目标文件 512 MiB (536870912 B)，并消除关联 Position Delete
@@ -193,15 +193,15 @@ CALL prod_catalog.system.remove_orphan_files(
 
 ## 第 3 章 · 百 TB 级分布式语料清洗与 Shuffle：MinHash LSH 近似去重、Celeborn 推式聚合与流式背压
 
-原始网页语料（如 CommonCrawl）中含有大量近似重复文本（转载新闻、爬虫镜像站、导航栏变体）：ACL 2022 测得 C4 与 RealNews 的近似重复样本分别占 3.04% 与 13.63% [[14]](https://aclanthology.org/2022.acl-long.577/)。FineWeb 对 96 份 CommonCrawl 快照按单份做 MinHash 去重，将基础过滤后的约 36 T token 压至 20 T（全局跨快照去重在最旧快照上可删去高达 90%）[[15]](https://arxiv.org/abs/2406.17557)。直接喂入预训练不仅白烧算力，还会推高模型逐字背诵（Memorization）风险并压低评测泛化分 [[14]](https://aclanthology.org/2022.acl-long.577/)。在 100 TB 规模上对百亿文档做全局近似去重，难点在于高基数分桶倾斜与跨万核网络/磁盘 Shuffle 放大。
+原始网页语料（如 CommonCrawl）中含有大量近似重复文本（转载新闻、爬虫镜像站、导航栏变体）：ACL 2022 测得 C4 与 RealNews 的近似重复样本分别占 3.04% 与 13.63% [[17]](https://aclanthology.org/2022.acl-long.577/)。FineWeb 对 96 份 CommonCrawl 快照按单份做 MinHash 去重，将基础过滤后的约 36 T token 压至 20 T（全局跨快照去重在最旧快照上可删去高达 90%）[[18]](https://arxiv.org/abs/2406.17557)。直接喂入预训练不仅白烧算力，还会推高模型逐字背诵（Memorization）风险并压低评测泛化分 [[17]](https://aclanthology.org/2022.acl-long.577/)。在 100 TB 规模上对百亿文档做全局近似去重，难点在于高基数分桶倾斜与跨万核网络/磁盘 Shuffle 放大。
 
 ### 3.1 MinHash LSH 近似去重算术：128 维签名波段划分与召回阶跃拐点
 
-两两计算百亿文档 `5-gram` Jaccard 相似度具 $`O(N^2)`$ 复杂度，物理上不可行。标准管线（如 FineWeb [[15]](https://arxiv.org/abs/2406.17557)）用 Broder MinHash [[12]](https://ieeexplore.ieee.org/document/666900) 结合 LSH [[13]](http://www.mmds.org/) 压至近线性：
-1. 对每篇文档 `5-gram` 集合用 $`K`$ 个独立哈希取最小值压成定长签名，单维相等概率等于真实 Jaccard 相似度 $`s`$。下文算例取常见的 $`K = 128`$；FineWeb 实际采用 112 个哈希、14 桶 × 8 行 [[15]](https://arxiv.org/abs/2406.17557)。
+两两计算百亿文档 `5-gram` Jaccard 相似度具 $`O(N^2)`$ 复杂度，物理上不可行。标准管线（如 FineWeb [[18]](https://arxiv.org/abs/2406.17557)）用 Broder MinHash [[19]](https://ieeexplore.ieee.org/document/666900) 结合 LSH [[7]](http://www.mmds.org/) 压至近线性：
+1. 对每篇文档 `5-gram` 集合用 $`K`$ 个独立哈希取最小值压成定长签名，单维相等概率等于真实 Jaccard 相似度 $`s`$。下文算例取常见的 $`K = 128`$；FineWeb 实际采用 112 个哈希、14 桶 × 8 行 [[18]](https://arxiv.org/abs/2406.17557)。
 2. 将 128 维切为 $`b`$ 个波段（Bands）、每波段 $`r`$ 行（$`b \times r = 128`$），以 `(band_id, band_hash)` 做 Shuffle Key；只要任一波段内 $`r`$ 行全相等，即落入同一候选桶裁剪。
 
-设真实 Jaccard 相似度为 $`s \in [0, 1]`$，单波段全等概率为 $`s^r`$，进入同一候选桶概率遵循 S 型阶跃曲线 [[13]](http://www.mmds.org/)：
+设真实 Jaccard 相似度为 $`s \in [0, 1]`$，单波段全等概率为 $`s^r`$，进入同一候选桶概率遵循 S 型阶跃曲线 [[7]](http://www.mmds.org/)：
 
 $$P_{\text{cand}}(s) = 1 - \left(1 - s^r\right)^b, \qquad s^* \approx \left(\frac{1}{b}\right)^{1/r}$$
 
@@ -219,7 +219,7 @@ $$P_{\text{cand}}(s) = 1 - \left(1 - s^r\right)^b, \qquad s^* \approx \left(\fra
 
 ### 3.2 百 TB 洗牌退化与远端推式 Shuffle：从 1 亿随机小块到 Celeborn 万路顺序流
 
-即便选对了 `b=16, r=8`，当 100 TB 中间签名与文档 ID 在 10,000 Map × 10,000 Reduce 规模的 Spark 作业中执行全局分组时，传统引擎内置的拉式外部洗牌（Pull-Based External Shuffle）仍会撞上物理 I/O 瓶颈 [[16]](https://www.vldb.org/pvldb/vol13/p3382-shen.pdf) [[18]](https://www.cs.princeton.edu/~mfreed/docs/riffle-eurosys18.pdf)：
+即便选对了 `b=16, r=8`，当 100 TB 中间签名与文档 ID 在 10,000 Map × 10,000 Reduce 规模的 Spark 作业中执行全局分组时，传统引擎内置的拉式外部洗牌（Pull-Based External Shuffle）仍会撞上物理 I/O 瓶颈 [[20]](https://www.vldb.org/pvldb/vol13/p3382-shen.pdf) [[21]](https://www.cs.princeton.edu/~mfreed/docs/riffle-eurosys18.pdf)：
 
 ![远端推式 Shuffle 将 1 亿随机小块合并为万路顺序流](assets/19-lakehouse-training-data/fig-06.svg)
 
@@ -233,19 +233,19 @@ $ python3 tools/arith.py shard_hotspot 10000 1000000 0.0 10000000
 mean 100.0 QPS/shard, hottest 142.9 QPS/shard (1.43x skew)
 ```
 
-单一热桶高达均值 1,855.23x。治本须前置 URL + SHA256 精确去重并开启 Spark AQE 倾斜拆分 [[24]](https://spark.apache.org/docs/latest/sql-performance-tuning.html)，同时切换至远端合并/推式 Shuffle 服务，如 LinkedIn Magnet [[16]](https://www.vldb.org/pvldb/vol13/p3382-shen.pdf)、Meta Riffle [[18]](https://www.cs.princeton.edu/~mfreed/docs/riffle-eurosys18.pdf) / Cosco [[25]](https://web.archive.org/web/20230315022637/https://www.databricks.com/session/cosco-an-efficient-facebook-scale-shuffle-service) 或 Apache Celeborn [[17]](https://celeborn.apache.org/docs/latest/developers/overview/)。以 Celeborn 为例，Mapper 按分区攒批网络推送至 Worker 服务端实时合并追加，将 1 亿 个 1.0 MB 碎片收敛为 10,000 个顺序文件（每分区 10 GB 追加写），超限自动触发 Partition Split 且支持双副本免重算。
+单一热桶高达均值 1,855.23x。治本须前置 URL + SHA256 精确去重并开启 Spark AQE 倾斜拆分 [[22]](https://spark.apache.org/docs/latest/sql-performance-tuning.html)，同时切换至远端合并/推式 Shuffle 服务，如 LinkedIn Magnet [[20]](https://www.vldb.org/pvldb/vol13/p3382-shen.pdf)、Meta Riffle [[21]](https://www.cs.princeton.edu/~mfreed/docs/riffle-eurosys18.pdf) / Cosco [[23]](https://web.archive.org/web/20230315022637/https://www.databricks.com/session/cosco-an-efficient-facebook-scale-shuffle-service) 或 Apache Celeborn [[8]](https://celeborn.apache.org/docs/latest/developers/overview/)。以 Celeborn 为例，Mapper 按分区攒批网络推送至 Worker 服务端实时合并追加，将 1 亿 个 1.0 MB 碎片收敛为 10,000 个顺序文件（每分区 10 GB 追加写），超限自动触发 Partition Split 且支持双副本免重算。
 
 ### 3.3 异构 CPU/GPU 流式清洗背压：Ray Data 内存硬限与算子解耦
 
-多模态清洗常混排对象存储读取、CPU 图像解码与 GPU 打分推理。全量批处理物化 RGB 张量会令中间体积放大 10x 占满内存。Ray Data 采用分块流执行 [[19]](https://docs.ray.io/en/latest/data/internals.html)：CPU 解码与 GPU Actor 池并发流转受控块（`target_max_block_size = 128 MiB`）；当待消费队列逼近 `object_store_memory` 硬限时，调度器凭反压机制暂停派发上游读取任务，把峰值内存锁在常数窗口内。
+多模态清洗常混排对象存储读取、CPU 图像解码与 GPU 打分推理。全量批处理物化 RGB 张量会令中间体积放大 10x 占满内存。Ray Data 采用分块流执行 [[24]](https://docs.ray.io/en/latest/data/internals.html)：CPU 解码与 GPU Actor 池并发流转受控块（`target_max_block_size = 128 MiB`）；当待消费队列逼近 `object_store_memory` 硬限时，调度器凭反压机制暂停派发上游读取任务，把峰值内存锁在常数窗口内。
 
 ## 第 4 章 · 样本级确定性可复现与断点续训：Feistel O(1) 置换、预取隔离与原子游标
 
-万卡预训练中硬件中断属常态：Llama 3 在 16,384 张 H100 上 54 天经历 419 次意外中断，约每 3 小时恢复一次 [[23]](https://arxiv.org/abs/2407.21783)。重启时加载器若不能快速对准下一批次，易引发前段样本重复导致的 Loss 尖刺或尾部高价值语料漏训。
+万卡预训练中硬件中断属常态：Llama 3 在 16,384 张 H100 上 54 天经历 419 次意外中断，约每 3 小时恢复一次 [[25]](https://arxiv.org/abs/2407.21783)。重启时加载器若不能快速对准下一批次，易引发前段样本重复导致的 Loss 尖刺或尾部高价值语料漏训。
 
 ### 4.1 十亿样本 O(1) 全局洗牌：为什么抛弃 `randperm` 改用广义 Feistel 网络
 
-十亿样本（$`N = 10^9`$）下调用 `torch.randperm(N)` 生成 `int64` 数组单份即占 7.45 GiB，8 卡多进程经 Python 引用计数修改触发 `fork()` 写时拷贝后会吞噬数百 `GiB` 主存。工程上改用循环行走广义 Feistel 置换[[20]](https://web.cs.ucdavis.edu/~rogaway/papers/subset.pdf)：取最小 $`k`$ 使 $`2^{2k} \ge N`$，对下标高 $`k`$ 位与低 $`k`$ 位结合 `(seed, epoch)` 执行 4 轮可逆异或混淆，越界则原地继续迭代直至落回 $`[0, N)`$（期望 < 4 次）：
+十亿样本（$`N = 10^9`$）下调用 `torch.randperm(N)` 生成 `int64` 数组单份即占 7.45 GiB，8 卡多进程经 Python 引用计数修改触发 `fork()` 写时拷贝后会吞噬数百 `GiB` 主存。工程上改用循环行走广义 Feistel 置换[[9]](https://web.cs.ucdavis.edu/~rogaway/papers/subset.pdf)：取最小 $`k`$ 使 $`2^{2k} \ge N`$，对下标高 $`k`$ 位与低 $`k`$ 位结合 `(seed, epoch)` 执行 4 轮可逆异或混淆，越界则原地继续迭代直至落回 $`[0, N)`$（期望 < 4 次）：
 
 ```python
 import hashlib
@@ -273,17 +273,17 @@ def feistel_permute(idx: int, n: int, seed: int, epoch: int, rounds: int = 4) ->
             return x
 ```
 
-Feistel 结构在 $`[0, 2^{2k})`$ 上为严格双射，循环行走限制在 $`[0, N)`$ 上仍保持 100% 无碰撞双射，内存恒为 `O(1)`，微秒级即可快进到第 42,000 步。大文件块场景（如 MosaicML StreamingDataset [[6]](https://docs.mosaicml.com/projects/streaming/en/stable/)）常采用两级洗牌：先打乱分片顺序并划分到逻辑节点桶（Canonical Nodes）保顺序吞吐，再在桶内做局部样本洗牌；需要极低内存开销的全局映射时，可将外层置换替换为 Feistel 算法。
+Feistel 结构在 $`[0, 2^{2k})`$ 上为严格双射，循环行走限制在 $`[0, N)`$ 上仍保持 100% 无碰撞双射，内存恒为 `O(1)`，微秒级即可快进到第 42,000 步。大文件块场景（如 MosaicML StreamingDataset [[4]](https://docs.mosaicml.com/projects/streaming/en/stable/)）常采用两级洗牌：先打乱分片顺序并划分到逻辑节点桶（Canonical Nodes）保顺序吞吐，再在桶内做局部样本洗牌；需要极低内存开销的全局映射时，可将外层置换替换为 Feistel 算法。
 
 ### 4.2 多进程异步预取隔离与 DCP 原子协同快照：在 `step=42,000` 续训零重零漏
 
-断点续训极易踩中多进程预取队列（Prefetch Queue）污染游标陷阱：开启 `num_workers = 8, prefetch_factor = 4` 时，Worker 始终超前拉取多达 32 个批次驻留在 IPC 队列中；若保存拉取侧游标，重启就会漏训这 32 批样本。`StatefulDataLoader` [[21]](https://meta-pytorch.org/data/main/torchdata.stateful_dataloader.html) 与 `StreamingDataset` [[6]](https://docs.mosaicml.com/projects/streaming/en/stable/) 用消费端游标提交协议消除该问题：
+断点续训极易踩中多进程预取队列（Prefetch Queue）污染游标陷阱：开启 `num_workers = 8, prefetch_factor = 4` 时，Worker 始终超前拉取多达 32 个批次驻留在 IPC 队列中；若保存拉取侧游标，重启就会漏训这 32 批样本。`StatefulDataLoader` [[10]](https://meta-pytorch.org/data/main/torchdata.stateful_dataloader.html) 与 `StreamingDataset` [[4]](https://docs.mosaicml.com/projects/streaming/en/stable/) 用消费端游标提交协议消除该问题：
 
 ![有状态加载器随权重原子落盘游标，续训零重训零漏训](assets/19-lakehouse-training-data/fig-08.svg)
 
 1. **确定性置换与预取隔离**：Worker 按 `seed + epoch` 与 Feistel $`O(1)`$ 块映射异步拉取，IPC 队列残留批次不计入已提交游标，仅统计主循环实际消费步数。
-2. **DCP 权重与游标同目录原子提交**：在 `step=42,000` 将模型分片、优化器与数据游标写入同一 `torch.distributed.checkpoint`（DCP）目录，由 DCP 在收尾阶段将临时 `.metadata.tmp` 原子重命名为 `.metadata` 提交生效 [[22]](https://docs.pytorch.org/docs/stable/distributed.checkpoint.html)，避免权重与游标步数撕裂。
-3. **配合全局偏移实现弹性变轨（`DP 128→96`）**：`StatefulDataLoader` 自身只聚合单 Rank 多 Worker 状态、不负责跨 Rank 重分片 [[21]](https://meta-pytorch.org/data/main/torchdata.stateful_dataloader.html)。要在 `DP 128→96` 缩容时直接衔接，须持久化全局已消费样本数 $`S_{\text{done}} = 42,000 \times B_{\text{global}}`$（或使用支持弹性重分片的 `StreamingDataset`），恢复时由各 Rank 按新并行度重算下标并快进衔接第 42,001 步，实现 0 重复样本 / 0 遗漏：
+2. **DCP 权重与游标同目录原子提交**：在 `step=42,000` 将模型分片、优化器与数据游标写入同一 `torch.distributed.checkpoint`（DCP）目录，由 DCP 在收尾阶段将临时 `.metadata.tmp` 原子重命名为 `.metadata` 提交生效 [[11]](https://docs.pytorch.org/docs/stable/distributed.checkpoint.html)，避免权重与游标步数撕裂。
+3. **配合全局偏移实现弹性变轨（`DP 128→96`）**：`StatefulDataLoader` 自身只聚合单 Rank 多 Worker 状态、不负责跨 Rank 重分片 [[10]](https://meta-pytorch.org/data/main/torchdata.stateful_dataloader.html)。要在 `DP 128→96` 缩容时直接衔接，须持久化全局已消费样本数 $`S_{\text{done}} = 42,000 \times B_{\text{global}}`$（或使用支持弹性重分片的 `StreamingDataset`），恢复时由各 Rank 按新并行度重算下标并快进衔接第 42,001 步，实现 0 重复样本 / 0 遗漏：
 
 ```python
 import torch.distributed.checkpoint as dcp
@@ -306,15 +306,15 @@ loader.load_state_dict(state[dl_key])
 
 ### 5.1 【示意】Iceberg 孤儿清理窗口误设为 1 小时物理抹除在途合并文件场景
 
-某语料湖团队为压缩对象存储成本，上线每小时调度的 `remove_orphan_files` 并将 `older_than` 设为 `INTERVAL 1 HOUR`。此处为示意参数，官方维护文档默认保留 3 天 [[8]](https://iceberg.apache.org/docs/latest/maintenance/)。当晚重写 20 TiB 分区的 `rewrite_data_files` 作业耗时 2.5 小时：第 1 小时落盘的新 512 MiB Parquet 文件尚未随快照提交进 Manifest，在第 2 小时被当作「超 1 小时无主孤儿」直接 `DELETE`。合并提交后读取端报 `FileNotFoundException`，执行 `rollback_to_snapshot` 回退至 `s10` 才止血（见 [DATA-05](./05-corruption-backup-pitr.md)）。生产 SQL 网关须拦截 `older_than < 72 h` 的清理调用。
+某语料湖团队为压缩对象存储成本，上线每小时调度的 `remove_orphan_files` 并将 `older_than` 设为 `INTERVAL 1 HOUR`。此处为示意参数，官方维护文档默认保留 3 天 [[6]](https://iceberg.apache.org/docs/latest/maintenance/)。当晚重写 20 TiB 分区的 `rewrite_data_files` 作业耗时 2.5 小时：第 1 小时落盘的新 512 MiB Parquet 文件尚未随快照提交进 Manifest，在第 2 小时被当作「超 1 小时无主孤儿」直接 `DELETE`。合并提交后读取端报 `FileNotFoundException`，执行 `rollback_to_snapshot` 回退至 `s10` 才止血（见 [DATA-05](./05-corruption-backup-pitr.md)）。生产 SQL 网关须拦截 `older_than < 72 h` 的清理调用。
 
 ### 5.2 【示意】百 TB 网页近似去重未剥离高频模板页触发拉式 Shuffle 单桶倾斜场景
 
-某团队复现 CommonCrawl 百 `TB` 级 MinHash 去重管线时 [[14]](https://aclanthology.org/2022.acl-long.577/) [[15]](https://arxiv.org/abs/2406.17557)，跳过精确去重且误配 `b=32, r=4` 跑在本地拉式 Shuffle 上。数千万份相同拦截页涌入 0.05% 长尾 Reducer 触发 OOM，上亿个随机小块拉取占满本地 NVMe 并频报 `FetchFailedException` 级联重算，运行 18 小时无有效产出。改为「前置 SHA256 去重 + `b=16, r=8`（拐点 0.707）+ Celeborn 推式合并与大桶切分」[[17]](https://celeborn.apache.org/docs/latest/developers/overview/) 后，可在 3.2 小时内零重试完成。
+某团队复现 CommonCrawl 百 `TB` 级 MinHash 去重管线时 [[17]](https://aclanthology.org/2022.acl-long.577/) [[18]](https://arxiv.org/abs/2406.17557)，跳过精确去重且误配 `b=32, r=4` 跑在本地拉式 Shuffle 上。数千万份相同拦截页涌入 0.05% 长尾 Reducer 触发 OOM，上亿个随机小块拉取占满本地 NVMe 并频报 `FetchFailedException` 级联重算，运行 18 小时无有效产出。改为「前置 SHA256 去重 + `b=16, r=8`（拐点 0.707）+ Celeborn 推式合并与大桶切分」[[8]](https://celeborn.apache.org/docs/latest/developers/overview/) 后，可在 3.2 小时内零重试完成。
 
 ### 5.3 【示意】千卡预训练高频中断下无状态加载器重复喂入前段语料场景
 
-万卡训练每数小时即遇硬件重排 [[23]](https://arxiv.org/abs/2407.21783)。某千卡多模态预训练初期采用无状态流式加载器且未隔离预取队列；一周 11 次中断叠加一次 `DP 128→96` 缩容后，前段分片被重复喂入 3 次以上而中断点附近样本漏训，在 `step=42,000` 诱发梯度与 Loss 尖刺。接入 Feistel $`O(1)`$ 映射与 DCP 原子 `StatefulDataLoader` 游标后，变轨续训即可与无中断基准 Loss 曲线对齐。
+万卡训练每数小时即遇硬件重排 [[25]](https://arxiv.org/abs/2407.21783)。某千卡多模态预训练初期采用无状态流式加载器且未隔离预取队列；一周 11 次中断叠加一次 `DP 128→96` 缩容后，前段分片被重复喂入 3 次以上而中断点附近样本漏训，在 `step=42,000` 诱发梯度与 Loss 尖刺。接入 Feistel $`O(1)`$ 映射与 DCP 原子 `StatefulDataLoader` 游标后，变轨续训即可与无中断基准 Loss 曲线对齐。
 
 ## 第 6 章 · Runbook：数据湖仓小文件膨胀、Shuffle 拥塞与训练断流 12 步应急清单
 
@@ -346,53 +346,53 @@ loader.load_state_dict(state[dl_key])
 
 [1] Apache Parquet Documentation. Parquet File Format (2024) [https://parquet.apache.org/docs/file-format/](https://parquet.apache.org/docs/file-format/)
 
-[2] Sergey Melnik, Andrey Gubarev et al. Dremel: Interactive Analysis of Web-Scale Datasets (PVLDB, Vol. 3, No. 1, 2010) [https://research.google/pubs/dremel-interactive-analysis-of-web-scale-datasets/](https://research.google/pubs/dremel-interactive-analysis-of-web-scale-datasets/)
+[2] Alex Aizman, Gavin Maltby & Thomas Breuel. High Performance I/O For Large Scale Deep Learning (IEEE Big Data, 2019) [https://arxiv.org/abs/2001.01858](https://arxiv.org/abs/2001.01858)
 
-[3] Apache Parquet Documentation. Parquet Bloom Filter Specification (2024) [https://parquet.apache.org/docs/file-format/bloomfilter/](https://parquet.apache.org/docs/file-format/bloomfilter/)
+[3] Lance Project. Lance File Format Specification (2024) [https://lance.org/format/file/](https://lance.org/format/file/)
 
-[4] Alex Aizman, Gavin Maltby & Thomas Breuel. High Performance I/O For Large Scale Deep Learning (IEEE Big Data, 2019) [https://arxiv.org/abs/2001.01858](https://arxiv.org/abs/2001.01858)
+[4] MosaicML Documentation. StreamingDataset Documentation (2024) [https://docs.mosaicml.com/projects/streaming/en/stable/](https://docs.mosaicml.com/projects/streaming/en/stable/)
 
-[5] Lance Project. Lance File Format Specification (2024) [https://lance.org/format/file/](https://lance.org/format/file/)
+[5] Apache Iceberg Documentation. Iceberg Table Spec (2024) [https://iceberg.apache.org/spec/](https://iceberg.apache.org/spec/)
 
-[6] MosaicML Documentation. StreamingDataset Documentation (2024) [https://docs.mosaicml.com/projects/streaming/en/stable/](https://docs.mosaicml.com/projects/streaming/en/stable/)
+[6] Apache Iceberg Documentation. Table Maintenance (2024) [https://iceberg.apache.org/docs/latest/maintenance/](https://iceberg.apache.org/docs/latest/maintenance/)
 
-[7] Apache Iceberg Documentation. Iceberg Table Spec (2024) [https://iceberg.apache.org/spec/](https://iceberg.apache.org/spec/)
+[7] Jure Leskovec, Anand Rajaraman & Jeffrey D. Ullman. Mining of Massive Datasets (Cambridge University Press, 3rd Ed., 2020) [http://www.mmds.org/](http://www.mmds.org/)
 
-[8] Apache Iceberg Documentation. Table Maintenance (2024) [https://iceberg.apache.org/docs/latest/maintenance/](https://iceberg.apache.org/docs/latest/maintenance/)
+[8] Apache Celeborn Documentation. Apache Celeborn Overview (2024) [https://celeborn.apache.org/docs/latest/developers/overview/](https://celeborn.apache.org/docs/latest/developers/overview/)
 
-[9] Michael Armbrust, Ali Ghodsi, Reynold Xin & Matei Zaharia. Lakehouse: A New Generation of Open Platforms that Unify Data Warehousing and Advanced Analytics (CIDR, 2021) [https://www.cidrdb.org/cidr2021/papers/cidr2021_paper17.pdf](https://www.cidrdb.org/cidr2021/papers/cidr2021_paper17.pdf)
+[9] John Black & Phillip Rogaway. Ciphers with Arbitrary Finite Domains (CT-RSA, LNCS Vol. 2271, 2002) [https://web.cs.ucdavis.edu/~rogaway/papers/subset.pdf](https://web.cs.ucdavis.edu/~rogaway/papers/subset.pdf)
 
-[10] Apache Iceberg Documentation. Spark Procedures (2024) [https://iceberg.apache.org/docs/latest/spark-procedures/](https://iceberg.apache.org/docs/latest/spark-procedures/)
+[10] PyTorch TorchData Documentation. `torchdata.stateful_dataloader` Reference (2024) [https://meta-pytorch.org/data/main/torchdata.stateful_dataloader.html](https://meta-pytorch.org/data/main/torchdata.stateful_dataloader.html)
 
-[11] Amazon Web Services. Best Practices Design Patterns: Optimizing Amazon S3 Performance (2024) [https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance.html](https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance.html)
+[11] PyTorch Contributors. `torch.distributed.checkpoint` Documentation (2024) [https://docs.pytorch.org/docs/stable/distributed.checkpoint.html](https://docs.pytorch.org/docs/stable/distributed.checkpoint.html)
 
-[12] Andrei Z. Broder. On the Resemblance and Containment of Documents (IEEE Compression and Complexity of Sequences, 1997) [https://ieeexplore.ieee.org/document/666900](https://ieeexplore.ieee.org/document/666900)
+[12] Sergey Melnik, Andrey Gubarev et al. Dremel: Interactive Analysis of Web-Scale Datasets (PVLDB, Vol. 3, No. 1, 2010) [https://research.google/pubs/dremel-interactive-analysis-of-web-scale-datasets/](https://research.google/pubs/dremel-interactive-analysis-of-web-scale-datasets/)
 
-[13] Jure Leskovec, Anand Rajaraman & Jeffrey D. Ullman. Mining of Massive Datasets (Cambridge University Press, 3rd Ed., 2020) [http://www.mmds.org/](http://www.mmds.org/)
+[13] Apache Parquet Documentation. Parquet Bloom Filter Specification (2024) [https://parquet.apache.org/docs/file-format/bloomfilter/](https://parquet.apache.org/docs/file-format/bloomfilter/)
 
-[14] Katherine Lee, Daphne Ippolito et al. Deduplicating Training Data Makes Language Models Better (ACL, 2022) [https://aclanthology.org/2022.acl-long.577/](https://aclanthology.org/2022.acl-long.577/)
+[14] Michael Armbrust, Ali Ghodsi, Reynold Xin & Matei Zaharia. Lakehouse: A New Generation of Open Platforms that Unify Data Warehousing and Advanced Analytics (CIDR, 2021) [https://www.cidrdb.org/cidr2021/papers/cidr2021_paper17.pdf](https://www.cidrdb.org/cidr2021/papers/cidr2021_paper17.pdf)
 
-[15] Guilherme Penedo, Hynek Kydlíček et al. The FineWeb Datasets: Decanting the Web for the Finest Text Data at Scale (NeurIPS Datasets and Benchmarks, 2024) [https://arxiv.org/abs/2406.17557](https://arxiv.org/abs/2406.17557)
+[15] Amazon Web Services. Best Practices Design Patterns: Optimizing Amazon S3 Performance (2024) [https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance.html](https://docs.aws.amazon.com/AmazonS3/latest/userguide/optimizing-performance.html)
 
-[16] Min Shen, Ye Zhou & Chandni Singh. Magnet: Push-Based Shuffle Service for Large-Scale Data Processing (PVLDB, Vol. 13, No. 12, 2020) [https://www.vldb.org/pvldb/vol13/p3382-shen.pdf](https://www.vldb.org/pvldb/vol13/p3382-shen.pdf)
+[16] Apache Iceberg Documentation. Spark Procedures (2024) [https://iceberg.apache.org/docs/latest/spark-procedures/](https://iceberg.apache.org/docs/latest/spark-procedures/)
 
-[17] Apache Celeborn Documentation. Apache Celeborn Overview (2024) [https://celeborn.apache.org/docs/latest/developers/overview/](https://celeborn.apache.org/docs/latest/developers/overview/)
+[17] Katherine Lee, Daphne Ippolito et al. Deduplicating Training Data Makes Language Models Better (ACL, 2022) [https://aclanthology.org/2022.acl-long.577/](https://aclanthology.org/2022.acl-long.577/)
 
-[18] Haoyu Zhang, Brian Cho, Ergin Seyfe, Avery Ching & Michael J. Freedman. Riffle: Optimized Shuffle Service for Large-Scale Data Analytics (ACM EuroSys, 2018) [https://www.cs.princeton.edu/~mfreed/docs/riffle-eurosys18.pdf](https://www.cs.princeton.edu/~mfreed/docs/riffle-eurosys18.pdf)
+[18] Guilherme Penedo, Hynek Kydlíček et al. The FineWeb Datasets: Decanting the Web for the Finest Text Data at Scale (NeurIPS Datasets and Benchmarks, 2024) [https://arxiv.org/abs/2406.17557](https://arxiv.org/abs/2406.17557)
 
-[19] Ray Documentation. Ray Data Internals (2024) [https://docs.ray.io/en/latest/data/internals.html](https://docs.ray.io/en/latest/data/internals.html)
+[19] Andrei Z. Broder. On the Resemblance and Containment of Documents (IEEE Compression and Complexity of Sequences, 1997) [https://ieeexplore.ieee.org/document/666900](https://ieeexplore.ieee.org/document/666900)
 
-[20] John Black & Phillip Rogaway. Ciphers with Arbitrary Finite Domains (CT-RSA, LNCS Vol. 2271, 2002) [https://web.cs.ucdavis.edu/~rogaway/papers/subset.pdf](https://web.cs.ucdavis.edu/~rogaway/papers/subset.pdf)
+[20] Min Shen, Ye Zhou & Chandni Singh. Magnet: Push-Based Shuffle Service for Large-Scale Data Processing (PVLDB, Vol. 13, No. 12, 2020) [https://www.vldb.org/pvldb/vol13/p3382-shen.pdf](https://www.vldb.org/pvldb/vol13/p3382-shen.pdf)
 
-[21] PyTorch TorchData Documentation. `torchdata.stateful_dataloader` Reference (2024) [https://meta-pytorch.org/data/main/torchdata.stateful_dataloader.html](https://meta-pytorch.org/data/main/torchdata.stateful_dataloader.html)
+[21] Haoyu Zhang, Brian Cho, Ergin Seyfe, Avery Ching & Michael J. Freedman. Riffle: Optimized Shuffle Service for Large-Scale Data Analytics (ACM EuroSys, 2018) [https://www.cs.princeton.edu/~mfreed/docs/riffle-eurosys18.pdf](https://www.cs.princeton.edu/~mfreed/docs/riffle-eurosys18.pdf)
 
-[22] PyTorch Contributors. `torch.distributed.checkpoint` Documentation (2024) [https://docs.pytorch.org/docs/stable/distributed.checkpoint.html](https://docs.pytorch.org/docs/stable/distributed.checkpoint.html)
+[22] Apache Spark Documentation. Performance Tuning and Adaptive Query Execution (2024) [https://spark.apache.org/docs/latest/sql-performance-tuning.html](https://spark.apache.org/docs/latest/sql-performance-tuning.html)
 
-[23] Aaron Grattafiori, Abhimanyu Dubey et al. The Llama 3 Herd of Models (arXiv, 2024) [https://arxiv.org/abs/2407.21783](https://arxiv.org/abs/2407.21783)
+[23] Brian Cho & Dmitry Borovsky. Cosco: An Efficient Facebook-Scale Shuffle Service (Spark + AI Summit, 2019) [https://web.archive.org/web/20230315022637/https://www.databricks.com/session/cosco-an-efficient-facebook-scale-shuffle-service](https://web.archive.org/web/20230315022637/https://www.databricks.com/session/cosco-an-efficient-facebook-scale-shuffle-service)
 
-[24] Apache Spark Documentation. Performance Tuning and Adaptive Query Execution (2024) [https://spark.apache.org/docs/latest/sql-performance-tuning.html](https://spark.apache.org/docs/latest/sql-performance-tuning.html)
+[24] Ray Documentation. Ray Data Internals (2024) [https://docs.ray.io/en/latest/data/internals.html](https://docs.ray.io/en/latest/data/internals.html)
 
-[25] Brian Cho & Dmitry Borovsky. Cosco: An Efficient Facebook-Scale Shuffle Service (Spark + AI Summit, 2019) [https://web.archive.org/web/20230315022637/https://www.databricks.com/session/cosco-an-efficient-facebook-scale-shuffle-service](https://web.archive.org/web/20230315022637/https://www.databricks.com/session/cosco-an-efficient-facebook-scale-shuffle-service)
+[25] Aaron Grattafiori, Abhimanyu Dubey et al. The Llama 3 Herd of Models (arXiv, 2024) [https://arxiv.org/abs/2407.21783](https://arxiv.org/abs/2407.21783)
 
 ---
 

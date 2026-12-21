@@ -4,11 +4,11 @@
 
 ## 核心结论
 
-- **分布式 SQL 靠四层解耦兼顾弹性扩展与 ACID，但受制于全局时钟误差与多数派 RTT**。无状态 SQL 层可秒级扩缩容，硬状态沉在动态范围分片（TiDB 默认 256 MiB Region（v8.4.0 之前为 96 MiB）[[8]](https://docs.pingcap.com/tidb/stable/tidb-storage/)、CockroachDB 默认 512 MiB Range [[24]](https://www.cockroachlabs.com/docs/stable/configure-replication-zones)、Spanner Split 随数据增长与负载自动拆分 [[22]](https://docs.cloud.google.com/spanner/docs/schema-design)）与 3 副本或 5 副本共识组中。
-- **范围分片遇单调自增主键易出右偏热点，4 位隐式随机前缀即可将 64,000 QPS 削峰 15.4 倍**。字典序切分使 `AUTO_INCREMENT` 持续命中 `[Max, +∞)` 单一尾片，分裂出的左半区迅速变冷 [[10]](https://docs.pingcap.com/tidb/stable/troubleshoot-hot-spot-issues/) [[22]](https://docs.cloud.google.com/spanner/docs/schema-design)。启用 `AUTO_RANDOM(4)` 配合 16 个预分裂片后，最热分片从 64000.0 QPS 降至 4148.9 QPS（均值 4000.0 QPS，倾斜 1.04x），远低于单分片 15,000 QPS 安全水位线。
-- **标准 Percolator 两阶段提交需两轮共识落盘（8 ms），并行与异步提交可压至单轮共识（4 ms）返回**。同城跨可用区（`RTT 2 ms`、本地落盘 1 ms，单轮共识 3 ms）下，串行 `Prewrite` 与主锁 `Commit` 需 8 ms [[2]](https://research.google/pubs/large-scale-incremental-processing-using-distributed-transactions-and-notifications/)；CockroachDB Parallel Commits [[12]](https://www.cockroachlabs.com/blog/parallel-commits/) 与 TiDB Async Commit / `1PC` [[13]](https://docs.pingcap.com/tidb/stable/latency-breakdown/) 把客户端等待减半至 4 ms。
-- **异地 30 ms RTT 下 Stale Read 可降为 0 次跨区往返，十亿行分析宜借 Raft Learner 物理隔离**。容忍 -5 s 有界陈旧的查询走本地副本即可省去 30 ms RTT [[15]](https://docs.pingcap.com/tidb/stable/follower-read/) [[16]](https://www.cockroachlabs.com/docs/stable/follower-reads)；OLAP 扫表宜路由至无投票权的 TiFlash Learner 列存节点 [[4]](https://www.vldb.org/pvldb/vol13/p3072-huang.pdf) [[17]](https://docs.pingcap.com/tidb/stable/tiflash-overview/)，避免污染行存缓存与共识法定人数。
-- **故障自愈期的隐形风险是并发 Snapshot 风暴与 LSM `L0` 写停顿**。节点下线补副本时需用 PD `store limit` 收紧补副本速率 [[23]](https://docs.pingcap.com/tidb/stable/configure-store-limit/)，防止快照搬迁挤占在线 `fsync` 与 Compaction I/O 而诱发全集群 `Server Is Busy`。
+- **分布式 SQL 靠四层解耦兼顾弹性扩展与 ACID，但受制于全局时钟误差与多数派 RTT**。无状态 SQL 层可秒级扩缩容，硬状态沉在动态范围分片（TiDB 默认 256 MiB Region（v8.4.0 之前为 96 MiB）[[1]](https://docs.pingcap.com/tidb/stable/tidb-storage/)、CockroachDB 默认 512 MiB Range [[2]](https://www.cockroachlabs.com/docs/stable/configure-replication-zones)、Spanner Split 随数据增长与负载自动拆分 [[3]](https://docs.cloud.google.com/spanner/docs/schema-design)）与 3 副本或 5 副本共识组中。
+- **范围分片遇单调自增主键易出右偏热点，4 位隐式随机前缀即可将 64,000 QPS 削峰 15.4 倍**。字典序切分使 `AUTO_INCREMENT` 持续命中 `[Max, +∞)` 单一尾片，分裂出的左半区迅速变冷 [[4]](https://docs.pingcap.com/tidb/stable/troubleshoot-hot-spot-issues/) [[3]](https://docs.cloud.google.com/spanner/docs/schema-design)。启用 `AUTO_RANDOM(4)` 配合 16 个预分裂片后，最热分片从 64000.0 QPS 降至 4148.9 QPS（均值 4000.0 QPS，倾斜 1.04x），远低于单分片 15,000 QPS 安全水位线。
+- **标准 Percolator 两阶段提交需两轮共识落盘（8 ms），并行与异步提交可压至单轮共识（4 ms）返回**。同城跨可用区（`RTT 2 ms`、本地落盘 1 ms，单轮共识 3 ms）下，串行 `Prewrite` 与主锁 `Commit` 需 8 ms [[5]](https://research.google/pubs/large-scale-incremental-processing-using-distributed-transactions-and-notifications/)；CockroachDB Parallel Commits [[6]](https://www.cockroachlabs.com/blog/parallel-commits/) 与 TiDB Async Commit / `1PC` [[7]](https://docs.pingcap.com/tidb/stable/latency-breakdown/) 把客户端等待减半至 4 ms。
+- **异地 30 ms RTT 下 Stale Read 可降为 0 次跨区往返，十亿行分析宜借 Raft Learner 物理隔离**。容忍 -5 s 有界陈旧的查询走本地副本即可省去 30 ms RTT [[8]](https://docs.pingcap.com/tidb/stable/follower-read/) [[9]](https://www.cockroachlabs.com/docs/stable/follower-reads)；OLAP 扫表宜路由至无投票权的 TiFlash Learner 列存节点 [[10]](https://www.vldb.org/pvldb/vol13/p3072-huang.pdf) [[11]](https://docs.pingcap.com/tidb/stable/tiflash-overview/)，避免污染行存缓存与共识法定人数。
+- **故障自愈期的隐形风险是并发 Snapshot 风暴与 LSM `L0` 写停顿**。节点下线补副本时需用 PD `store limit` 收紧补副本速率 [[12]](https://docs.pingcap.com/tidb/stable/configure-store-limit/)，防止快照搬迁挤占在线 `fsync` 与 Compaction I/O 而诱发全集群 `Server Is Busy`。
 
 本文对应全书多个数据维度。分片与恢复聚焦 Range 分裂合并、热点前缀打散与补副本限速；持久与事务聚焦多列族 MVCC、Percolator `2PC` 主锁决断与 `ResolveLock` 清理。内容联动复制与共识（见 [DATA-06](./06-raft-paxos-quorum.md)、[DATA-07](./07-clock-lease-fencing.md)）和吞吐与放大（见 [DATA-01](./01-btree-lsm-wal.md)、[DATA-03](./03-compaction-gc-stall.md)），承接静态分片迁移（见 [DATA-11](./11-sharding-online-ddl.md)）并铺垫跨地域多活对账（见 [DATA-13](./13-multi-region-data-reconcile.md)）。
 
@@ -24,17 +24,17 @@
 
 ## 第 1 章 · 四层解耦架构与路线分化：无状态 SQL、全局时钟源与 Multi-Raft 动态分片
 
-单库规模突破数 `TiB` 后，传统分库分表迫使业务割舍跨片 ACID 事务与全局二级索引（见 [DATA-11](./11-sharding-online-ddl.md)）。Google Spanner [[1]](https://research.google/pubs/spanner-googles-globally-distributed-database/) [[6]](https://dl.acm.org/doi/10.1145/3035918.3056103)、CockroachDB [[3]](https://dl.acm.org/doi/10.1145/3318464.3386134)、TiDB [[4]](https://www.vldb.org/pvldb/vol13/p3072-huang.pdf) 与 Yugabyte [[7]](https://docs.yugabyte.com/stable/architecture/docdb/) 通过在关系层之下构建分布式有序键值存储，在弹性集群上重现了强一致事务语义。
+单库规模突破数 `TiB` 后，传统分库分表迫使业务割舍跨片 ACID 事务与全局二级索引（见 [DATA-11](./11-sharding-online-ddl.md)）。Google Spanner [[13]](https://research.google/pubs/spanner-googles-globally-distributed-database/) [[14]](https://dl.acm.org/doi/10.1145/3035918.3056103)、CockroachDB [[15]](https://dl.acm.org/doi/10.1145/3318464.3386134)、TiDB [[10]](https://www.vldb.org/pvldb/vol13/p3072-huang.pdf) 与 Yugabyte [[16]](https://docs.yugabyte.com/stable/architecture/docdb/) 通过在关系层之下构建分布式有序键值存储，在弹性集群上重现了强一致事务语义。
 
 ### 1.1 从单机共享内存到分布式四层解耦：SQL 表行如何编码为有序 KV
 
-如图 1 所示，分布式 SQL 将单机紧耦合内核拆解为四级流水线 [[3]](https://dl.acm.org/doi/10.1145/3318464.3386134) [[4]](https://www.vldb.org/pvldb/vol13/p3072-huang.pdf)：
+如图 1 所示，分布式 SQL 将单机紧耦合内核拆解为四级流水线 [[15]](https://dl.acm.org/doi/10.1145/3318464.3386134) [[10]](https://www.vldb.org/pvldb/vol13/p3072-huang.pdf)：
 1. **无状态 SQL 层**：兼容 PG / MySQL 协议，负责语法解析与鉴权、代价优化器 CBO（选索引或列存下推）及分片路由缓存（Region / Range 寻址），无本地持久化状态，可秒级水平扩缩容。
 2. **分布式事务层（MVCC + 2PC）**：通过两阶段提交协调（Percolator / 并行提交）、混合与中心授时（TrueTime / TSO / HLC）及锁探测清理（`ResolveLock` 防阻塞）保证跨片隔离与原子性。
 3. **多组共识层（Multi-Raft）**：将全局有序键空间切分为动态范围分片（如 TiDB 256 MiB、CRDB 512 MiB 自动分裂），每分片由 3 副本或 5 副本跨区多数派复制，全局放置调度器（如 PD）持续均衡容量与热点。
-4. **本地存储层（有序 KV 引擎）**：单机采用 RocksDB / Pebble 等 LSM-Tree 引擎 [[18]](https://www.cockroachlabs.com/blog/pebble-rocksdb-kv-store/)，以 `Lock` / `Data` / `Write` 多列族物理隔离未决锁与多版本值，并支持挂载异构列存副本（TiFlash DeltaTree [[17]](https://docs.pingcap.com/tidb/stable/tiflash-overview/)）。
+4. **本地存储层（有序 KV 引擎）**：单机采用 RocksDB / Pebble 等 LSM-Tree 引擎 [[17]](https://www.cockroachlabs.com/blog/pebble-rocksdb-kv-store/)，以 `Lock` / `Data` / `Write` 多列族物理隔离未决锁与多版本值，并支持挂载异构列存副本（TiFlash DeltaTree [[11]](https://docs.pingcap.com/tidb/stable/tiflash-overview/)）。
 
-关系表与二级索引通过保序二进制编码（Memcomparable Encoding）映射进统一有序键空间 [[4]](https://www.vldb.org/pvldb/vol13/p3072-huang.pdf) [[8]](https://docs.pingcap.com/tidb/stable/tidb-storage/)：
+关系表与二级索引通过保序二进制编码（Memcomparable Encoding）映射进统一有序键空间 [[10]](https://www.vldb.org/pvldb/vol13/p3072-huang.pdf) [[1]](https://docs.pingcap.com/tidb/stable/tidb-storage/)：
 
 $$\text{RowKey} = \texttt{t} \parallel \text{encode}(\text{table\_id}) \parallel \texttt{\_r} \parallel \text{encode}(\text{pk\_val}) \parallel \text{invert}(\text{commit\_ts})$$
 
@@ -48,13 +48,13 @@ $$\text{IdxKey} = \texttt{t} \parallel \text{encode}(\text{table\_id}) \parallel
 
 ![四大分布式 SQL 在时钟源、提交协议与分片粒度上路线分化](assets/12-newsql-distributed-sql/fig-02.svg)
 
-1. **Google Spanner · TrueTime（GPS + 原子钟）** [[1]](https://research.google/pubs/spanner-googles-globally-distributed-database/) [[6]](https://dl.acm.org/doi/10.1145/3035918.3056103)：`TT.now()` 返回必含真实物理时间的区间 $`[t_{\text{earliest}}, t_{\text{latest}}]`$，半宽误差为 $`\epsilon`$。论文给出的生产值在 1–7 ms 间锯齿波动、多数时间约 4 ms；下文算例取 $`\epsilon \approx 3.5\text{ ms}`$，即 $`2\epsilon \approx 7\text{ ms}`$。协调者取提交位点 $`s_1 \ge TT.\text{now}().\text{latest}`$ 后执行 Commit Wait，等到 $`TT.\text{now}().\text{earliest} > s_1`$ 才释放锁返回。等待至少 `2ε`（多数时间约 8 ms，常与 `Multi-Paxos` 通信重叠），借此换取全球任意副本无锁快照读，底层运行在 Ressi + Colossus 之上。
-2. **TiDB · PD TSO（中心授时）** [[4]](https://www.vldb.org/pvldb/vol13/p3072-huang.pdf)：由 etcd 选出的 PD Leader 集中分配 `46 bit` 物理毫秒 + `18 bit` 逻辑计数器的 `64 bit` 单调时间戳，底层配对 RocksDB + Raft Engine。同城三可用区（`RTT < 2 ms`）批量流水线取 TSO 仅需 0.5–1 ms 且无需读重启；但跨洲部署时每次取 TSO 都需跨区多跑 1 次 RTT。
-3. **CockroachDB 与 Yugabyte · HLC（混合逻辑时钟）** [[3]](https://dl.acm.org/doi/10.1145/3318464.3386134) [[5]](https://cse.buffalo.edu/tech-reports/2014-04.pdf) [[7]](https://docs.yugabyte.com/stable/architecture/docdb/)：去中心化融合 NTP 物理时钟与逻辑计数器。CRDB 底层为自研 Pebble LSM，Yugabyte 为定制 DocDB RocksDB 并配事务状态表快速提交。由于无通信节点间仍存在物理偏移上限 `max_offset`（CRDB 默认 500 ms），当事务读到落入不确定窗口 $`(t_{\text{read}}, t_{\text{read}} + \text{max\_offset}]`$ 的版本时，须推高时间戳触发不确定窗口重读（Read Restart） [[3]](https://dl.acm.org/doi/10.1145/3318464.3386134)。
+1. **Google Spanner · TrueTime（GPS + 原子钟）** [[13]](https://research.google/pubs/spanner-googles-globally-distributed-database/) [[14]](https://dl.acm.org/doi/10.1145/3035918.3056103)：`TT.now()` 返回必含真实物理时间的区间 $`[t_{\text{earliest}}, t_{\text{latest}}]`$，半宽误差为 $`\epsilon`$。论文给出的生产值在 1–7 ms 间锯齿波动、多数时间约 4 ms；下文算例取 $`\epsilon \approx 3.5\text{ ms}`$，即 $`2\epsilon \approx 7\text{ ms}`$。协调者取提交位点 $`s_1 \ge TT.\text{now}().\text{latest}`$ 后执行 Commit Wait，等到 $`TT.\text{now}().\text{earliest} > s_1`$ 才释放锁返回。等待至少 `2ε`（多数时间约 8 ms，常与 `Multi-Paxos` 通信重叠），借此换取全球任意副本无锁快照读，底层运行在 Ressi + Colossus 之上。
+2. **TiDB · PD TSO（中心授时）** [[10]](https://www.vldb.org/pvldb/vol13/p3072-huang.pdf)：由 etcd 选出的 PD Leader 集中分配 `46 bit` 物理毫秒 + `18 bit` 逻辑计数器的 `64 bit` 单调时间戳，底层配对 RocksDB + Raft Engine。同城三可用区（`RTT < 2 ms`）批量流水线取 TSO 仅需 0.5–1 ms 且无需读重启；但跨洲部署时每次取 TSO 都需跨区多跑 1 次 RTT。
+3. **CockroachDB 与 Yugabyte · HLC（混合逻辑时钟）** [[15]](https://dl.acm.org/doi/10.1145/3318464.3386134) [[18]](https://cse.buffalo.edu/tech-reports/2014-04.pdf) [[16]](https://docs.yugabyte.com/stable/architecture/docdb/)：去中心化融合 NTP 物理时钟与逻辑计数器。CRDB 底层为自研 Pebble LSM，Yugabyte 为定制 DocDB RocksDB 并配事务状态表快速提交。由于无通信节点间仍存在物理偏移上限 `max_offset`（CRDB 默认 500 ms），当事务读到落入不确定窗口 $`(t_{\text{read}}, t_{\text{read}} + \text{max\_offset}]`$ 的版本时，须推高时间戳触发不确定窗口重读（Read Restart） [[15]](https://dl.acm.org/doi/10.1145/3318464.3386134)。
 
 ### 1.3 Multi-Raft 分片粒度权衡：256 MiB Region、512 MiB Range 与按负载拆分的 Split
 
-如图 2 所示，各引擎的分片默认粒度并不一致。TiDB Region 默认 256 MiB，涨至 `region-max-size` 约 384 MiB 触发分裂，缩小至 54 MiB 以下且键数少于 540,000 时由 PD 触发相邻分片 `Merge` 合并；v8.4.0 之前这四项分别为 96 MiB、144 MiB、20 MiB 与 200,000 [[8]](https://docs.pingcap.com/tidb/stable/tidb-storage/) [[25]](https://docs.pingcap.com/tidb/stable/tikv-configuration-file/) [[26]](https://docs.pingcap.com/tidb/stable/pd-configuration-file/)。CockroachDB Range 默认 512 MiB [[24]](https://www.cockroachlabs.com/docs/stable/configure-replication-zones)，Yugabyte 采用动态分裂 Tablet [[7]](https://docs.yugabyte.com/stable/architecture/docdb/)，Spanner Split 则随数据增长与负载自动拆分 [[22]](https://docs.cloud.google.com/spanner/docs/schema-design)。96 MiB（v8.4.0 之前默认值）细粒度分片在热点打散与故障补副本时搬迁敏捷，但百 `TiB` 集群会产生百万级 Region；若每个空闲分片仍按百毫秒周期独立发送 Raft 心跳，仅网络小包中断与 Raftstore 轮询就会占去大量 CPU。为此工程上依赖 Hibernate Region（无读写流量的空闲分片协商休眠，有新提案时唤醒）与 Store 级合并心跳（Coalesced Heartbeats），将百万分片的空载底噪压回个位数核开销 [[25]](https://docs.pingcap.com/tidb/stable/tikv-configuration-file/) [[28]](https://www.cockroachlabs.com/blog/scaling-raft/)。用 `tools/arith.py quorum` 复算单机可用率 99.9% 下 3 副本与 5 副本可用度（见 [DATA-06](./06-raft-paxos-quorum.md)）：
+如图 2 所示，各引擎的分片默认粒度并不一致。TiDB Region 默认 256 MiB，涨至 `region-max-size` 约 384 MiB 触发分裂，缩小至 54 MiB 以下且键数少于 540,000 时由 PD 触发相邻分片 `Merge` 合并；v8.4.0 之前这四项分别为 96 MiB、144 MiB、20 MiB 与 200,000 [[1]](https://docs.pingcap.com/tidb/stable/tidb-storage/) [[19]](https://docs.pingcap.com/tidb/stable/tikv-configuration-file/) [[20]](https://docs.pingcap.com/tidb/stable/pd-configuration-file/)。CockroachDB Range 默认 512 MiB [[2]](https://www.cockroachlabs.com/docs/stable/configure-replication-zones)，Yugabyte 采用动态分裂 Tablet [[16]](https://docs.yugabyte.com/stable/architecture/docdb/)，Spanner Split 则随数据增长与负载自动拆分 [[3]](https://docs.cloud.google.com/spanner/docs/schema-design)。96 MiB（v8.4.0 之前默认值）细粒度分片在热点打散与故障补副本时搬迁敏捷，但百 `TiB` 集群会产生百万级 Region；若每个空闲分片仍按百毫秒周期独立发送 Raft 心跳，仅网络小包中断与 Raftstore 轮询就会占去大量 CPU。为此工程上依赖 Hibernate Region（无读写流量的空闲分片协商休眠，有新提案时唤醒）与 Store 级合并心跳（Coalesced Heartbeats），将百万分片的空载底噪压回个位数核开销 [[19]](https://docs.pingcap.com/tidb/stable/tikv-configuration-file/) [[21]](https://www.cockroachlabs.com/blog/scaling-raft/)。用 `tools/arith.py quorum` 复算单机可用率 99.9% 下 3 副本与 5 副本可用度（见 [DATA-06](./06-raft-paxos-quorum.md)）：
 
 ```bash
 $ python3 tools/arith.py quorum 3 2 2 99.9
@@ -67,19 +67,19 @@ strict (overlap=1), fault tol W=2/R=2, write avail 99.999999%, read avail 99.999
 
 ## 第 2 章 · 范围分片分裂与写热点打散：从自增主键尾片过载到前缀哈希预分裂
 
-迁入分布式 SQL 首周常见的高优故障是：30 台存储节点整体 CPU 不足 8%，客户端却大批报 `TiKV Server Is Busy`，单条 `INSERT` 升至数秒。根因多是将单机常用的单调自增主键（`AUTO_INCREMENT`）或创建时间索引直接搬进了字典序 Range 分片集群 [[10]](https://docs.pingcap.com/tidb/stable/troubleshoot-hot-spot-issues/) [[11]](https://www.cockroachlabs.com/docs/stable/performance-best-practices-overview) [[22]](https://docs.cloud.google.com/spanner/docs/schema-design)。
+迁入分布式 SQL 首周常见的高优故障是：30 台存储节点整体 CPU 不足 8%，客户端却大批报 `TiKV Server Is Busy`，单条 `INSERT` 升至数秒。根因多是将单机常用的单调自增主键（`AUTO_INCREMENT`）或创建时间索引直接搬进了字典序 Range 分片集群 [[4]](https://docs.pingcap.com/tidb/stable/troubleshoot-hot-spot-issues/) [[22]](https://www.cockroachlabs.com/docs/stable/performance-best-practices-overview) [[3]](https://docs.cloud.google.com/spanner/docs/schema-design)。
 
 ### 2.1 Range 分片的两步原子分裂与单调递增尾片瓶颈
 
-当单分片超过分裂线或负载超阈值时，内核分裂无需拷贝物理数据；TiDB 默认 256 MiB Region 涨至约 384 MiB 即触发分裂（v8.4.0 前为 96 MiB / 144 MiB）。具体流程是 Leader 采样中位键 $`K_{\text{mid}}`$ 向调度器申请新 ID，并在 Raft 组提交 `SplitAdminRequest` 日志。2/3 多数派 Apply 后，原区间在内存元数据层切为左右两半并递增 `RegionEpoch.version`；客户端持旧路由访问收到 `EpochNotMatch` 后会自动刷新重试 [[8]](https://docs.pingcap.com/tidb/stable/tidb-storage/) [[9]](https://www.cockroachlabs.com/docs/stable/architecture/replication-layer)。然而面对单调递增写入，自动分裂难以疏解热点：
+当单分片超过分裂线或负载超阈值时，内核分裂无需拷贝物理数据；TiDB 默认 256 MiB Region 涨至约 384 MiB 即触发分裂（v8.4.0 前为 96 MiB / 144 MiB）。具体流程是 Leader 采样中位键 $`K_{\text{mid}}`$ 向调度器申请新 ID，并在 Raft 组提交 `SplitAdminRequest` 日志。2/3 多数派 Apply 后，原区间在内存元数据层切为左右两半并递增 `RegionEpoch.version`；客户端持旧路由访问收到 `EpochNotMatch` 后会自动刷新重试 [[1]](https://docs.pingcap.com/tidb/stable/tidb-storage/) [[23]](https://www.cockroachlabs.com/docs/stable/architecture/replication-layer)。然而面对单调递增写入，自动分裂难以疏解热点：
 
 ![单调递增主键把全部新写入挤进最右侧单个尾部分片](assets/12-newsql-distributed-sql/fig-03.svg)
 
-如图 3 所示，业务 `AUTO_INCREMENT` 以 64,000 QPS 顺次追加时，新主键恒大于历史最大值，100% 落入最右端单一尾片 `[Max, +∞)`，其余百个分片全闲置。尾片涨满分裂线（TiDB 默认 256 MiB Region）一分为二后，左半历史区间迅速变冷，全部 64,000 QPS 继续涌向新尾片，致使承载节点的 Raftstore 单核 100% 饱和并抛出 `Server Is Busy` [[10]](https://docs.pingcap.com/tidb/stable/troubleshoot-hot-spot-issues/) [[21]](https://docs.pingcap.com/tidb/stable/tune-region-performance/)。普通时间戳二级索引 `idx_created(created_at)` 同样会在索引分片空间复现相同的右偏尾片过载 [[11]](https://www.cockroachlabs.com/docs/stable/performance-best-practices-overview)。
+如图 3 所示，业务 `AUTO_INCREMENT` 以 64,000 QPS 顺次追加时，新主键恒大于历史最大值，100% 落入最右端单一尾片 `[Max, +∞)`，其余百个分片全闲置。尾片涨满分裂线（TiDB 默认 256 MiB Region）一分为二后，左半历史区间迅速变冷，全部 64,000 QPS 继续涌向新尾片，致使承载节点的 Raftstore 单核 100% 饱和并抛出 `Server Is Busy` [[4]](https://docs.pingcap.com/tidb/stable/troubleshoot-hot-spot-issues/) [[24]](https://docs.pingcap.com/tidb/stable/tune-region-performance/)。普通时间戳二级索引 `idx_created(created_at)` 同样会在索引分片空间复现相同的右偏尾片过载 [[22]](https://www.cockroachlabs.com/docs/stable/performance-best-practices-overview)。
 
 ### 2.2 前缀哈希打散算术：为什么 4 位随机前缀即可将 6.4 万 写入削峰 15.4 倍
 
-治本方案是在键最高有效位注入 `B` 位随机或哈希前缀，并在建表时预分裂出 $`M = 2^B`$ 个活跃分片（16 或 64 片）打散到各节点。例如 TiDB `AUTO_RANDOM(4)` 会将 `64 bit` 主键高 4 位随机化、低 59 位保持递增 [[10]](https://docs.pingcap.com/tidb/stable/troubleshoot-hot-spot-issues/)。计入随机落桶统计涨落，最热分片吞吐满足：
+治本方案是在键最高有效位注入 `B` 位随机或哈希前缀，并在建表时预分裂出 $`M = 2^B`$ 个活跃分片（16 或 64 片）打散到各节点。例如 TiDB `AUTO_RANDOM(4)` 会将 `64 bit` 主键高 4 位随机化、低 59 位保持递增 [[4]](https://docs.pingcap.com/tidb/stable/troubleshoot-hot-spot-issues/)。计入随机落桶统计涨落，最热分片吞吐满足：
 
 $$Q_{\text{mean}} = \frac{Q_{\text{total}}}{M}, \qquad Q_{\text{hot}} \approx Q_{\text{mean}} + \sqrt{2 \, Q_{\text{mean}} \ln M}$$
 
@@ -102,7 +102,7 @@ mean 1000.0 QPS/shard, hottest 12940.6 QPS/shard (12.94x skew)
 
 ### 2.3 三大引擎主键与二级索引打散建表写法及线上热点定位实操
 
-生产大并发写表应避免裸用 `AUTO_INCREMENT`，三大引擎标准打散 DDL 与热点排查 SQL 如下 [[10]](https://docs.pingcap.com/tidb/stable/troubleshoot-hot-spot-issues/) [[11]](https://www.cockroachlabs.com/docs/stable/performance-best-practices-overview) [[22]](https://docs.cloud.google.com/spanner/docs/schema-design)：
+生产大并发写表应避免裸用 `AUTO_INCREMENT`，三大引擎标准打散 DDL 与热点排查 SQL 如下 [[4]](https://docs.pingcap.com/tidb/stable/troubleshoot-hot-spot-issues/) [[22]](https://www.cockroachlabs.com/docs/stable/performance-best-practices-overview) [[3]](https://docs.cloud.google.com/spanner/docs/schema-design)：
 
 ```sql
 -- 1. TiDB：AUTO_RANDOM(4) 主键 + 计算列前缀打散时间索引 + 预分裂 16 个 Region 并自动 Scatter
@@ -140,19 +140,19 @@ SPLIT TABLE payment_orders INDEX idx_bucket_created BETWEEN (0, '2026-12-01') AN
 
 ## 第 3 章 · 分布式两阶段提交（2PC）与尾延迟削减：Percolator 主锁决断、并行提交与锁清理
 
-打散分片后，一笔跨账户扣款与订单写入必然跨越多个分片。既要兑现跨分片原子提交，又不能像传统 XA 那样因协调者宕机而无限期阻塞数据（见 [DATA-09](./09-2pc-saga-outbox.md)），TiDB 以 Google Percolator [[2]](https://research.google/pubs/large-scale-incremental-processing-using-distributed-transactions-and-notifications/) 为内核，CockroachDB 用事务记录变体，Spanner 则在 Paxos 组之上跑带锁的两阶段提交 [[1]](https://research.google/pubs/spanner-googles-globally-distributed-database/)。
+打散分片后，一笔跨账户扣款与订单写入必然跨越多个分片。既要兑现跨分片原子提交，又不能像传统 XA 那样因协调者宕机而无限期阻塞数据（见 [DATA-09](./09-2pc-saga-outbox.md)），TiDB 以 Google Percolator [[5]](https://research.google/pubs/large-scale-incremental-processing-using-distributed-transactions-and-notifications/) 为内核，CockroachDB 用事务记录变体，Spanner 则在 Paxos 组之上跑带锁的两阶段提交 [[13]](https://research.google/pubs/spanner-googles-globally-distributed-database/)。
 
 ### 3.1 Percolator 多列族布局、主锁原子决断与 `ResolveLock` 崩溃自愈
 
-Percolator 将协调状态直接存进多数派高可用的底层 KV 中 [[2]](https://research.google/pubs/large-scale-incremental-processing-using-distributed-transactions-and-notifications/) [[4]](https://www.vldb.org/pvldb/vol13/p3072-huang.pdf)。TiKV 本地 RocksDB 物理切分为三个列族：`Data` 列族按 `Key || start_ts` 存多版本大行值，`Write` 列族按 `Key || commit_ts` 存已提交或回滚元数据。`Lock` 列族按裸 `Key` 存未决排他锁，记录 `start_ts`、主锁指针 `Primary Key` 与默认 3,000 ms `TTL`，体积小且常驻内存，详见 [DATA-02](./02-mvcc-locks-isolation.md) 与 [DATA-03](./03-compaction-gc-stall.md)。
+Percolator 将协调状态直接存进多数派高可用的底层 KV 中 [[5]](https://research.google/pubs/large-scale-incremental-processing-using-distributed-transactions-and-notifications/) [[10]](https://www.vldb.org/pvldb/vol13/p3072-huang.pdf)。TiKV 本地 RocksDB 物理切分为三个列族：`Data` 列族按 `Key || start_ts` 存多版本大行值，`Write` 列族按 `Key || commit_ts` 存已提交或回滚元数据。`Lock` 列族按裸 `Key` 存未决排他锁，记录 `start_ts`、主锁指针 `Primary Key` 与默认 3,000 ms `TTL`，体积小且常驻内存，详见 [DATA-02](./02-mvcc-locks-isolation.md) 与 [DATA-03](./03-compaction-gc-stall.md)。
 
 ![标准 Percolator 两阶段提交需两次共识落盘与主锁原子决断](assets/12-newsql-distributed-sql/fig-05.svg)
 
-如图 5 所示，无状态 SQL 协调者任选一个写入键作 Primary Lock（主锁），其余作 Secondary Keys（次级键） [[2]](https://research.google/pubs/large-scale-incremental-processing-using-distributed-transactions-and-notifications/) [[14]](https://docs.pingcap.com/tidb/stable/pessimistic-transaction/)：
+如图 5 所示，无状态 SQL 协调者任选一个写入键作 Primary Lock（主锁），其余作 Secondary Keys（次级键） [[5]](https://research.google/pubs/large-scale-incremental-processing-using-distributed-transactions-and-notifications/) [[25]](https://docs.pingcap.com/tidb/stable/pessimistic-transaction/)：
 1. **阶段 1（Prewrite）**：向 PD 授时服务取 `start_ts`，并发向主锁分片与次级分片群发起 `Prewrite`，经 Raft 写 `Data+Lock` 列族（次级锁指针指向主键），全员多数派落盘后返回 ACK。
 2. **阶段 2（Commit）**：向 PD 取 `commit_ts`，仅向主锁分片写 `Write` 列族并删主锁。主锁提交落盘后，全事务即不可逆转地原子提交成功，随即向客户端返回成功；次级分片群转后台异步清理锁并补齐提交记录。
 
-若协调者中途崩溃残留次级锁，后续读者会触发 `ResolveLock` [[14]](https://docs.pingcap.com/tidb/stable/pessimistic-transaction/)：待锁 `TTL` 超时后顺着指针去查主锁分片，主锁未提交则原子回滚并写 `Rollback` 墓碑，主锁已提交则代为将次级锁转正，从而消除协调者单点阻塞。高争用业务宜开启悲观事务模式 [[14]](https://docs.pingcap.com/tidb/stable/pessimistic-transaction/)，在语句执行期提前写悲观锁拦截冲突。
+若协调者中途崩溃残留次级锁，后续读者会触发 `ResolveLock` [[25]](https://docs.pingcap.com/tidb/stable/pessimistic-transaction/)：待锁 `TTL` 超时后顺着指针去查主锁分片，主锁未提交则原子回滚并写 `Rollback` 墓碑，主锁已提交则代为将次级锁转正，从而消除协调者单点阻塞。高争用业务宜开启悲观事务模式 [[25]](https://docs.pingcap.com/tidb/stable/pessimistic-transaction/)，在语句执行期提前写悲观锁拦截冲突。
 
 ### 3.2 把两轮共识压成一轮：Parallel Commits、Async Commit / `1PC` 与 Commit Wait 关键路径核算
 
@@ -161,11 +161,11 @@ Percolator 将协调状态直接存进多数派高可用的底层 KV 中 [[2]](h
 ![并行提交与异步提交把客户端等待压缩至单轮多数派落盘](assets/12-newsql-distributed-sql/fig-06.svg)
 
 1. **经典串行 `2PC`（8 ms 返回）**：0–1 ms 取 `start_ts` → 1–4 ms Prewrite 共识（3 ms）→ 4–5 ms 取 `commit_ts` → 5–8 ms 主锁提交共识（8 ms 返回）。
-2. **CockroachDB Parallel Commits（4 ms 返回，1 轮共识）** [[3]](https://dl.acm.org/doi/10.1145/3318464.3386134) [[12]](https://www.cockroachlabs.com/blog/parallel-commits/)：0–1 ms HLC 本地取时后，1–4 ms 并发发出全部写意图与带完整键表的 `STAGING` 事务记录；集齐单轮多数派 ACK（4 ms，即 `1 轮共识返回点`）即向客户端返回成功，4–7 ms 后台异步转正。
-3. **TiDB Async Commit 与 `1PC`（单轮返回）** [[13]](https://docs.pingcap.com/tidb/stable/latency-breakdown/)：开启 `tidb_enable_1pc = ON` 与 `tidb_enable_async_commit = ON` 后，单 Region 事务直走 `1PC` 单轮落盘即返。跨 Region 事务走 Async Commit，把全部参与键列表写入主锁并按各片本地 `max_ts` 算定 `min_commit_ts`，首轮 Prewrite 多数派落盘即返回客户端。工程上需注意其生效边界：为避免超大键表撑胀 `Lock` 列族，Async Commit 默认仅对修改键数 `<= 256` 且总键字节 `<= 4 KiB` 的中小事务生效，超限批处理会自动回退标准 `2PC`。无需跨会话外部线性一致的流水写入，还可声明 `START TRANSACTION WITH CAUSAL CONSISTENCY ONLY` 省去提交阶段的 PD `commit_ts` 往返 [[13]](https://docs.pingcap.com/tidb/stable/latency-breakdown/)。
-4. **Spanner 提交等待（11 ms 返回）** [[1]](https://research.google/pubs/spanner-googles-globally-distributed-database/)：0–4 ms 完成 `2PC Prepare` 共识（4 ms）后，4–11 ms 执行 `Commit Wait` 等 `2ε = 7 ms`（重叠落盘），换取全球无锁快照读。
+2. **CockroachDB Parallel Commits（4 ms 返回，1 轮共识）** [[15]](https://dl.acm.org/doi/10.1145/3318464.3386134) [[6]](https://www.cockroachlabs.com/blog/parallel-commits/)：0–1 ms HLC 本地取时后，1–4 ms 并发发出全部写意图与带完整键表的 `STAGING` 事务记录；集齐单轮多数派 ACK（4 ms，即 `1 轮共识返回点`）即向客户端返回成功，4–7 ms 后台异步转正。
+3. **TiDB Async Commit 与 `1PC`（单轮返回）** [[7]](https://docs.pingcap.com/tidb/stable/latency-breakdown/)：开启 `tidb_enable_1pc = ON` 与 `tidb_enable_async_commit = ON` 后，单 Region 事务直走 `1PC` 单轮落盘即返。跨 Region 事务走 Async Commit，把全部参与键列表写入主锁并按各片本地 `max_ts` 算定 `min_commit_ts`，首轮 Prewrite 多数派落盘即返回客户端。工程上需注意其生效边界：为避免超大键表撑胀 `Lock` 列族，Async Commit 默认仅对修改键数 `<= 256` 且总键字节 `<= 4 KiB` 的中小事务生效，超限批处理会自动回退标准 `2PC`。无需跨会话外部线性一致的流水写入，还可声明 `START TRANSACTION WITH CAUSAL CONSISTENCY ONLY` 省去提交阶段的 PD `commit_ts` 往返 [[7]](https://docs.pingcap.com/tidb/stable/latency-breakdown/)。
+4. **Spanner 提交等待（11 ms 返回）** [[13]](https://research.google/pubs/spanner-googles-globally-distributed-database/)：0–4 ms 完成 `2PC Prepare` 共识（4 ms）后，4–11 ms 执行 `Commit Wait` 等 `2ε = 7 ms`（重叠落盘），换取全球无锁快照读。
 
-线上定位分布式锁等待链与持锁源头的标准查询如下 [[14]](https://docs.pingcap.com/tidb/stable/pessimistic-transaction/)。注意 `CLUSTER_TIDB_TRX.id` 是事务 `start_ts`，执行 `KILL TIDB` 所需连接号应取 `t.session_id`，当前语句摘要取 `t.current_sql_digest_text`：
+线上定位分布式锁等待链与持锁源头的标准查询如下 [[25]](https://docs.pingcap.com/tidb/stable/pessimistic-transaction/)。注意 `CLUSTER_TIDB_TRX.id` 是事务 `start_ts`，执行 `KILL TIDB` 所需连接号应取 `t.session_id`，当前语句摘要取 `t.current_sql_digest_text`：
 
 ```sql
 -- TiDB 联查分布式锁等待链：等待方事务 ID、持锁会话连接 ID、持锁毫秒数与阻塞 SQL 摘要
@@ -190,10 +190,10 @@ FROM crdb_internal.cluster_locks WHERE NOT granted ORDER BY duration DESC LIMIT 
 
 ![跨可用区只读请求按一致性需求在三种读取路径间取舍](assets/12-newsql-distributed-sql/fig-07.svg)
 
-如图 7 所示，跨区查询按一致性需求分三级路由 [[15]](https://docs.pingcap.com/tidb/stable/follower-read/) [[16]](https://www.cockroachlabs.com/docs/stable/follower-reads)：
+如图 7 所示，跨区查询按一致性需求分三级路由 [[8]](https://docs.pingcap.com/tidb/stable/follower-read/) [[9]](https://www.cockroachlabs.com/docs/stable/follower-reads)：
 - **① Leader 强一致读**：直连远端主副本，付 1 次数据 RTT（30 ms）且受单 Leader CPU 限制，仅用于扣款校验与查重，原理见 [DATA-06](./06-raft-paxos-quorum.md) 与 [DATA-07](./07-clock-lease-fencing.md)。
-- **② Follower 强一致读** [[15]](https://docs.pingcap.com/tidb/stable/follower-read/)：本区副本向远端主发轻量 `ReadIndex` 握手（30 ms）校对位点后本地扫表返回，省跨区大包传输带宽并由 3–5 副本分摊扫描，适合热销详情与大行查询。
-- **③ Stale 历史快照读（异地就近读首选）** [[15]](https://docs.pingcap.com/tidb/stable/follower-read/) [[16]](https://www.cockroachlabs.com/docs/stable/follower-reads)：允许 5 s 有界陈旧一致（-5 s）的信息流与配置字典，依托本区副本 `Resolved TS / Closed Timestamp` 实现 0 次跨区 RTT 本机房返回：
+- **② Follower 强一致读** [[8]](https://docs.pingcap.com/tidb/stable/follower-read/)：本区副本向远端主发轻量 `ReadIndex` 握手（30 ms）校对位点后本地扫表返回，省跨区大包传输带宽并由 3–5 副本分摊扫描，适合热销详情与大行查询。
+- **③ Stale 历史快照读（异地就近读首选）** [[8]](https://docs.pingcap.com/tidb/stable/follower-read/) [[9]](https://www.cockroachlabs.com/docs/stable/follower-reads)：允许 5 s 有界陈旧一致（-5 s）的信息流与配置字典，依托本区副本 `Resolved TS / Closed Timestamp` 实现 0 次跨区 RTT 本机房返回：
 
 ```sql
 -- TiDB 与 CockroachDB 零跨区 RTT 读取 5 秒前强一致快照
@@ -207,26 +207,26 @@ SELECT * FROM product_catalog AS OF SYSTEM TIME follower_read_timestamp() WHERE 
 
 ![TiFlash 借无投票权 Raft Learner 隔离分析扫描与在线事务](assets/12-newsql-distributed-sql/fig-08.svg)
 
-如图 8 所示，TiDB 通过 Raft 角色切分隔离 OLTP 高频点查与十亿行 OLAP 聚合大查询 [[4]](https://www.vldb.org/pvldb/vol13/p3072-huang.pdf) [[17]](https://docs.pingcap.com/tidb/stable/tiflash-overview/)。行存侧由 1 个 TiKV Leader 与 2 个 TiKV Followers（3 Voter 凑齐 2/3 多数派）保障在线写；列存侧 TiFlash 以无投票权 Raft Learner 异步接收日志转存列块，不参与多数派提交仲裁。CBO 将大查询下推至 TiFlash 与 MPP 向量化引擎时，先借轻量 `ReadIndex` 校位点守住实时一致性，再于独立列存集群内并行聚合。
+如图 8 所示，TiDB 通过 Raft 角色切分隔离 OLTP 高频点查与十亿行 OLAP 聚合大查询 [[10]](https://www.vldb.org/pvldb/vol13/p3072-huang.pdf) [[11]](https://docs.pingcap.com/tidb/stable/tiflash-overview/)。行存侧由 1 个 TiKV Leader 与 2 个 TiKV Followers（3 Voter 凑齐 2/3 多数派）保障在线写；列存侧 TiFlash 以无投票权 Raft Learner 异步接收日志转存列块，不参与多数派提交仲裁。CBO 将大查询下推至 TiFlash 与 MPP 向量化引擎时，先借轻量 `ReadIndex` 校位点守住实时一致性，再于独立列存集群内并行聚合。
 
 ### 4.3 扩缩容快照风暴与底层 LSM 写停顿防护
 
-当坏节点下线触发数万分片并发补副本时，过宽的快照流会占满存活节点 NVMe 带宽，阻塞后台 Compaction（见 [DATA-03](./03-compaction-gc-stall.md)）。一旦 TiKV 本地 RocksDB `L0` 文件数突破减速线（20 个）与停写红线（36 个），前台 Raft Apply 就会被挂起，引发全集群 `Server Is Busy`。这是 TiKV 默认阈值：其内置流控在 `L0` 达 20 个时即拒绝部分写入并报 `ServerIsBusy`，CockroachDB 的 Pebble 则不用这组阈值 [[25]](https://docs.pingcap.com/tidb/stable/tikv-configuration-file/)。生产高峰期宜用 PD 令牌桶 `store limit` 收紧补副本速率，例如执行 `pd-ctl store limit all 5 add-peer` 将单 Store 新增副本限制为每分钟 5 个；v4.0 旧项 `store-balance-rate` 默认是每分钟 15 个 [[23]](https://docs.pingcap.com/tidb/stable/configure-store-limit/)。
+当坏节点下线触发数万分片并发补副本时，过宽的快照流会占满存活节点 NVMe 带宽，阻塞后台 Compaction（见 [DATA-03](./03-compaction-gc-stall.md)）。一旦 TiKV 本地 RocksDB `L0` 文件数突破减速线（20 个）与停写红线（36 个），前台 Raft Apply 就会被挂起，引发全集群 `Server Is Busy`。这是 TiKV 默认阈值：其内置流控在 `L0` 达 20 个时即拒绝部分写入并报 `ServerIsBusy`，CockroachDB 的 Pebble 则不用这组阈值 [[19]](https://docs.pingcap.com/tidb/stable/tikv-configuration-file/)。生产高峰期宜用 PD 令牌桶 `store limit` 收紧补副本速率，例如执行 `pd-ctl store limit all 5 add-peer` 将单 Store 新增副本限制为每分钟 5 个；v4.0 旧项 `store-balance-rate` 默认是每分钟 15 个 [[12]](https://docs.pingcap.com/tidb/stable/configure-store-limit/)。
 
 ## 第 5 章 · 验证报告与故障复盘：隐式重试异常、时钟偏移保护与补副本快照风暴
 
 ### 5.1 【公开事件·审计报告】Jepsen 验证报告：TiDB 内部自动重试异常与 CockroachDB 时钟偏移保护
 
-- **TiDB 2.1.7 乐观事务隐式重试异常（2019）** [[20]](https://jepsen.io/analyses/tidb-2.1.7)：早期默认开启 `tidb_disable_txn_auto_retry = OFF` 时，交互式事务在 `COMMIT` 撞上冲突后仅用新 `start_ts` 重放缓存的 `UPDATE`，却无法重跑已返回客户端的 `SELECT`，导致旧快照覆盖新值。TiDB 3.0.0-rc.2 起默认关闭两种自动重试，v3.0.8 起新建集群默认使用悲观事务 [[14]](https://docs.pingcap.com/tidb/stable/pessimistic-transaction/) [[20]](https://jepsen.io/analyses/tidb-2.1.7)。
-- **CockroachDB HLC 时钟跃变主动退出保护（2017）** [[19]](https://jepsen.io/analyses/cockroachdb-beta-20160829)：Jepsen 只在不超过当时默认阈值 250 ms 的时钟偏移下测试并通过；偏移超过阈值时部分节点会自行关闭，但关闭前可能已出现异常 [[19]](https://jepsen.io/analyses/cockroachdb-beta-20160829)。现行版本 `max_offset` 默认 500 ms，节点发现与过半其他节点的偏差超过其 80%（400 ms）时自行关闭 [[27]](https://www.cockroachlabs.com/docs/stable/operational-faqs)；生产环境宜用 Chrony 将时钟漂移控制在 < 100 ms（见 [DATA-07](./07-clock-lease-fencing.md)）[[3]](https://dl.acm.org/doi/10.1145/3318464.3386134) [[19]](https://jepsen.io/analyses/cockroachdb-beta-20160829)。
+- **TiDB 2.1.7 乐观事务隐式重试异常（2019）** [[26]](https://jepsen.io/analyses/tidb-2.1.7)：早期默认开启 `tidb_disable_txn_auto_retry = OFF` 时，交互式事务在 `COMMIT` 撞上冲突后仅用新 `start_ts` 重放缓存的 `UPDATE`，却无法重跑已返回客户端的 `SELECT`，导致旧快照覆盖新值。TiDB 3.0.0-rc.2 起默认关闭两种自动重试，v3.0.8 起新建集群默认使用悲观事务 [[25]](https://docs.pingcap.com/tidb/stable/pessimistic-transaction/) [[26]](https://jepsen.io/analyses/tidb-2.1.7)。
+- **CockroachDB HLC 时钟跃变主动退出保护（2017）** [[27]](https://jepsen.io/analyses/cockroachdb-beta-20160829)：Jepsen 只在不超过当时默认阈值 250 ms 的时钟偏移下测试并通过；偏移超过阈值时部分节点会自行关闭，但关闭前可能已出现异常 [[27]](https://jepsen.io/analyses/cockroachdb-beta-20160829)。现行版本 `max_offset` 默认 500 ms，节点发现与过半其他节点的偏差超过其 80%（400 ms）时自行关闭 [[28]](https://www.cockroachlabs.com/docs/stable/operational-faqs)；生产环境宜用 Chrony 将时钟漂移控制在 < 100 ms（见 [DATA-07](./07-clock-lease-fencing.md)）[[15]](https://dl.acm.org/doi/10.1145/3318464.3386134) [[27]](https://jepsen.io/analyses/cockroachdb-beta-20160829)。
 
 ### 5.2 【示意】Cloud Spanner 与 TiDB/CRDB 迁移反模式：时间戳二级索引尾片过载
 
-Cloud Spanner 反模式文档 [[22]](https://docs.cloud.google.com/spanner/docs/schema-design) 与 TiDB / CRDB 迁移指南 [[10]](https://docs.pingcap.com/tidb/stable/troubleshoot-hot-spot-issues/) [[11]](https://www.cockroachlabs.com/docs/stable/performance-best-practices-overview) 都指出单调递增列上的二级索引同样会形成写热点（Spanner 文档以 `LastAccess` 时间列索引为例）。按这一机制构造的典型场景是：业务虽把主键改为 UUID，却保留了单列时间索引 `idx_updated_at(updated_at)`；高并发切流（例如 50,000+ QPS）后索引尾片把单核 Raftstore 推至 100%、尾延迟升至秒级。前置 16 桶哈希前缀列并在线预分裂替换索引后，单分片写入即可回落至均衡水位。
+Cloud Spanner 反模式文档 [[3]](https://docs.cloud.google.com/spanner/docs/schema-design) 与 TiDB / CRDB 迁移指南 [[4]](https://docs.pingcap.com/tidb/stable/troubleshoot-hot-spot-issues/) [[22]](https://www.cockroachlabs.com/docs/stable/performance-best-practices-overview) 都指出单调递增列上的二级索引同样会形成写热点（Spanner 文档以 `LastAccess` 时间列索引为例）。按这一机制构造的典型场景是：业务虽把主键改为 UUID，却保留了单列时间索引 `idx_updated_at(updated_at)`；高并发切流（例如 50,000+ QPS）后索引尾片把单核 Raftstore 推至 100%、尾延迟升至秒级。前置 16 桶哈希前缀列并在线预分裂替换索引后，单分片写入即可回落至均衡水位。
 
 ### 5.3 【示意】存储节点下线触发并发 Snapshot 风暴与 LSM Write Stall 级联场景
 
-典型高危缩容场景如下：某生产 Multi-Raft 集群在晚高峰前同时下线 2 台节点并将 PD 调度速率调高 10 倍，数千 96 MiB Region 并发传快照占满磁盘 1.5 GB/s 写带宽，引发目标节点 RocksDB `L0` 堆积触发 Write Stall，反过来阻塞全集群跨片 `2PC` 锁释放与连接池 [[18]](https://www.cockroachlabs.com/blog/pebble-rocksdb-kv-store/) [[21]](https://docs.pingcap.com/tidb/stable/tune-region-performance/)。因此应避免高峰期缩容，且扩缩容全程锁定 `store limit` 低水位。
+典型高危缩容场景如下：某生产 Multi-Raft 集群在晚高峰前同时下线 2 台节点并将 PD 调度速率调高 10 倍，数千 96 MiB Region 并发传快照占满磁盘 1.5 GB/s 写带宽，引发目标节点 RocksDB `L0` 堆积触发 Write Stall，反过来阻塞全集群跨片 `2PC` 锁释放与连接池 [[17]](https://www.cockroachlabs.com/blog/pebble-rocksdb-kv-store/) [[24]](https://docs.pingcap.com/tidb/stable/tune-region-performance/)。因此应避免高峰期缩容，且扩缩容全程锁定 `store limit` 低水位。
 
 ## 第 6 章 · Runbook：分布式 SQL 尾延迟升高、锁冲突与热点过载 12 步应急清单
 
@@ -256,61 +256,61 @@ Cloud Spanner 反模式文档 [[22]](https://docs.cloud.google.com/spanner/docs/
 
 ## 参考文献
 
-[1] James C. Corbett, Jeffrey Dean et al. Spanner: Google's Globally-Distributed Database (USENIX OSDI, 2012；链接页为 ACM TOCS 31(3), 2013 期刊版) [https://research.google/pubs/spanner-googles-globally-distributed-database/](https://research.google/pubs/spanner-googles-globally-distributed-database/)
+[1] PingCAP TiDB Documentation. TiDB Storage (2024) [https://docs.pingcap.com/tidb/stable/tidb-storage/](https://docs.pingcap.com/tidb/stable/tidb-storage/)
 
-[2] Daniel Peng & Frank Dabek. Large-Scale Incremental Processing Using Distributed Transactions and Notifications (USENIX OSDI, 2010) [https://research.google/pubs/large-scale-incremental-processing-using-distributed-transactions-and-notifications/](https://research.google/pubs/large-scale-incremental-processing-using-distributed-transactions-and-notifications/)
+[2] Cockroach Labs Documentation. Replication Controls (2026) [https://www.cockroachlabs.com/docs/stable/configure-replication-zones](https://www.cockroachlabs.com/docs/stable/configure-replication-zones)
 
-[3] Rebecca Taft, Irfan Sharif et al. CockroachDB: The Resilient Geo-Distributed SQL Database (ACM SIGMOD, 2020) [https://dl.acm.org/doi/10.1145/3318464.3386134](https://dl.acm.org/doi/10.1145/3318464.3386134)
+[3] Google Cloud Documentation. Spanner Schema Design Best Practices (2024) [https://docs.cloud.google.com/spanner/docs/schema-design](https://docs.cloud.google.com/spanner/docs/schema-design)
 
-[4] Dongxu Huang, Qi Liu et al. TiDB: A Raft-based HTAP Database (PVLDB, Vol. 13, No. 12, 2020) [https://www.vldb.org/pvldb/vol13/p3072-huang.pdf](https://www.vldb.org/pvldb/vol13/p3072-huang.pdf)
+[4] PingCAP TiDB Documentation. Troubleshoot Hotspot Issues (2024) [https://docs.pingcap.com/tidb/stable/troubleshoot-hot-spot-issues/](https://docs.pingcap.com/tidb/stable/troubleshoot-hot-spot-issues/)
 
-[5] Sandeep S. Kulkarni, Murat Demirbas et al. Logical Physical Clocks and Consistent Snapshots in Globally Distributed Databases (OPODIS, 2014) [https://cse.buffalo.edu/tech-reports/2014-04.pdf](https://cse.buffalo.edu/tech-reports/2014-04.pdf)
+[5] Daniel Peng & Frank Dabek. Large-Scale Incremental Processing Using Distributed Transactions and Notifications (USENIX OSDI, 2010) [https://research.google/pubs/large-scale-incremental-processing-using-distributed-transactions-and-notifications/](https://research.google/pubs/large-scale-incremental-processing-using-distributed-transactions-and-notifications/)
 
-[6] David F. Bacon, Nathan Bales et al. Spanner: Becoming a SQL System (ACM SIGMOD, 2017) [https://dl.acm.org/doi/10.1145/3035918.3056103](https://dl.acm.org/doi/10.1145/3035918.3056103)
+[6] Nathan VanBenschoten. Parallel Commits: An Atomic Commit Protocol for Globally Distributed Transactions (Cockroach Labs Blog, 2019) [https://www.cockroachlabs.com/blog/parallel-commits/](https://www.cockroachlabs.com/blog/parallel-commits/)
 
-[7] YugabyteDB Documentation. DocDB Storage Architecture (2024) [https://docs.yugabyte.com/stable/architecture/docdb/](https://docs.yugabyte.com/stable/architecture/docdb/)
+[7] PingCAP TiDB Documentation. Analyze Transaction Latency Breakdown: 2PC, Async Commit, and 1PC (2024) [https://docs.pingcap.com/tidb/stable/latency-breakdown/](https://docs.pingcap.com/tidb/stable/latency-breakdown/)
 
-[8] PingCAP TiDB Documentation. TiDB Storage (2024) [https://docs.pingcap.com/tidb/stable/tidb-storage/](https://docs.pingcap.com/tidb/stable/tidb-storage/)
+[8] PingCAP TiDB Documentation. Follower Read (2024) [https://docs.pingcap.com/tidb/stable/follower-read/](https://docs.pingcap.com/tidb/stable/follower-read/)
 
-[9] Cockroach Labs Documentation. Replication Layer (2024) [https://www.cockroachlabs.com/docs/stable/architecture/replication-layer](https://www.cockroachlabs.com/docs/stable/architecture/replication-layer)
+[9] Cockroach Labs Documentation. Follower Reads (2024) [https://www.cockroachlabs.com/docs/stable/follower-reads](https://www.cockroachlabs.com/docs/stable/follower-reads)
 
-[10] PingCAP TiDB Documentation. Troubleshoot Hotspot Issues (2024) [https://docs.pingcap.com/tidb/stable/troubleshoot-hot-spot-issues/](https://docs.pingcap.com/tidb/stable/troubleshoot-hot-spot-issues/)
+[10] Dongxu Huang, Qi Liu et al. TiDB: A Raft-based HTAP Database (PVLDB, Vol. 13, No. 12, 2020) [https://www.vldb.org/pvldb/vol13/p3072-huang.pdf](https://www.vldb.org/pvldb/vol13/p3072-huang.pdf)
 
-[11] Cockroach Labs Documentation. SQL Performance Best Practices (2024) [https://www.cockroachlabs.com/docs/stable/performance-best-practices-overview](https://www.cockroachlabs.com/docs/stable/performance-best-practices-overview)
+[11] PingCAP TiDB Documentation. TiFlash Overview (2024) [https://docs.pingcap.com/tidb/stable/tiflash-overview/](https://docs.pingcap.com/tidb/stable/tiflash-overview/)
 
-[12] Nathan VanBenschoten. Parallel Commits: An Atomic Commit Protocol for Globally Distributed Transactions (Cockroach Labs Blog, 2019) [https://www.cockroachlabs.com/blog/parallel-commits/](https://www.cockroachlabs.com/blog/parallel-commits/)
+[12] PingCAP TiDB Documentation. Store Limit (2026) [https://docs.pingcap.com/tidb/stable/configure-store-limit/](https://docs.pingcap.com/tidb/stable/configure-store-limit/)
 
-[13] PingCAP TiDB Documentation. Analyze Transaction Latency Breakdown: 2PC, Async Commit, and 1PC (2024) [https://docs.pingcap.com/tidb/stable/latency-breakdown/](https://docs.pingcap.com/tidb/stable/latency-breakdown/)
+[13] James C. Corbett, Jeffrey Dean et al. Spanner: Google's Globally-Distributed Database (USENIX OSDI, 2012；链接页为 ACM TOCS 31(3), 2013 期刊版) [https://research.google/pubs/spanner-googles-globally-distributed-database/](https://research.google/pubs/spanner-googles-globally-distributed-database/)
 
-[14] PingCAP TiDB Documentation. TiDB Pessimistic Transaction Mode (2024) [https://docs.pingcap.com/tidb/stable/pessimistic-transaction/](https://docs.pingcap.com/tidb/stable/pessimistic-transaction/)
+[14] David F. Bacon, Nathan Bales et al. Spanner: Becoming a SQL System (ACM SIGMOD, 2017) [https://dl.acm.org/doi/10.1145/3035918.3056103](https://dl.acm.org/doi/10.1145/3035918.3056103)
 
-[15] PingCAP TiDB Documentation. Follower Read (2024) [https://docs.pingcap.com/tidb/stable/follower-read/](https://docs.pingcap.com/tidb/stable/follower-read/)
+[15] Rebecca Taft, Irfan Sharif et al. CockroachDB: The Resilient Geo-Distributed SQL Database (ACM SIGMOD, 2020) [https://dl.acm.org/doi/10.1145/3318464.3386134](https://dl.acm.org/doi/10.1145/3318464.3386134)
 
-[16] Cockroach Labs Documentation. Follower Reads (2024) [https://www.cockroachlabs.com/docs/stable/follower-reads](https://www.cockroachlabs.com/docs/stable/follower-reads)
+[16] YugabyteDB Documentation. DocDB Storage Architecture (2024) [https://docs.yugabyte.com/stable/architecture/docdb/](https://docs.yugabyte.com/stable/architecture/docdb/)
 
-[17] PingCAP TiDB Documentation. TiFlash Overview (2024) [https://docs.pingcap.com/tidb/stable/tiflash-overview/](https://docs.pingcap.com/tidb/stable/tiflash-overview/)
+[17] Peter Mattis. Pebble: A RocksDB Inspired Key-Value Store Written in Go (Cockroach Labs Blog, 2020) [https://www.cockroachlabs.com/blog/pebble-rocksdb-kv-store/](https://www.cockroachlabs.com/blog/pebble-rocksdb-kv-store/)
 
-[18] Peter Mattis. Pebble: A RocksDB Inspired Key-Value Store Written in Go (Cockroach Labs Blog, 2020) [https://www.cockroachlabs.com/blog/pebble-rocksdb-kv-store/](https://www.cockroachlabs.com/blog/pebble-rocksdb-kv-store/)
+[18] Sandeep S. Kulkarni, Murat Demirbas et al. Logical Physical Clocks and Consistent Snapshots in Globally Distributed Databases (OPODIS, 2014) [https://cse.buffalo.edu/tech-reports/2014-04.pdf](https://cse.buffalo.edu/tech-reports/2014-04.pdf)
 
-[19] Kyle Kingsbury. Jepsen: CockroachDB beta-20160829 (Jepsen Report, 2017) [https://jepsen.io/analyses/cockroachdb-beta-20160829](https://jepsen.io/analyses/cockroachdb-beta-20160829)
+[19] PingCAP TiDB Documentation. TiKV Configuration File (2026) [https://docs.pingcap.com/tidb/stable/tikv-configuration-file/](https://docs.pingcap.com/tidb/stable/tikv-configuration-file/)
 
-[20] Kyle Kingsbury. Jepsen: TiDB 2.1.7 (Jepsen Report, 2019) [https://jepsen.io/analyses/tidb-2.1.7](https://jepsen.io/analyses/tidb-2.1.7)
+[20] PingCAP TiDB Documentation. PD Configuration File (2026) [https://docs.pingcap.com/tidb/stable/pd-configuration-file/](https://docs.pingcap.com/tidb/stable/pd-configuration-file/)
 
-[21] PingCAP TiDB Documentation. Tune Region Performance (2024) [https://docs.pingcap.com/tidb/stable/tune-region-performance/](https://docs.pingcap.com/tidb/stable/tune-region-performance/)
+[21] Ben Darnell. Scaling Raft (Cockroach Labs Blog, 2015) [https://www.cockroachlabs.com/blog/scaling-raft/](https://www.cockroachlabs.com/blog/scaling-raft/)
 
-[22] Google Cloud Documentation. Spanner Schema Design Best Practices (2024) [https://docs.cloud.google.com/spanner/docs/schema-design](https://docs.cloud.google.com/spanner/docs/schema-design)
+[22] Cockroach Labs Documentation. SQL Performance Best Practices (2024) [https://www.cockroachlabs.com/docs/stable/performance-best-practices-overview](https://www.cockroachlabs.com/docs/stable/performance-best-practices-overview)
 
-[23] PingCAP TiDB Documentation. Store Limit (2026) [https://docs.pingcap.com/tidb/stable/configure-store-limit/](https://docs.pingcap.com/tidb/stable/configure-store-limit/)
+[23] Cockroach Labs Documentation. Replication Layer (2024) [https://www.cockroachlabs.com/docs/stable/architecture/replication-layer](https://www.cockroachlabs.com/docs/stable/architecture/replication-layer)
 
-[24] Cockroach Labs Documentation. Replication Controls (2026) [https://www.cockroachlabs.com/docs/stable/configure-replication-zones](https://www.cockroachlabs.com/docs/stable/configure-replication-zones)
+[24] PingCAP TiDB Documentation. Tune Region Performance (2024) [https://docs.pingcap.com/tidb/stable/tune-region-performance/](https://docs.pingcap.com/tidb/stable/tune-region-performance/)
 
-[25] PingCAP TiDB Documentation. TiKV Configuration File (2026) [https://docs.pingcap.com/tidb/stable/tikv-configuration-file/](https://docs.pingcap.com/tidb/stable/tikv-configuration-file/)
+[25] PingCAP TiDB Documentation. TiDB Pessimistic Transaction Mode (2024) [https://docs.pingcap.com/tidb/stable/pessimistic-transaction/](https://docs.pingcap.com/tidb/stable/pessimistic-transaction/)
 
-[26] PingCAP TiDB Documentation. PD Configuration File (2026) [https://docs.pingcap.com/tidb/stable/pd-configuration-file/](https://docs.pingcap.com/tidb/stable/pd-configuration-file/)
+[26] Kyle Kingsbury. Jepsen: TiDB 2.1.7 (Jepsen Report, 2019) [https://jepsen.io/analyses/tidb-2.1.7](https://jepsen.io/analyses/tidb-2.1.7)
 
-[27] Cockroach Labs Documentation. Operational FAQs (2026) [https://www.cockroachlabs.com/docs/stable/operational-faqs](https://www.cockroachlabs.com/docs/stable/operational-faqs)
+[27] Kyle Kingsbury. Jepsen: CockroachDB beta-20160829 (Jepsen Report, 2017) [https://jepsen.io/analyses/cockroachdb-beta-20160829](https://jepsen.io/analyses/cockroachdb-beta-20160829)
 
-[28] Ben Darnell. Scaling Raft (Cockroach Labs Blog, 2015) [https://www.cockroachlabs.com/blog/scaling-raft/](https://www.cockroachlabs.com/blog/scaling-raft/)
+[28] Cockroach Labs Documentation. Operational FAQs (2026) [https://www.cockroachlabs.com/docs/stable/operational-faqs](https://www.cockroachlabs.com/docs/stable/operational-faqs)
 
 ---
 
