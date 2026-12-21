@@ -4,11 +4,11 @@
 
 ## 核心结论
 
-- **列式分析与倒排检索共享「不可变段 + 后台归并」骨架，但常驻内存索引决定了扩容边界**。ClickHouse `MergeTree` 按 8192 行切分颗粒（Granule），仅驻留稀疏主键 `primary.idx` [[1]](https://www.vldb.org/pvldb/vol17/p3731-schulze.pdf)；Elasticsearch 底层 Lucene 维护前缀压缩词典（FST）、倒排表与列式 `DocValues` [[12]](https://lucene.apache.org/core/9_11_0/core/org/apache/lucene/codecs/lucene99/package-summary.html)，每增加一个分片与段都会抬高常驻元数据开销。
-- **ClickHouse 宜避免微批直写，单批攒够 10,000–100,000 行或开启 `async_insert = 1`** [[25]](https://clickhouse.com/docs/concepts/features/operations/insert/bulkinserts)。单分区活跃 Part 跨过 `parts_to_delay_insert`（23.6 起默认 1000，此前 150）后注入最高 1 s 慢写节流，触碰 `parts_to_throw_insert`（23.6 起默认 3000，此前 300）时直接抛 `Too many parts`（`Code: 252`）拒写 [[5]](https://clickhouse.com/docs/reference/settings/merge-tree-settings) [[6]](https://clickhouse.com/docs/concepts/features/operations/insert/asyncinserts)。
-- **Elasticsearch 单分片锚定 10–50 GiB（本文取 30 GiB 为目标），每节点非冻结分片默认不超过 1000；7.x 文档另有每 `GiB` 堆不超过 20 个分片的经验值**。1800 GiB 数据切成 20,000 个碎分片（0.09 GiB/片）时，按本文假设的每片 4.0 MiB 元数据估算就占去 78.12 GiB 堆；按 30 GiB 归并为 60 片后仅占 0.23 GiB [[14]](https://www.elastic.co/docs/deploy-manage/production-guidance/optimize-performance/size-shards)。
-- **ES 节点宜锁定 `-Xms` = `-Xmx`，且低于压缩指针阈值（官方：多数系统 26 GB 安全，部分系统可到 30 GB）**。跨过 31 GiB 后 32 位 Compressed OOPs 失效并退回 64 位指针：按引用开销约 18% 估算，32 GiB 堆等效容量只有约 26.2 GiB（比 31 GiB 少约 4.8 GiB），约到 38 GiB 才追平；Elastic 旧版指南估计更保守，需 40–50 GB 堆 [[27]](https://www.elastic.co/guide/en/elasticsearch/guide/current/heap-sizing.html) [[15]](https://www.elastic.co/docs/reference/elasticsearch/jvm-settings)。
-- **日志流可把 `refresh_interval` 放宽到 30s 提升写入速度，四级冷热分层把旧数据按时间下沉到更便宜的介质** [[17]](https://www.elastic.co/docs/deploy-manage/production-guidance/optimize-performance/indexing-speed) [[20]](https://www.elastic.co/docs/manage-data/lifecycle/index-lifecycle-management)。
+- **列式分析与倒排检索共享「不可变段 + 后台归并」骨架，但常驻内存索引决定了扩容边界**。ClickHouse `MergeTree` 按 8192 行切分颗粒（Granule），仅驻留稀疏主键 `primary.idx` [[1]](https://www.vldb.org/pvldb/vol17/p3731-schulze.pdf)；Elasticsearch 底层 Lucene 维护前缀压缩词典（FST）、倒排表与列式 `DocValues` [[2]](https://lucene.apache.org/core/9_11_0/core/org/apache/lucene/codecs/lucene99/package-summary.html)，每增加一个分片与段都会抬高常驻元数据开销。
+- **ClickHouse 宜避免微批直写，单批攒够 10,000–100,000 行或开启 `async_insert = 1`** [[3]](https://clickhouse.com/docs/concepts/features/operations/insert/bulkinserts)。单分区活跃 Part 跨过 `parts_to_delay_insert`（23.6 起默认 1000，此前 150）后注入最高 1 s 慢写节流，触碰 `parts_to_throw_insert`（23.6 起默认 3000，此前 300）时直接抛 `Too many parts`（`Code: 252`）拒写 [[4]](https://clickhouse.com/docs/reference/settings/merge-tree-settings) [[5]](https://clickhouse.com/docs/concepts/features/operations/insert/asyncinserts)。
+- **Elasticsearch 单分片锚定 10–50 GiB（本文取 30 GiB 为目标），每节点非冻结分片默认不超过 1000；7.x 文档另有每 `GiB` 堆不超过 20 个分片的经验值**。1800 GiB 数据切成 20,000 个碎分片（0.09 GiB/片）时，按本文假设的每片 4.0 MiB 元数据估算就占去 78.12 GiB 堆；按 30 GiB 归并为 60 片后仅占 0.23 GiB [[6]](https://www.elastic.co/docs/deploy-manage/production-guidance/optimize-performance/size-shards)。
+- **ES 节点宜锁定 `-Xms` = `-Xmx`，且低于压缩指针阈值（官方：多数系统 26 GB 安全，部分系统可到 30 GB）**。跨过 31 GiB 后 32 位 Compressed OOPs 失效并退回 64 位指针：按引用开销约 18% 估算，32 GiB 堆等效容量只有约 26.2 GiB（比 31 GiB 少约 4.8 GiB），约到 38 GiB 才追平；Elastic 旧版指南估计更保守，需 40–50 GB 堆 [[7]](https://www.elastic.co/guide/en/elasticsearch/guide/current/heap-sizing.html) [[8]](https://www.elastic.co/docs/reference/elasticsearch/jvm-settings)。
+- **日志流可把 `refresh_interval` 放宽到 30s 提升写入速度，四级冷热分层把旧数据按时间下沉到更便宜的介质** [[9]](https://www.elastic.co/docs/deploy-manage/production-guidance/optimize-performance/indexing-speed) [[10]](https://www.elastic.co/docs/manage-data/lifecycle/index-lifecycle-management)。
 
 本文重点覆盖全书四个数据维度中的吞吐与放大（MergeTree 归并、Lucene 合并与 Mutation 写放大）和分片与恢复（分片膨胀收敛、ILM 冷热迁移与可搜索快照）。同时联动持久与事务，涵盖攒批与 `translog` 刷盘 RPO（见 [DATA-01](./01-btree-lsm-wal.md)），以及复制与共识中的 Keeper 块去重与 Master `ClusterState`（见 [DATA-06](./06-raft-paxos-quorum.md)、[DATA-08](./08-etcd-zk-controlplane.md)）。全篇上承消息流削峰（见 [DATA-16](./16-kafka-pulsar-log-stream.md)），下接对象存储与湖仓架构（见 [DATA-18](./18-object-storage-ec-cache.md)、[DATA-19](./19-lakehouse-training-data.md)），采集管线见 [`SRE-Observability`](https://zyaochen.github.io/sre-observability/)。
 
@@ -38,7 +38,7 @@
 
 ### 1.2 ClickHouse MergeTree 磁盘布局：8192 行颗粒、稀疏主键索引与跳数裁剪
 
-`MergeTree` 按 `ORDER BY` 物理排序并默认作为主键，每隔 `index_granularity = 8192` 行（受 10 MiB 自适应约束）切出一个逻辑颗粒（Granule）作为裁剪与向量化读取的最小原子 [[2]](https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/mergetree) [[3]](https://clickhouse.com/docs/guides/clickhouse/data-modelling/sparse-primary-indexes)。
+`MergeTree` 按 `ORDER BY` 物理排序并默认作为主键，每隔 `index_granularity = 8192` 行（受 10 MiB 自适应约束）切出一个逻辑颗粒（Granule）作为裁剪与向量化读取的最小原子 [[11]](https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/mergetree) [[12]](https://clickhouse.com/docs/guides/clickhouse/data-modelling/sparse-primary-indexes)。
 
 ![稀疏主键索引常驻内存，按 8192 行颗粒裁剪无关压缩块](assets/17-olap-search-engines/fig-02.svg)
 
@@ -47,9 +47,9 @@
 
 $$M_{\text{idx}} = \left\lceil \frac{10^{11}}{8192} \right\rceil \times 8\text{ B} = 12,207,032 \times 8\text{ B} \approx 93.13\text{ MiB}$$
 
-相比稠密 B+Tree 叶子层（按 `16 B`、填充率 0.7 计约 2.08 TiB）省内存逾 22,000 倍 [[3]](https://clickhouse.com/docs/guides/clickhouse/data-modelling/sparse-primary-indexes)。
+相比稠密 B+Tree 叶子层（按 `16 B`、填充率 0.7 计约 2.08 TiB）省内存逾 22,000 倍 [[12]](https://clickhouse.com/docs/guides/clickhouse/data-modelling/sparse-primary-indexes)。
 2. **列标记 `.mrk2` / `.mrk3` 与压缩列 `.bin`**：列数据 `.bin` 按 `64 KiB–1 MiB` 压缩块用 `LZ4` 或 `ZSTD` 分块压缩。`.mrk2`（Wide）或 `.mrk3`（Compact）为每个颗粒记录 `(块文件偏移, 解压内偏移)` 双坐标，引擎经 `primary.idx` 二分命中颗粒号后直跳目标压缩块并送入 `SIMD` 向量算子。
-3. **跳数索引（Data Skipping Indexes）**：当过滤条件未命中排序键前缀时，可声明每 `K` 个颗粒汇总的 `minmax`、`set` 或 `bloom_filter` 跳数索引跳过无关块 [[4]](https://clickhouse.com/docs/concepts/features/performance/skip-indexes/skipping-indexes)。但若高基数 `trace_id` 均匀随机散布在每个颗粒块内，`bloom_filter` 将因每块皆命中而退化为额外读负担。线上通过 `system.parts_columns` 核验各列压缩比：
+3. **跳数索引（Data Skipping Indexes）**：当过滤条件未命中排序键前缀时，可声明每 `K` 个颗粒汇总的 `minmax`、`set` 或 `bloom_filter` 跳数索引跳过无关块 [[13]](https://clickhouse.com/docs/concepts/features/performance/skip-indexes/skipping-indexes)。但若高基数 `trace_id` 均匀随机散布在每个颗粒块内，`bloom_filter` 将因每块皆命中而退化为额外读负担。线上通过 `system.parts_columns` 核验各列压缩比：
 
 ```sql
 SELECT column, formatReadableSize(sum(data_compressed_bytes)) AS comp,
@@ -63,7 +63,7 @@ GROUP BY column ORDER BY sum(data_compressed_bytes) DESC LIMIT 8;
 
 ### 1.3 Elasticsearch / Lucene 不可变段解剖：FST 词典、倒排表与 DocValues 列存双轨制
 
-每个 Elasticsearch 分片都是独立的 Lucene 实例，单段（Segment）在磁盘上并行维护三套结构 [[12]](https://lucene.apache.org/core/9_11_0/core/org/apache/lucene/codecs/lucene99/package-summary.html)：
+每个 Elasticsearch 分片都是独立的 Lucene 实例，单段（Segment）在磁盘上并行维护三套结构 [[2]](https://lucene.apache.org/core/9_11_0/core/org/apache/lucene/codecs/lucene99/package-summary.html)：
 1. **倒排索引（`.tip` + `.tim` + `.doc`）**：词典 `.tim` 指向差值压缩的有序文档号倒排表 `.doc`（高频过滤缓存在 Roaring Bitmap）；前缀索引 `.tip` 用有限状态转换器（FST）定位 `.tim` 磁盘块偏移，多词交集用跳表对齐 `DocID`。
 2. **列式正排 `DocValues`（`.dvd` + `.dvm`）**：为排序与聚合（Aggregations）在写段时同步生成按列压缩文件，绕开 JVM 堆，经 `mmap` 交由 OS Page Cache 缓存。
 3. **行存 `_source`（`.fdt`）与多维数值树（BKD Tree `.kdd`）**：分别支撑 Top-K 原文取回与快速时间戳/数值区间过滤。
@@ -74,7 +74,7 @@ GROUP BY column ORDER BY sum(data_compressed_bytes) DESC LIMIT 8;
 
 ## 第 2 章 · ClickHouse 写入合并拥塞与副本协调：`Too many parts`、Keeper 共识与重型 Mutation
 
-官方文档把同步模式下大量小批次写入列为 `Too many parts` 报错的典型成因：上游沿用 OLTP 逐行或百行微批直写 `MergeTree` [[6]](https://clickhouse.com/docs/concepts/features/operations/insert/asyncinserts) [[10]](https://blog.cloudflare.com/http-analytics-for-6m-requests-per-second-using-clickhouse/)。
+官方文档把同步模式下大量小批次写入列为 `Too many parts` 报错的典型成因：上游沿用 OLTP 逐行或百行微批直写 `MergeTree` [[5]](https://clickhouse.com/docs/concepts/features/operations/insert/asyncinserts) [[14]](https://blog.cloudflare.com/http-analytics-for-6m-requests-per-second-using-clickhouse/)。
 
 ### 2.1 【示意】高频微批直写如何突破 `parts_to_delay_insert` 节流线与 `parts_to_throw_insert` 拒写墙（`Code: 252`）
 
@@ -86,7 +86,7 @@ $$R_{\text{drain}} = C_{\text{merge}} \cdot \frac{k - 1}{T_{\text{merge}}}$$
 
 一旦 $`\lambda_{\text{ins}} > R_{\text{drain}}`$，活跃 Part 数线性发散。如图 3 所示，若上游每秒发起 200 次单批 100 行直写（仅 20,000 行/秒，却新产 `200 Parts/s`）：
 1. **后台归并饱和（`WAF > 10x`）**：即便 8 线程每次 0.4 s 合 8 个 Part（$`R_{\text{drain}} = 140\text{ Parts/s}`$），每秒仍净积压 60 个碎 Part，多轮重写令写放大升至 `WAF > 10x`。
-2. **跨过节流线（最高延迟 1 s）**：活跃 Part 达 `parts_to_delay_insert`（23.6 起默认 1000，此前 150）时注入指数级慢写休眠（最高延迟 1 s）[[5]](https://clickhouse.com/docs/reference/settings/merge-tree-settings)。
+2. **跨过节流线（最高延迟 1 s）**：活跃 Part 达 `parts_to_delay_insert`（23.6 起默认 1000，此前 150）时注入指数级慢写休眠（最高延迟 1 s）[[4]](https://clickhouse.com/docs/reference/settings/merge-tree-settings)。
 3. **触碰拒写墙（`Code: 252`）**：跨过 `parts_to_throw_insert`（23.6 起默认 3000，此前 300）直接抛出 `Too many parts (Code: 252)`；无退避重试随即引发上游队列级联阻塞。
 
 排障红线：切勿在默认值之上继续盲目调大 `parts_to_throw_insert`（23.6 起默认已是 3000）：官方文档提示，阈值调得越高，`SELECT` 要处理的 Part 越多、性能越可能下降，合并出问题（例如磁盘不足）时也越晚才发现。定界 SQL 如下：
@@ -97,11 +97,11 @@ SELECT database, table, partition, count() AS active_parts, round(avg(rows), 0) 
 FROM system.parts WHERE active GROUP BY 1, 2, 3 HAVING active_parts >= 80 ORDER BY active_parts DESC LIMIT 10;
 ```
 
-治本手段有两条 [[6]](https://clickhouse.com/docs/concepts/features/operations/insert/asyncinserts) [[25]](https://clickhouse.com/docs/concepts/features/operations/insert/bulkinserts)：一是在消费端攒够 10,000–100,000 行/批（每 1–5 s 一批，按天/月分区），稳态维持 `< 50 Parts`；二是开启服务端 `async_insert=1`，同时保持默认 `wait_for_async_insert = 1` 等刷盘后再返回，守住 `RPO = 0` 持久边界。
+治本手段有两条 [[5]](https://clickhouse.com/docs/concepts/features/operations/insert/asyncinserts) [[3]](https://clickhouse.com/docs/concepts/features/operations/insert/bulkinserts)：一是在消费端攒够 10,000–100,000 行/批（每 1–5 s 一批，按天/月分区），稳态维持 `< 50 Parts`；二是开启服务端 `async_insert=1`，同时保持默认 `wait_for_async_insert = 1` 等刷盘后再返回，守住 `RPO = 0` 持久边界。
 
 ### 2.2 `ReplicatedMergeTree` 块级幂等去重与 `ClickHouse Keeper` 协调瓶颈
 
-生产高可用采用 `ReplicatedMergeTree` 配合无 GC 停顿的 C++ Raft 协调器 `ClickHouse Keeper` [[7]](https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/replication) [[8]](https://clickhouse.com/docs/guides/oss/deployment-and-scaling/keeper)。列数据不进 Keeper；合并由 Keeper `log` 排定，默认各副本按同一决议在本地独立归并，网络上只传插入的原始数据。只有在满足 `prefer_fetch_merged_part_*` 条件或开启 `always_fetch_merged_part` 时，副本才会直接拉取已合并的 Part。
+生产高可用采用 `ReplicatedMergeTree` 配合无 GC 停顿的 C++ Raft 协调器 `ClickHouse Keeper` [[15]](https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/replication) [[16]](https://clickhouse.com/docs/guides/oss/deployment-and-scaling/keeper)。列数据不进 Keeper；合并由 Keeper `log` 排定，默认各副本按同一决议在本地独立归并，网络上只传插入的原始数据。只有在满足 `prefer_fetch_merged_part_*` 条件或开启 `always_fetch_merged_part` 时，副本才会直接拉取已合并的 Part。
 
 ![ReplicatedMergeTree 靠 Keeper 排定日志，重型变更触发全副本重写](assets/17-olap-search-engines/fig-04.svg)
 
@@ -109,22 +109,22 @@ FROM system.parts WHERE active GROUP BY 1, 2, 3 HAVING active_parts >= 80 ORDER 
 
 ### 2.3 为什么高频 `ALTER UPDATE` 会拉起全副本重写风暴：Mutation 止血与轻量删除演进
 
-如图 4 阶段二所示，执行标准 `ALTER UPDATE` / `DELETE` 时，`R1` 向 Keeper 提交 `mutations/000001` 并广播至全体副本；哪怕 50 GiB 大 Part 仅 1 行命中，全体副本也必须解压重写受影响列文件，且连续提交 50 条变更会串行重写 50 遍，迅速占满磁盘带宽并饿死常规归并 [[9]](https://clickhouse.com/docs/reference/statements/alter/update)。线上应急先查 `system.mutations` 并终止异常队列：
+如图 4 阶段二所示，执行标准 `ALTER UPDATE` / `DELETE` 时，`R1` 向 Keeper 提交 `mutations/000001` 并广播至全体副本；哪怕 50 GiB 大 Part 仅 1 行命中，全体副本也必须解压重写受影响列文件，且连续提交 50 条变更会串行重写 50 遍，迅速占满磁盘带宽并饿死常规归并 [[17]](https://clickhouse.com/docs/reference/statements/alter/update)。线上应急先查 `system.mutations` 并终止异常队列：
 
 ```sql
 SELECT database, table, mutation_id, command, parts_to_do, latest_fail_reason FROM system.mutations WHERE NOT is_done;
 KILL MUTATION WHERE database = 'trade' AND table = 'orders' AND mutation_id = '000001';
 ```
 
-替代方案按频次分级 [[9]](https://clickhouse.com/docs/reference/statements/alter/update)。高频状态流转改用 `ReplacingMergeTree` / `CollapsingMergeTree` 追加写新版本行；低频合规点删用 23.3+ 轻量删除 `DELETE FROM`（仅写 `_row_exists = 0` 掩码列）；过期清理统一走 `DROP PARTITION` 或分区级 `TTL` 直接 `unlink` 目录。
+替代方案按频次分级 [[17]](https://clickhouse.com/docs/reference/statements/alter/update)。高频状态流转改用 `ReplacingMergeTree` / `CollapsingMergeTree` 追加写新版本行；低频合规点删用 23.3+ 轻量删除 `DELETE FROM`（仅写 `_row_exists = 0` 掩码列）；过期清理统一走 `DROP PARTITION` 或分区级 `TTL` 直接 `unlink` 目录。
 
 ## 第 3 章 · Elasticsearch 分片膨胀与 JVM 堆边界：元数据算术、31 GiB 指针压缩倒挂与父熔断器
 
-Elasticsearch 集群失稳的常见主因是碎分片膨胀（Oversharding） [[14]](https://www.elastic.co/docs/deploy-manage/production-guidance/optimize-performance/size-shards)。按「每服务每天 5 主 × 1 副 = 10 分片」建索引，200 个服务留存 10 天即制造出 20,000 个分片，即便总数据不到 2 TiB，也会引发频繁 GC 停顿与 Master `ClusterState` 同步超时。
+Elasticsearch 集群失稳的常见主因是碎分片膨胀（Oversharding） [[6]](https://www.elastic.co/docs/deploy-manage/production-guidance/optimize-performance/size-shards)。按「每服务每天 5 主 × 1 副 = 10 分片」建索引，200 个服务留存 10 天即制造出 20,000 个分片，即便总数据不到 2 TiB，也会引发频繁 GC 停顿与 Master `ClusterState` 同步超时。
 
 ### 3.1 【示意】分片膨胀算术：`tools/arith.py es_shards` 复算 20,000 个碎分片的堆内存代价
 
-每个活跃分片都是完整 Lucene 实例，需在 JVM 堆内常驻维护段目录、Field Mappings、FST 引用与句柄表 [[14]](https://www.elastic.co/docs/deploy-manage/production-guidance/optimize-performance/size-shards)。官方文档只说明每个索引、分片、段和字段都有堆开销而未给出单片数值，本文取均值 $`m_{\text{meta}} \approx 4.0\text{ MiB}`$/片作估算。设总数据量为 $`D`$（`GiB`）、分片数为 $`S`$、数据节点总堆为 $`H`$（`GiB`）、目标单分片容量 $`G_{\text{target}} = 30\text{ GiB}`$（官方推荐 10–50 GiB），则均值大小、堆分片密度、元数据总堆开销与推荐分片数为：
+每个活跃分片都是完整 Lucene 实例，需在 JVM 堆内常驻维护段目录、Field Mappings、FST 引用与句柄表 [[6]](https://www.elastic.co/docs/deploy-manage/production-guidance/optimize-performance/size-shards)。官方文档只说明每个索引、分片、段和字段都有堆开销而未给出单片数值，本文取均值 $`m_{\text{meta}} \approx 4.0\text{ MiB}`$/片作估算。设总数据量为 $`D`$（`GiB`）、分片数为 $`S`$、数据节点总堆为 $`H`$（`GiB`）、目标单分片容量 $`G_{\text{target}} = 30\text{ GiB}`$（官方推荐 10–50 GiB），则均值大小、堆分片密度、元数据总堆开销与推荐分片数为：
 
 $$\bar{g} = \frac{D}{S}, \quad \rho_{\text{heap}} = \frac{S}{H}, \quad M_{\text{meta}} = \frac{S \cdot m_{\text{meta}}}{1024}, \quad S_{\text{rec}} = \left\lceil \frac{D}{G_{\text{target}}} \right\rceil$$
 
@@ -143,19 +143,19 @@ avg 30.00 GiB/shard, 0.9 shards/GiB-heap, metadata 0.23 GiB, recommended 60 shar
 
 ![20000 个碎分片吃掉 78.12 GiB 堆内存，按 30 GiB 归并仅需 60 个](assets/17-olap-search-engines/fig-05.svg)
 
-如图 5 所示：20,000 分片（平均 0.09 GiB/片）即便配 124 GiB 总堆，密度仍达 161.3 片/GiB 堆（是 7.x 文档「每 GiB 堆不超过 20 个分片」经验值的 8 倍 [[28]](https://www.elastic.co/guide/en/elasticsearch/reference/7.17/size-your-shards.html)），静态元数据独占 78.12 GiB。按天建索引的 3,600 分片（平均 0.50 GiB/片，64 GiB 堆）密度为 56.2 片/GiB 堆，占 14.06 GiB。收敛至 300 分片（6.00 GiB/片，占 1.17 GiB）乃至按 30 GiB 目标推算的 60 分片（平均 30.00 GiB/片，0.9 片/GiB 堆）后，元数据降至 0.23 GiB。治理上增量改走 Data Stream + ILM 30 GiB `rollover` 并设 `cluster.max_shards_per_node: 1000`，存量只读碎索引批量调用 `POST /<index>/_shrink/<target>` 硬链接缩片或低峰 `_reindex` 合并。
+如图 5 所示：20,000 分片（平均 0.09 GiB/片）即便配 124 GiB 总堆，密度仍达 161.3 片/GiB 堆（是 7.x 文档「每 GiB 堆不超过 20 个分片」经验值的 8 倍 [[18]](https://www.elastic.co/guide/en/elasticsearch/reference/7.17/size-your-shards.html)），静态元数据独占 78.12 GiB。按天建索引的 3,600 分片（平均 0.50 GiB/片，64 GiB 堆）密度为 56.2 片/GiB 堆，占 14.06 GiB。收敛至 300 分片（6.00 GiB/片，占 1.17 GiB）乃至按 30 GiB 目标推算的 60 分片（平均 30.00 GiB/片，0.9 片/GiB 堆）后，元数据降至 0.23 GiB。治理上增量改走 Data Stream + ILM 30 GiB `rollover` 并设 `cluster.max_shards_per_node: 1000`，存量只读碎索引批量调用 `POST /<index>/_shrink/<target>` 硬链接缩片或低峰 `_reindex` 合并。
 
 ### 3.2 31 GiB JVM 堆上限准则：Compressed OOPs 指针压缩失效与 32 GiB 容量倒挂
 
-在 128 GiB 物理机上把 ES `-Xmx` 从 30 GiB 调到 32 GiB，按下文约 18% 引用开销估算，可用对象空间反而缩水约 3.8 GiB（30 → 26.2 GiB） [[15]](https://www.elastic.co/docs/reference/elasticsearch/jvm-settings) [[16]](https://wiki.openjdk.org/display/HotSpot/CompressedOops)。OpenJDK 利用对象 `8 B`（$`2^3`$）对齐特性启用 32 位 Compressed OOPs，以 `4 B` 偏移左移 3 位寻址 $`2^{32} \times 8\text{ B} = 32\text{ GiB}`$ 空间；实际阈值因 JVM 与平台而异，Elastic 现行文档指出多数系统 26 GB 安全、部分系统可到 30 GB。
+在 128 GiB 物理机上把 ES `-Xmx` 从 30 GiB 调到 32 GiB，按下文约 18% 引用开销估算，可用对象空间反而缩水约 3.8 GiB（30 → 26.2 GiB） [[8]](https://www.elastic.co/docs/reference/elasticsearch/jvm-settings) [[19]](https://wiki.openjdk.org/display/HotSpot/CompressedOops)。OpenJDK 利用对象 `8 B`（$`2^3`$）对齐特性启用 32 位 Compressed OOPs，以 `4 B` 偏移左移 3 位寻址 $`2^{32} \times 8\text{ B} = 32\text{ GiB}`$ 空间；实际阈值因 JVM 与平台而异，Elastic 现行文档指出多数系统 26 GB 安全、部分系统可到 30 GB。
 
 ![JVM 堆跨过 31 GiB 指针压缩失效，可用对象空间在 32 GiB 处倒挂](assets/17-olap-search-engines/fig-06.svg)
 
-跨过 32 GiB 后指针退回 64 位（`8 B`），引用密集型对象图空间折损约 `15%–18%`。如图 6 所示，`-Xmx` 在 16 GiB、24 GiB、30 GiB、31 GiB 时等效对象容量线性对应 16.0、24.0、30.0、31.0 GiB。跨入 32 GiB 后降至 26.2 GiB（损失约 4.8 GiB），36 GiB 仅 29.5 GiB，直至 38 GiB（31.1 GiB）才追平 31 GiB，48 GiB 升至 39.3 GiB。以上均按 18% 引用开销线性估算，并非实测，Elastic 旧版指南估计需 40–50 GB 才追平 [[27]](https://www.elastic.co/guide/en/elasticsearch/guide/current/heap-sizing.html)，且大堆更易引发 `GC STW > 10 s` 心跳脱网。因此应锁定 `-Xms` = `-Xmx` 且低于压缩指针阈值，以节点日志输出 `compressed ordinary object pointers [true]` 为准，同时将剩余 `>= 50%` 物理内存留给 OS Page Cache 加速 `DocValues` 并开启 `bootstrap.memory_lock: true`。
+跨过 32 GiB 后指针退回 64 位（`8 B`），引用密集型对象图空间折损约 `15%–18%`。如图 6 所示，`-Xmx` 在 16 GiB、24 GiB、30 GiB、31 GiB 时等效对象容量线性对应 16.0、24.0、30.0、31.0 GiB。跨入 32 GiB 后降至 26.2 GiB（损失约 4.8 GiB），36 GiB 仅 29.5 GiB，直至 38 GiB（31.1 GiB）才追平 31 GiB，48 GiB 升至 39.3 GiB。以上均按 18% 引用开销线性估算，并非实测，Elastic 旧版指南估计需 40–50 GB 才追平 [[7]](https://www.elastic.co/guide/en/elasticsearch/guide/current/heap-sizing.html)，且大堆更易引发 `GC STW > 10 s` 心跳脱网。因此应锁定 `-Xms` = `-Xmx` 且低于压缩指针阈值，以节点日志输出 `compressed ordinary object pointers [true]` 为准，同时将剩余 `>= 50%` 物理内存留给 OS Page Cache 加速 `DocValues` 并开启 `bootstrap.memory_lock: true`。
 
 ### 3.3 内存熔断防线：父熔断器（Parent Circuit Breaker）与 `text fielddata` 陷阱
 
-Elasticsearch 通过父熔断器 `indices.breaker.total.limit`（默认真实堆 95%）拦截高危查询返回 `429 circuit_breaking_exception` [[18]](https://www.elastic.co/docs/reference/elasticsearch/configuration-reference/circuit-breaker-settings)。最常见的触发源是对分词 `text` 字段开启 `fielddata: true` 做聚合，迫使引擎在堆内反向构建全量词项映射表迅速耗尽内存。凡聚合排序字段均应声明 `keyword` 走磁盘 `DocValues`，并用下述命令巡检跳闸计数：
+Elasticsearch 通过父熔断器 `indices.breaker.total.limit`（默认真实堆 95%）拦截高危查询返回 `429 circuit_breaking_exception` [[20]](https://www.elastic.co/docs/reference/elasticsearch/configuration-reference/circuit-breaker-settings)。最常见的触发源是对分词 `text` 字段开启 `fielddata: true` 做聚合，迫使引擎在堆内反向构建全量词项映射表迅速耗尽内存。凡聚合排序字段均应声明 `keyword` 走磁盘 `DocValues`，并用下述命令巡检跳闸计数：
 
 ```bash
 curl -s 'http://localhost:9200/_nodes/stats/breaker?human' | \
@@ -166,15 +166,15 @@ curl -s 'http://localhost:9200/_nodes/stats/breaker?human' | \
 
 ## 第 4 章 · 高吞吐写入调优与四级冷热分层：`refresh_interval`、段合并收敛与对象存储卸载
 
-日志与追踪流兼具持续高速写入与长留存需求：Uber 的 Spark 集群忙时一天可产生最多 200 TB 日志，用户要求把留存期从 3 天延长到至少一个月；ILM 则按 hot / warm / cold / frozen 阶段把旧索引挪到更便宜的硬件 [[11]](https://web.archive.org/web/20220930114340/https://www.uber.com/blog/reducing-logging-cost-by-two-orders-of-magnitude-using-clp/) [[20]](https://www.elastic.co/docs/manage-data/lifecycle/index-lifecycle-management)。
+日志与追踪流兼具持续高速写入与长留存需求：Uber 的 Spark 集群忙时一天可产生最多 200 TB 日志，用户要求把留存期从 3 天延长到至少一个月；ILM 则按 hot / warm / cold / frozen 阶段把旧索引挪到更便宜的硬件 [[21]](https://web.archive.org/web/20220930114340/https://www.uber.com/blog/reducing-logging-cost-by-two-orders-of-magnitude-using-clp/) [[10]](https://www.elastic.co/docs/manage-data/lifecycle/index-lifecycle-management)。
 
 ### 4.1 日志流写入调优：`refresh_interval` 放宽至 30s 与 `translog` 异步刷盘边界
 
-默认 `refresh_interval = 1s` 每秒冻结内存缓冲生成微型段，迫使 `TieredMergePolicy` 持续归并碎段 [[13]](https://blog.mikemccandless.com/2011/02/visualizing-lucenes-segment-merges.html)。
+默认 `refresh_interval = 1s` 每秒冻结内存缓冲生成微型段，迫使 `TieredMergePolicy` 持续归并碎段 [[22]](https://blog.mikemccandless.com/2011/02/visualizing-lucenes-segment-merges.html)。
 
 ![日志流将 refresh_interval 调至 30s，减少刷新与小段生成以提升写入速度](assets/17-olap-search-engines/fig-07.svg)
 
-如图 7 所示，对容忍半分钟可见延迟的日志流调整四项策略，官方文档只说放宽刷新间隔（例如 30s）可能有助于提升写入速度，没有给出量化收益 [[17]](https://www.elastic.co/docs/deploy-manage/production-guidance/optimize-performance/indexing-speed)：
+如图 7 所示，对容忍半分钟可见延迟的日志流调整四项策略，官方文档只说放宽刷新间隔（例如 30s）可能有助于提升写入速度，没有给出量化收益 [[9]](https://www.elastic.co/docs/deploy-manage/production-guidance/optimize-performance/indexing-speed)：
 1. **`refresh_interval` 调至 30s**：攒大单次内存缓冲直产大段，跳过底层碎段归并。
 2. **`translog` 刷盘权衡**：默认 `request` 每次 Bulk 同步 `fsync`（`RPO = 0`）；上游有 Kafka 可重放时，改为 `async 5s`（容忍 5s RPO）换取顺序批量落盘。
 3. **ILM Rollover 按量切分**：满 30–50 GiB 或 7d 才切新索引，单批 Bulk 控在 5–15 MiB。
@@ -182,7 +182,7 @@ curl -s 'http://localhost:9200/_nodes/stats/breaker?human' | \
 
 ### 4.2 四级冷热分层架构：ILM / Storage Policy 按时间下沉历史数据
 
-结合 ES ILM [[20]](https://www.elastic.co/docs/manage-data/lifecycle/index-lifecycle-management) 与 ClickHouse Storage Policy [[21]](https://clickhouse.com/docs/integrations/connectors/data-ingestion/AWS/integrating-s3-with-clickhouse)，四级分层按时间把旧数据移到更便宜的介质，以查询延迟换硬件成本（两份文档都没有给出降本比例，下文各层窗口与 p99 为示意取值）：
+结合 ES ILM [[10]](https://www.elastic.co/docs/manage-data/lifecycle/index-lifecycle-management) 与 ClickHouse Storage Policy [[23]](https://clickhouse.com/docs/integrations/connectors/data-ingestion/AWS/integrating-s3-with-clickhouse)，四级分层按时间把旧数据移到更便宜的介质，以查询延迟换硬件成本（两份文档都没有给出降本比例，下文各层窗口与 p99 为示意取值）：
 
 ![四级冷热分层按时间把历史数据下沉到更便宜的介质](assets/17-olap-search-engines/fig-08.svg)
 
@@ -194,7 +194,7 @@ curl -s 'http://localhost:9200/_nodes/stats/breaker?human' | \
 
 ### 4.3 冷热迁移边界：ClickHouse 22.8+ S3 元数据模式与 ES 磁盘三级水位锁
 
-落地时须把住两处边界：第一，旧式零拷贝复制 `allow_remote_fs_zero_copy_replication` 官方标注为尚未达到生产可用，22.8 起默认关闭（22.7 及更早默认开启），多副本挂 S3 应优先采用原生 S3-backed MergeTree 独立元数据模式配合本地 `filesystem_cache` [[21]](https://clickhouse.com/docs/integrations/connectors/data-ingestion/AWS/integrating-s3-with-clickhouse)：
+落地时须把住两处边界：第一，旧式零拷贝复制 `allow_remote_fs_zero_copy_replication` 官方标注为尚未达到生产可用，22.8 起默认关闭（22.7 及更早默认开启），多副本挂 S3 应优先采用原生 S3-backed MergeTree 独立元数据模式配合本地 `filesystem_cache` [[23]](https://clickhouse.com/docs/integrations/connectors/data-ingestion/AWS/integrating-s3-with-clickhouse)：
 
 ```xml
 <storage_configuration>
@@ -210,7 +210,7 @@ curl -s 'http://localhost:9200/_nodes/stats/breaker?human' | \
 </storage_configuration>
 ```
 
-第二，ES 磁盘分配三级水位线 [[19]](https://www.elastic.co/docs/reference/elasticsearch/configuration-reference/cluster-level-shard-allocation-routing-settings)：达 85%（Low）停分新片致 Warm 迁入停滞；达 90%（High）强制驱逐存量分片；达 95%（Flood Stage）打上 `read_only_allow_delete = true` 只读锁拒写。因 `forcemerge` 峰值需 2 倍源分片剩余空间，Warm 盘须常备 25% 净空。
+第二，ES 磁盘分配三级水位线 [[24]](https://www.elastic.co/docs/reference/elasticsearch/configuration-reference/cluster-level-shard-allocation-routing-settings)：达 85%（Low）停分新片致 Warm 迁入停滞；达 90%（High）强制驱逐存量分片；达 95%（Flood Stage）打上 `read_only_allow_delete = true` 只读锁拒写。因 `forcemerge` 峰值需 2 倍源分片剩余空间，Warm 盘须常备 25% 净空。
 
 ---
 
@@ -218,7 +218,7 @@ curl -s 'http://localhost:9200/_nodes/stats/breaker?human' | \
 
 ### 5.1 ClickHouse 高基数 `GROUP BY` 内存膨胀与外部溢盘聚合保护
 
-无内存限制的高基数 `GROUP BY trace_id` 在数十亿行上构建内存哈希表可占去数十 `GiB` 内存，招致 OS `OOM Killer` 终止整个 `clickhouse-server` 进程 [[22]](https://clickhouse.com/docs/concepts/features/configuration/settings/query-complexity)。生产 Profile 应配置两级上限：单查询设 `max_memory_usage = 10000000000`（10 GB，约 9.31 GiB），超限仅抛 `Code: 241` 终止单条慢 SQL。节点总内存由 `max_server_memory_usage` 与 `max_server_memory_usage_to_ram_ratio`（默认物理内存的 0.9）备用保障，按用户可再设 `max_memory_usage_for_user`（旧参数 `max_memory_usage_for_all_queries` 已废弃）。同时开启外部溢盘聚合 `max_bytes_before_external_group_by = 5000000000`（5 GB，约 4.66 GiB）与 `max_bytes_before_external_sort = 5000000000`（5 GB，约 4.66 GiB）。单条查询哈希表或排序缓冲达到硬限一半时即分批溢出至本地临时盘做两阶段归并，以可控延迟换取进程存活 [[22]](https://clickhouse.com/docs/concepts/features/configuration/settings/query-complexity)。
+无内存限制的高基数 `GROUP BY trace_id` 在数十亿行上构建内存哈希表可占去数十 `GiB` 内存，招致 OS `OOM Killer` 终止整个 `clickhouse-server` 进程 [[25]](https://clickhouse.com/docs/concepts/features/configuration/settings/query-complexity)。生产 Profile 应配置两级上限：单查询设 `max_memory_usage = 10000000000`（10 GB，约 9.31 GiB），超限仅抛 `Code: 241` 终止单条慢 SQL。节点总内存由 `max_server_memory_usage` 与 `max_server_memory_usage_to_ram_ratio`（默认物理内存的 0.9）备用保障，按用户可再设 `max_memory_usage_for_user`（旧参数 `max_memory_usage_for_all_queries` 已废弃）。同时开启外部溢盘聚合 `max_bytes_before_external_group_by = 5000000000`（5 GB，约 4.66 GiB）与 `max_bytes_before_external_sort = 5000000000`（5 GB，约 4.66 GiB）。单条查询哈希表或排序缓冲达到硬限一半时即分批溢出至本地临时盘做两阶段归并，以可控延迟换取进程存活 [[25]](https://clickhouse.com/docs/concepts/features/configuration/settings/query-complexity)。
 
 线上排查长尾内存尖刺时，可直接从 `system.query_log` 提取过去 1 小时内存峰值最高或触发 `Code: 241` 的查询指纹，精准定位未做时间范围裁剪或对高基数字段做全量去重聚合的异常调用方：
 
@@ -234,13 +234,13 @@ GROUP BY normalized_query_hash, user
 ORDER BY max(memory_usage) DESC LIMIT 5;
 ```
 
-同理，在 Elasticsearch 侧，除禁用 `text` 字段的 `fielddata` 外，还应保持 JVM 父熔断器 `indices.breaker.total.limit` 处于激活态（开启实时堆校验时默认 95%，关闭时为 70%）[[18]](https://www.elastic.co/docs/reference/elasticsearch/configuration-reference/circuit-breaker-settings)，并保留单请求聚合桶上限 `search.max_buckets`（默认 65,536）[[29]](https://www.elastic.co/docs/reference/elasticsearch/configuration-reference/search-settings)。这样在协调节点反序列化数十万个嵌套聚合桶耗尽老年代前，引擎即可提前返回 `CircuitBreakingException` 快败拦截。
+同理，在 Elasticsearch 侧，除禁用 `text` 字段的 `fielddata` 外，还应保持 JVM 父熔断器 `indices.breaker.total.limit` 处于激活态（开启实时堆校验时默认 95%，关闭时为 70%）[[20]](https://www.elastic.co/docs/reference/elasticsearch/configuration-reference/circuit-breaker-settings)，并保留单请求聚合桶上限 `search.max_buckets`（默认 65,536）[[26]](https://www.elastic.co/docs/reference/elasticsearch/configuration-reference/search-settings)。这样在协调节点反序列化数十万个嵌套聚合桶耗尽老年代前，引擎即可提前返回 `CircuitBreakingException` 快败拦截。
 
 ### 5.2 【公开事故】公开工程案例复盘：Cloudflare、GitLab、Uber 与 Discord
 
-- **Cloudflare `6M req/s` HTTP 分析流攒批入库治理** [[10]](https://blog.cloudflare.com/http-analytics-for-6m-requests-per-second-using-clickhouse/)：面对每秒 600 万条边缘 HTTP 请求日志（峰值折合数十 `Gbps`），Cloudflare 前置 Kafka 流集群承接脉冲（见 [DATA-16](./16-kafka-pulsar-log-stream.md)），每个 Kafka 分区配一个 Go 消费者（共 106 个），只解析 100+ 个字段而不在消费端做聚合。解析后的原始日志批量写入 36 节点、三副本的 ClickHouse 非聚合请求表，再由 `ReplicatedAggregatingMergeTree` 与 `SummingMergeTree` 物化视图异步生成聚合，整个集群所有管线合计平均写入约 1,100 万行/秒。
-- **GitLab.com 全局代码搜索集群扩容、OOM 治理与路由剪枝** [[23]](https://handbook.gitlab.com/handbook/engineering/ai/search/es-rollout-timeline/)：2020-01-24，GitLab.com 给首批两家客户开启高级搜索时，Elasticsearch 节点在初始索引期间内存耗尽崩溃，高级搜索整体下线。01-30 在 Elastic 支持协助下查明根因：排队待写入的大 Bulk 请求叠加偏小的堆。团队随后落地四项改造：引入基于 Redis ZSET 的幂等去重攒批缓冲控制单批 Bulk 流量；调优 `index_options` 并改用前缀检索替代 SHA 字段 N-gram 分词，将主索引磁盘与词典体积压缩 44.4%。2020-03-12 打开路由（Routing）功能，查询延迟改善 5–6 倍；04-07 起改用索引别名实现零停机重建索引 [[23]](https://handbook.gitlab.com/handbook/engineering/ai/search/es-rollout-timeline/)。
-- **Uber 与 Discord 的日志与万亿消息存储分层重构** [[11]](https://web.archive.org/web/20220930114340/https://www.uber.com/blog/reducing-logging-cost-by-two-orders-of-magnitude-using-clp/) [[24]](https://discord.com/blog/how-discord-stores-trillions-of-messages)：Uber 在 PB 级日志演进中将结构化 JSON 微服务日志从运维与硬件开销高的 Elasticsearch 迁入 ClickHouse。针对日增最高 200 TB（30 天原日志达 5.38 PB）的无模式 Spark 非结构化日志，则在 Log4j 侧内嵌 CLP（Compressed Log Processor）拆离静态模板与动态变量，作业结束后由 YARN 上传 HDFS，获得 `169:1` 压缩比（压至 31.4 TB）且支持免全量解压检索 [[11]](https://web.archive.org/web/20220930114340/https://www.uber.com/blog/reducing-logging-cost-by-two-orders-of-magnitude-using-clp/)。Discord 的消息主存储于 2022 年从 Cassandra 迁至 ScyllaDB [[24]](https://discord.com/blog/how-discord-stores-trillions-of-messages)；全文检索另建在 Elasticsearch 上，消息经队列由 worker 批量写入并按应用层路由分散到一组较小的 ES 集群，且只给有人搜索过的服务器建索引 [[26]](https://discord.com/blog/how-discord-indexes-billions-of-messages)。
+- **Cloudflare `6M req/s` HTTP 分析流攒批入库治理** [[14]](https://blog.cloudflare.com/http-analytics-for-6m-requests-per-second-using-clickhouse/)：面对每秒 600 万条边缘 HTTP 请求日志（峰值折合数十 `Gbps`），Cloudflare 前置 Kafka 流集群承接脉冲（见 [DATA-16](./16-kafka-pulsar-log-stream.md)），每个 Kafka 分区配一个 Go 消费者（共 106 个），只解析 100+ 个字段而不在消费端做聚合。解析后的原始日志批量写入 36 节点、三副本的 ClickHouse 非聚合请求表，再由 `ReplicatedAggregatingMergeTree` 与 `SummingMergeTree` 物化视图异步生成聚合，整个集群所有管线合计平均写入约 1,100 万行/秒。
+- **GitLab.com 全局代码搜索集群扩容、OOM 治理与路由剪枝** [[27]](https://handbook.gitlab.com/handbook/engineering/ai/search/es-rollout-timeline/)：2020-01-24，GitLab.com 给首批两家客户开启高级搜索时，Elasticsearch 节点在初始索引期间内存耗尽崩溃，高级搜索整体下线。01-30 在 Elastic 支持协助下查明根因：排队待写入的大 Bulk 请求叠加偏小的堆。团队随后落地四项改造：引入基于 Redis ZSET 的幂等去重攒批缓冲控制单批 Bulk 流量；调优 `index_options` 并改用前缀检索替代 SHA 字段 N-gram 分词，将主索引磁盘与词典体积压缩 44.4%。2020-03-12 打开路由（Routing）功能，查询延迟改善 5–6 倍；04-07 起改用索引别名实现零停机重建索引 [[27]](https://handbook.gitlab.com/handbook/engineering/ai/search/es-rollout-timeline/)。
+- **Uber 与 Discord 的日志与万亿消息存储分层重构** [[21]](https://web.archive.org/web/20220930114340/https://www.uber.com/blog/reducing-logging-cost-by-two-orders-of-magnitude-using-clp/) [[28]](https://discord.com/blog/how-discord-stores-trillions-of-messages)：Uber 在 PB 级日志演进中将结构化 JSON 微服务日志从运维与硬件开销高的 Elasticsearch 迁入 ClickHouse。针对日增最高 200 TB（30 天原日志达 5.38 PB）的无模式 Spark 非结构化日志，则在 Log4j 侧内嵌 CLP（Compressed Log Processor）拆离静态模板与动态变量，作业结束后由 YARN 上传 HDFS，获得 `169:1` 压缩比（压至 31.4 TB）且支持免全量解压检索 [[21]](https://web.archive.org/web/20220930114340/https://www.uber.com/blog/reducing-logging-cost-by-two-orders-of-magnitude-using-clp/)。Discord 的消息主存储于 2022 年从 Cassandra 迁至 ScyllaDB [[28]](https://discord.com/blog/how-discord-stores-trillions-of-messages)；全文检索另建在 Elasticsearch 上，消息经队列由 worker 批量写入并按应用层路由分散到一组较小的 ES 集群，且只给有人搜索过的服务器建索引 [[29]](https://discord.com/blog/how-discord-indexes-billions-of-messages)。
 
 ![列式与检索故障按写入拒收、分片内存、查询熔断、冷热迁移四路收敛](assets/17-olap-search-engines/fig-09.svg)
 
@@ -274,61 +274,61 @@ ORDER BY max(memory_usage) DESC LIMIT 5;
 
 [1] Robert Schulze, Tom Schreiber, Ilya Yatsishin, Ryadh Dahimene, Alexey Milovidov. ClickHouse - Lightning Fast Analytics for Everyone (PVLDB, Vol. 17, No. 12, 2024) [https://www.vldb.org/pvldb/vol17/p3731-schulze.pdf](https://www.vldb.org/pvldb/vol17/p3731-schulze.pdf)
 
-[2] ClickHouse Documentation. MergeTree (2025) [https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/mergetree](https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/mergetree)
+[2] Apache Lucene Documentation. Package `org.apache.lucene.codecs.lucene99` (v9.11, 2024) [https://lucene.apache.org/core/9_11_0/core/org/apache/lucene/codecs/lucene99/package-summary.html](https://lucene.apache.org/core/9_11_0/core/org/apache/lucene/codecs/lucene99/package-summary.html)
 
-[3] ClickHouse Documentation. Understanding ClickHouse Sparse Primary Indexes (2025) [https://clickhouse.com/docs/guides/clickhouse/data-modelling/sparse-primary-indexes](https://clickhouse.com/docs/guides/clickhouse/data-modelling/sparse-primary-indexes)
+[3] ClickHouse Documentation. Bulk Inserts (2025) [https://clickhouse.com/docs/concepts/features/operations/insert/bulkinserts](https://clickhouse.com/docs/concepts/features/operations/insert/bulkinserts)
 
-[4] ClickHouse Documentation. Understanding Data Skipping Indexes (2025) [https://clickhouse.com/docs/concepts/features/performance/skip-indexes/skipping-indexes](https://clickhouse.com/docs/concepts/features/performance/skip-indexes/skipping-indexes)
+[4] ClickHouse Documentation. MergeTree Settings (2025) [https://clickhouse.com/docs/reference/settings/merge-tree-settings](https://clickhouse.com/docs/reference/settings/merge-tree-settings)
 
-[5] ClickHouse Documentation. MergeTree Settings (2025) [https://clickhouse.com/docs/reference/settings/merge-tree-settings](https://clickhouse.com/docs/reference/settings/merge-tree-settings)
+[5] ClickHouse Documentation. Asynchronous Inserts (2025) [https://clickhouse.com/docs/concepts/features/operations/insert/asyncinserts](https://clickhouse.com/docs/concepts/features/operations/insert/asyncinserts)
 
-[6] ClickHouse Documentation. Asynchronous Inserts (2025) [https://clickhouse.com/docs/concepts/features/operations/insert/asyncinserts](https://clickhouse.com/docs/concepts/features/operations/insert/asyncinserts)
+[6] Elastic Documentation. Size Your Shards (2024) [https://www.elastic.co/docs/deploy-manage/production-guidance/optimize-performance/size-shards](https://www.elastic.co/docs/deploy-manage/production-guidance/optimize-performance/size-shards)
 
-[7] ClickHouse Documentation. Data Replication (2025) [https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/replication](https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/replication)
+[7] Elastic. Heap: Sizing and Swapping (Elasticsearch: The Definitive Guide [2.x], legacy) [https://www.elastic.co/guide/en/elasticsearch/guide/current/heap-sizing.html](https://www.elastic.co/guide/en/elasticsearch/guide/current/heap-sizing.html)
 
-[8] ClickHouse Documentation. ClickHouse Keeper (2025) [https://clickhouse.com/docs/guides/oss/deployment-and-scaling/keeper](https://clickhouse.com/docs/guides/oss/deployment-and-scaling/keeper)
+[8] Elastic Documentation. Advanced JVM Settings (2024) [https://www.elastic.co/docs/reference/elasticsearch/jvm-settings](https://www.elastic.co/docs/reference/elasticsearch/jvm-settings)
 
-[9] ClickHouse Documentation. ALTER TABLE ... UPDATE Statements (2025) [https://clickhouse.com/docs/reference/statements/alter/update](https://clickhouse.com/docs/reference/statements/alter/update)
+[9] Elastic Documentation. Tune for Indexing Speed (2024) [https://www.elastic.co/docs/deploy-manage/production-guidance/optimize-performance/indexing-speed](https://www.elastic.co/docs/deploy-manage/production-guidance/optimize-performance/indexing-speed)
 
-[10] Alex Bocharov. HTTP Analytics for 6M Requests per Second Using ClickHouse (Cloudflare Blog, 2018) [https://blog.cloudflare.com/http-analytics-for-6m-requests-per-second-using-clickhouse/](https://blog.cloudflare.com/http-analytics-for-6m-requests-per-second-using-clickhouse/)
+[10] Elastic Documentation. Index Lifecycle Management (2024) [https://www.elastic.co/docs/manage-data/lifecycle/index-lifecycle-management](https://www.elastic.co/docs/manage-data/lifecycle/index-lifecycle-management)
 
-[11] Jack (Yu) Luo, Devesh Agrawal. Reducing Logging Cost by Two Orders of Magnitude Using CLP (Uber Blog, 2022) [https://web.archive.org/web/20220930114340/https://www.uber.com/blog/reducing-logging-cost-by-two-orders-of-magnitude-using-clp/](https://web.archive.org/web/20220930114340/https://www.uber.com/blog/reducing-logging-cost-by-two-orders-of-magnitude-using-clp/)
+[11] ClickHouse Documentation. MergeTree (2025) [https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/mergetree](https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/mergetree)
 
-[12] Apache Lucene Documentation. Package `org.apache.lucene.codecs.lucene99` (v9.11, 2024) [https://lucene.apache.org/core/9_11_0/core/org/apache/lucene/codecs/lucene99/package-summary.html](https://lucene.apache.org/core/9_11_0/core/org/apache/lucene/codecs/lucene99/package-summary.html)
+[12] ClickHouse Documentation. Understanding ClickHouse Sparse Primary Indexes (2025) [https://clickhouse.com/docs/guides/clickhouse/data-modelling/sparse-primary-indexes](https://clickhouse.com/docs/guides/clickhouse/data-modelling/sparse-primary-indexes)
 
-[13] Michael McCandless. Visualizing Lucene's Segment Merges (2011) [https://blog.mikemccandless.com/2011/02/visualizing-lucenes-segment-merges.html](https://blog.mikemccandless.com/2011/02/visualizing-lucenes-segment-merges.html)
+[13] ClickHouse Documentation. Understanding Data Skipping Indexes (2025) [https://clickhouse.com/docs/concepts/features/performance/skip-indexes/skipping-indexes](https://clickhouse.com/docs/concepts/features/performance/skip-indexes/skipping-indexes)
 
-[14] Elastic Documentation. Size Your Shards (2024) [https://www.elastic.co/docs/deploy-manage/production-guidance/optimize-performance/size-shards](https://www.elastic.co/docs/deploy-manage/production-guidance/optimize-performance/size-shards)
+[14] Alex Bocharov. HTTP Analytics for 6M Requests per Second Using ClickHouse (Cloudflare Blog, 2018) [https://blog.cloudflare.com/http-analytics-for-6m-requests-per-second-using-clickhouse/](https://blog.cloudflare.com/http-analytics-for-6m-requests-per-second-using-clickhouse/)
 
-[15] Elastic Documentation. Advanced JVM Settings (2024) [https://www.elastic.co/docs/reference/elasticsearch/jvm-settings](https://www.elastic.co/docs/reference/elasticsearch/jvm-settings)
+[15] ClickHouse Documentation. Data Replication (2025) [https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/replication](https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/replication)
 
-[16] OpenJDK HotSpot Wiki. CompressedOops (2023) [https://wiki.openjdk.org/display/HotSpot/CompressedOops](https://wiki.openjdk.org/display/HotSpot/CompressedOops)
+[16] ClickHouse Documentation. ClickHouse Keeper (2025) [https://clickhouse.com/docs/guides/oss/deployment-and-scaling/keeper](https://clickhouse.com/docs/guides/oss/deployment-and-scaling/keeper)
 
-[17] Elastic Documentation. Tune for Indexing Speed (2024) [https://www.elastic.co/docs/deploy-manage/production-guidance/optimize-performance/indexing-speed](https://www.elastic.co/docs/deploy-manage/production-guidance/optimize-performance/indexing-speed)
+[17] ClickHouse Documentation. ALTER TABLE ... UPDATE Statements (2025) [https://clickhouse.com/docs/reference/statements/alter/update](https://clickhouse.com/docs/reference/statements/alter/update)
 
-[18] Elastic Documentation. Circuit Breaker Settings (2024) [https://www.elastic.co/docs/reference/elasticsearch/configuration-reference/circuit-breaker-settings](https://www.elastic.co/docs/reference/elasticsearch/configuration-reference/circuit-breaker-settings)
+[18] Elastic Documentation. Size Your Shards (Elasticsearch Guide 7.17) [https://www.elastic.co/guide/en/elasticsearch/reference/7.17/size-your-shards.html](https://www.elastic.co/guide/en/elasticsearch/reference/7.17/size-your-shards.html)
 
-[19] Elastic Documentation. Cluster-Level Shard Allocation and Routing Settings (2024) [https://www.elastic.co/docs/reference/elasticsearch/configuration-reference/cluster-level-shard-allocation-routing-settings](https://www.elastic.co/docs/reference/elasticsearch/configuration-reference/cluster-level-shard-allocation-routing-settings)
+[19] OpenJDK HotSpot Wiki. CompressedOops (2023) [https://wiki.openjdk.org/display/HotSpot/CompressedOops](https://wiki.openjdk.org/display/HotSpot/CompressedOops)
 
-[20] Elastic Documentation. Index Lifecycle Management (2024) [https://www.elastic.co/docs/manage-data/lifecycle/index-lifecycle-management](https://www.elastic.co/docs/manage-data/lifecycle/index-lifecycle-management)
+[20] Elastic Documentation. Circuit Breaker Settings (2024) [https://www.elastic.co/docs/reference/elasticsearch/configuration-reference/circuit-breaker-settings](https://www.elastic.co/docs/reference/elasticsearch/configuration-reference/circuit-breaker-settings)
 
-[21] ClickHouse Documentation. Integrating S3 with ClickHouse (2025) [https://clickhouse.com/docs/integrations/connectors/data-ingestion/AWS/integrating-s3-with-clickhouse](https://clickhouse.com/docs/integrations/connectors/data-ingestion/AWS/integrating-s3-with-clickhouse)
+[21] Jack (Yu) Luo, Devesh Agrawal. Reducing Logging Cost by Two Orders of Magnitude Using CLP (Uber Blog, 2022) [https://web.archive.org/web/20220930114340/https://www.uber.com/blog/reducing-logging-cost-by-two-orders-of-magnitude-using-clp/](https://web.archive.org/web/20220930114340/https://www.uber.com/blog/reducing-logging-cost-by-two-orders-of-magnitude-using-clp/)
 
-[22] ClickHouse Documentation. Restrictions on Query Complexity (2025) [https://clickhouse.com/docs/concepts/features/configuration/settings/query-complexity](https://clickhouse.com/docs/concepts/features/configuration/settings/query-complexity)
+[22] Michael McCandless. Visualizing Lucene's Segment Merges (2011) [https://blog.mikemccandless.com/2011/02/visualizing-lucenes-segment-merges.html](https://blog.mikemccandless.com/2011/02/visualizing-lucenes-segment-merges.html)
 
-[23] GitLab Search Team. Advanced Global Search Rollout on GitLab.com (GitLab Handbook, 2020) [https://handbook.gitlab.com/handbook/engineering/ai/search/es-rollout-timeline/](https://handbook.gitlab.com/handbook/engineering/ai/search/es-rollout-timeline/)
+[23] ClickHouse Documentation. Integrating S3 with ClickHouse (2025) [https://clickhouse.com/docs/integrations/connectors/data-ingestion/AWS/integrating-s3-with-clickhouse](https://clickhouse.com/docs/integrations/connectors/data-ingestion/AWS/integrating-s3-with-clickhouse)
 
-[24] Bo Ingram. How Discord Stores Trillions of Messages (Discord Blog, 2023) [https://discord.com/blog/how-discord-stores-trillions-of-messages](https://discord.com/blog/how-discord-stores-trillions-of-messages)
+[24] Elastic Documentation. Cluster-Level Shard Allocation and Routing Settings (2024) [https://www.elastic.co/docs/reference/elasticsearch/configuration-reference/cluster-level-shard-allocation-routing-settings](https://www.elastic.co/docs/reference/elasticsearch/configuration-reference/cluster-level-shard-allocation-routing-settings)
 
-[25] ClickHouse Documentation. Bulk Inserts (2025) [https://clickhouse.com/docs/concepts/features/operations/insert/bulkinserts](https://clickhouse.com/docs/concepts/features/operations/insert/bulkinserts)
+[25] ClickHouse Documentation. Restrictions on Query Complexity (2025) [https://clickhouse.com/docs/concepts/features/configuration/settings/query-complexity](https://clickhouse.com/docs/concepts/features/configuration/settings/query-complexity)
 
-[26] Jake Heinz. How Discord Indexes Billions of Messages (Discord Blog, 2017) [https://discord.com/blog/how-discord-indexes-billions-of-messages](https://discord.com/blog/how-discord-indexes-billions-of-messages)
+[26] Elastic Documentation. Search Settings [https://www.elastic.co/docs/reference/elasticsearch/configuration-reference/search-settings](https://www.elastic.co/docs/reference/elasticsearch/configuration-reference/search-settings)
 
-[27] Elastic. Heap: Sizing and Swapping (Elasticsearch: The Definitive Guide [2.x], legacy) [https://www.elastic.co/guide/en/elasticsearch/guide/current/heap-sizing.html](https://www.elastic.co/guide/en/elasticsearch/guide/current/heap-sizing.html)
+[27] GitLab Search Team. Advanced Global Search Rollout on GitLab.com (GitLab Handbook, 2020) [https://handbook.gitlab.com/handbook/engineering/ai/search/es-rollout-timeline/](https://handbook.gitlab.com/handbook/engineering/ai/search/es-rollout-timeline/)
 
-[28] Elastic Documentation. Size Your Shards (Elasticsearch Guide 7.17) [https://www.elastic.co/guide/en/elasticsearch/reference/7.17/size-your-shards.html](https://www.elastic.co/guide/en/elasticsearch/reference/7.17/size-your-shards.html)
+[28] Bo Ingram. How Discord Stores Trillions of Messages (Discord Blog, 2023) [https://discord.com/blog/how-discord-stores-trillions-of-messages](https://discord.com/blog/how-discord-stores-trillions-of-messages)
 
-[29] Elastic Documentation. Search Settings [https://www.elastic.co/docs/reference/elasticsearch/configuration-reference/search-settings](https://www.elastic.co/docs/reference/elasticsearch/configuration-reference/search-settings)
+[29] Jake Heinz. How Discord Indexes Billions of Messages (Discord Blog, 2017) [https://discord.com/blog/how-discord-indexes-billions-of-messages](https://discord.com/blog/how-discord-indexes-billions-of-messages)
 
 ---
 

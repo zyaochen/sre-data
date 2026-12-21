@@ -5,10 +5,10 @@
 
 ## 核心结论
 
-- **脱离失效边界套公式比不估算更危险**。B+Tree 高度假设内节点常驻内存 [[1]](https://doi.org/10.1145/356770.356776)，缓冲池失温后点查读盘从 1 次退化至 `height` 次；Erlang-C 假设泊松到达、服务时间服从指数分布且相互独立 [[8]](https://en.wikipedia.org/wiki/Erlang_%28unit%29#Erlang_C_formula)，遇慢 SQL 行锁阻塞则等待呈数量级跳升。
-- **二进制内存（`KiB/MiB/GiB`，$`2^{10}`$）与十进制磁盘/网络（`GB/TB`、$`10^9\text{ B/s}`$）不可混算**。48 TB 阵列（$`3.84 \times 10^{14}`$ bit）在 $`10^{-14}`$ 误码率下全盘扫描遇至少一次 URE 概率按泊松近似达 97.85%；1 亿条 768 维 `FP32` HNSW 占 298.02 GiB [[24]](https://doi.org/10.1109/TPAMI.2018.2889473)。
-- **分母「净追赶余量」决定恢复能否收敛**。PITR 追赶 $`R_{\text{replay}} - R_{\text{ingest}}`$ [[9]](https://www.postgresql.org/docs/17/continuous-archiving.html)、主从排空 $`R_{\text{apply}} - R_{\text{post}}`$ [[15]](https://dev.mysql.com/doc/refman/8.4/en/replication-options-replica.html)、在线 DDL 追平 $`R_{\text{apply}} - R_{\text{dml}}`$ [[17]](https://github.blog/news-insights/company-news/gh-ost-github-s-online-migration-tool-for-mysql/) 与 Kafka 追赶 $`B_{\text{cons}} - B_{\text{prod}}`$ [[21]](https://notes.stephenholiday.com/Kafka.pdf)，凡新写逼近处理上限即发散。
-- **比例微跌与幂律倾斜会成倍放大下游压力**。缓存命中率从 99.5% 跌至 95.0% 令源库承压上涨 10.00x [[19]](https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala)；64 分片遇 `Zipf s=1.2` 最热分片升至均值 13.37x [[16]](https://doi.org/10.1145/1807128.1807152)。
+- **脱离失效边界套公式比不估算更危险**。B+Tree 高度假设内节点常驻内存 [[1]](https://doi.org/10.1145/356770.356776)，缓冲池失温后点查读盘从 1 次退化至 `height` 次；Erlang-C 假设泊松到达、服务时间服从指数分布且相互独立 [[2]](https://en.wikipedia.org/wiki/Erlang_%28unit%29#Erlang_C_formula)，遇慢 SQL 行锁阻塞则等待呈数量级跳升。
+- **二进制内存（`KiB/MiB/GiB`，$`2^{10}`$）与十进制磁盘/网络（`GB/TB`、$`10^9\text{ B/s}`$）不可混算**。48 TB 阵列（$`3.84 \times 10^{14}`$ bit）在 $`10^{-14}`$ 误码率下全盘扫描遇至少一次 URE 概率按泊松近似达 97.85%；1 亿条 768 维 `FP32` HNSW 占 298.02 GiB [[3]](https://doi.org/10.1109/TPAMI.2018.2889473)。
+- **分母「净追赶余量」决定恢复能否收敛**。PITR 追赶 $`R_{\text{replay}} - R_{\text{ingest}}`$ [[4]](https://www.postgresql.org/docs/17/continuous-archiving.html)、主从排空 $`R_{\text{apply}} - R_{\text{post}}`$ [[5]](https://dev.mysql.com/doc/refman/8.4/en/replication-options-replica.html)、在线 DDL 追平 $`R_{\text{apply}} - R_{\text{dml}}`$ [[6]](https://github.blog/news-insights/company-news/gh-ost-github-s-online-migration-tool-for-mysql/) 与 Kafka 追赶 $`B_{\text{cons}} - B_{\text{prod}}`$ [[7]](https://notes.stephenholiday.com/Kafka.pdf)，凡新写逼近处理上限即发散。
+- **比例微跌与幂律倾斜会成倍放大下游压力**。缓存命中率从 99.5% 跌至 95.0% 令源库承压上涨 10.00x [[8]](https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala)；64 分片遇 `Zipf s=1.2` 最热分片升至均值 13.37x [[9]](https://doi.org/10.1145/1807128.1807152)。
 
 仓库内置 `tools/arith.py` 仅依赖标准库，20 个子命令路由如下：
 
@@ -59,17 +59,17 @@ fanout 477, leaf pages 1,754,386, height 4, internal RAM 0.06 GiB, disk read 500
 
 ### 1.2 LSM-Tree 层级合并写放大与空间放大对偶律（`lsm_waf`）
 
-- **① 数学表达式**：设磁盘层数 $`L \ge 1`$、层间容量比 $`T \ge 2`$、WAL 因子 $`w_{\text{wal}}`$，均匀随机写稳态下 Leveled 与 Tiered 的写放大（`WAF`）及最坏空间放大（`SAF`）为 [[2]](https://doi.org/10.1007/s002360050048) [[3]](https://doi.org/10.1145/3035918.3064054)：
+- **① 数学表达式**：设磁盘层数 $`L \ge 1`$、层间容量比 $`T \ge 2`$、WAL 因子 $`w_{\text{wal}}`$，均匀随机写稳态下 Leveled 与 Tiered 的写放大（`WAF`）及最坏空间放大（`SAF`）为 [[10]](https://doi.org/10.1007/s002360050048) [[11]](https://doi.org/10.1145/3035918.3064054)：
 
 $$
 \text{WAF}_{\text{leveled}} = w_{\text{wal}} + 1 + (L - 1)T, \quad \text{SAF}_{\text{leveled}} = 1 + \frac{1}{T - 1}, \quad \text{WAF}_{\text{tiered}} = w_{\text{wal}} + L, \quad \text{SAF}_{\text{tiered}} = T
 $$
 
-- **② 物理口径**：如下图所示，4 层树（容量比 `T=10`，WAL 因子 1.0x）下，Leveled 每层向下归并重写重叠 SSTable，`WAF` 达 32.0x，换取 1.11x 极低空间放大 [[4]](https://github.com/meta/rocksdb/wiki/RocksDB-Tuning-Guide)；Tiered 同层追加归并把 `WAF` 压至 5.0x，但底层全量合并前须双倍留空，最坏 `SAF` 达 10.0x。
+- **② 物理口径**：如下图所示，4 层树（容量比 `T=10`，WAL 因子 1.0x）下，Leveled 每层向下归并重写重叠 SSTable，`WAF` 达 32.0x，换取 1.11x 极低空间放大 [[12]](https://github.com/meta/rocksdb/wiki/RocksDB-Tuning-Guide)；Tiered 同层追加归并把 `WAF` 压至 5.0x，但底层全量合并前须双倍留空，最坏 `SAF` 达 10.0x。
 
 ![Leveled 写放大 32.0x 换 1.11x 空间，Tiered 反之](assets/22-data-arithmetic/fig-01.svg)
 
-- **③ 适用与失效边界**：时序递增键走元数据直移（Trivial Move），`WAF` 接近 2.0x；RocksDB 调优指南按 L0→L1 写放大 2、此后每层约 10 估算，其 5 层示例总写放大约 33 [[4]](https://github.com/meta/rocksdb/wiki/RocksDB-Tuning-Guide)；剩余盘容 < 50% 不宜切 Tiered。
+- **③ 适用与失效边界**：时序递增键走元数据直移（Trivial Move），`WAF` 接近 2.0x；RocksDB 调优指南按 L0→L1 写放大 2、此后每层约 10 估算，其 5 层示例总写放大约 33 [[12]](https://github.com/meta/rocksdb/wiki/RocksDB-Tuning-Guide)；剩余盘容 < 50% 不宜切 Tiered。
 - **④ 复算与输出**（见 [DATA-01](./01-btree-lsm-wal.md)、[DATA-03](./03-compaction-gc-stall.md)）：
 
 ```bash
@@ -79,7 +79,7 @@ leveled WAF 32.0x / SAF 1.11x, tiered WAF 5.0x / SAF 10.0x
 
 ### 1.3 WAL `fsync` 持久性天花板与组提交吞吐放大（`wal_sync`）
 
-- **① 数学表达式**：设单次持久 `fsync` 延迟 $`t_{\text{fsync}}`$（`ms`）、组提交批次大小 $`B \ge 1`$、单事务日志字节 $`b_{\text{tx}}`$，则串行与组提交 TPS 及日志带宽（`MiB/s`）为 [[5]](https://doi.org/10.1145/128765.128770) [[6]](https://www.postgresql.org/docs/17/wal-configuration.html)：
+- **① 数学表达式**：设单次持久 `fsync` 延迟 $`t_{\text{fsync}}`$（`ms`）、组提交批次大小 $`B \ge 1`$、单事务日志字节 $`b_{\text{tx}}`$，则串行与组提交 TPS 及日志带宽（`MiB/s`）为 [[13]](https://doi.org/10.1145/128765.128770) [[14]](https://www.postgresql.org/docs/17/wal-configuration.html)：
 
 $$
 \text{TPS}_{\text{serial}} = \frac{1000}{t_{\text{fsync}}}, \qquad \text{TPS}_{\text{group}} = B \times \text{TPS}_{\text{serial}}, \qquad \text{BW}_{\text{wal}} = \frac{\text{TPS}_{\text{group}} \times b_{\text{tx}}}{1024^2}
@@ -96,7 +96,7 @@ serial 500.0 TPS, group(x32) 16000.0 TPS, WAL 7.81 MiB/s
 
 ### 1.4 长事务钉死 MVCC 快照水位引发的死元组膨胀（`mvcc_bloat`）
 
-- **① 数学表达式**：设写速率 $`R_{\text{write}}`$（`TPS`）、最老快照滞留时长 $`T_{\text{hold}}`$（`s`）、元组宽 $`b_{\text{tuple}}`$、原有效体积 $`S_{\text{live}}`$（`GiB`），则扣留死元组数、净膨胀体积与表体积比为 [[25]](https://www.postgresql.org/docs/17/routine-vacuuming.html)：
+- **① 数学表达式**：设写速率 $`R_{\text{write}}`$（`TPS`）、最老快照滞留时长 $`T_{\text{hold}}`$（`s`）、元组宽 $`b_{\text{tuple}}`$、原有效体积 $`S_{\text{live}}`$（`GiB`），则扣留死元组数、净膨胀体积与表体积比为 [[15]](https://www.postgresql.org/docs/17/routine-vacuuming.html)：
 
 $$
 N_{\text{dead}} = R_{\text{write}} \times T_{\text{hold}}, \qquad S_{\text{bloat}} = \frac{N_{\text{dead}} \times b_{\text{tuple}}}{1024^3}, \qquad K_{\text{size}} = \frac{S_{\text{live}} + S_{\text{bloat}}}{S_{\text{live}}}
@@ -117,7 +117,7 @@ dead tuples 9,000,000, bloat 2.15 GiB, table size 1.04x live
 
 ### 2.1 Little 定律与 M/M/c（Erlang-C）连接池排队模型（`pool`）
 
-- **① 数学表达式**：请求率 $`\lambda`$、服务耗时 $`W_s = t_{\text{svc}} / 1000`$、池上限 $`c`$ 下，平均活跃连接 $`a = \lambda W_s`$ [[7]](https://doi.org/10.1287/opre.9.3.383)，利用率 $`\rho = a / c < 1`$，排队概率 $`C(c, a)`$ 与等待耗时 $`W_q`$（`ms`）为 [[8]](https://en.wikipedia.org/wiki/Erlang_%28unit%29#Erlang_C_formula)：
+- **① 数学表达式**：请求率 $`\lambda`$、服务耗时 $`W_s = t_{\text{svc}} / 1000`$、池上限 $`c`$ 下，平均活跃连接 $`a = \lambda W_s`$ [[16]](https://doi.org/10.1287/opre.9.3.383)，利用率 $`\rho = a / c < 1`$，排队概率 $`C(c, a)`$ 与等待耗时 $`W_q`$（`ms`）为 [[2]](https://en.wikipedia.org/wiki/Erlang_%28unit%29#Erlang_C_formula)：
 
 $$
 C(c, a) = \frac{\dfrac{a^c}{c!(1 - \rho)}}{\sum_{k=0}^{c-1} \dfrac{a^k}{k!} + \dfrac{a^c}{c!(1 - \rho)}}, \qquad W_q = \frac{C(c, a) \times t_{\text{svc}}}{c (1 - \rho)}, \qquad W_{\text{total}} = t_{\text{svc}} + W_q
@@ -137,7 +137,7 @@ active 20.0, util 62.5%, Erlang-C 0.9%, queue wait 0.00 ms, total 5.00 ms
 
 ### 2.2 物理快照加 WAL 时间点恢复（PITR）与追赶收敛时长（`pitr`）
 
-- **① 数学表达式**：快照 $`S_{\text{snap}}`$（`GiB`）拉取率 $`R_{\text{restore}}`$（`MiB/s`）、历史归档 WAL $`S_{\text{wal}}`$（`GiB`）重做率 $`R_{\text{replay}}`$（`MiB/s`）、持续新写率 $`R_{\text{ingest}} < R_{\text{replay}}`$ 下，三段耗时与总 `RTO`（`min`）为 [[5]](https://doi.org/10.1145/128765.128770) [[9]](https://www.postgresql.org/docs/17/continuous-archiving.html)：
+- **① 数学表达式**：快照 $`S_{\text{snap}}`$（`GiB`）拉取率 $`R_{\text{restore}}`$（`MiB/s`）、历史归档 WAL $`S_{\text{wal}}`$（`GiB`）重做率 $`R_{\text{replay}}`$（`MiB/s`）、持续新写率 $`R_{\text{ingest}} < R_{\text{replay}}`$ 下，三段耗时与总 `RTO`（`min`）为 [[13]](https://doi.org/10.1145/128765.128770) [[4]](https://www.postgresql.org/docs/17/continuous-archiving.html)：
 
 $$
 T_{\text{restore}} = \frac{1024 S_{\text{snap}}}{R_{\text{restore}}}, \quad T_{\text{replay}} = \frac{1024 S_{\text{wal}}}{R_{\text{replay}}}, \quad T_{\text{catchup}} = \frac{(T_{\text{restore}} + T_{\text{replay}}) R_{\text{ingest}}}{R_{\text{replay}} - R_{\text{ingest}}}, \quad \text{RTO} = \frac{T_{\text{restore}} + T_{\text{replay}} + T_{\text{catchup}}}{60}
@@ -157,14 +157,14 @@ restore 4096 s + replay 2048 s + catch-up 878 s = RTO 117.0 min
 
 ### 2.3 大容量阵列全盘扫描不可恢复读错误（URE）与静默损坏概率（`bitrot`）
 
-- **① 数学表达式**：十进制容量 $`C_{\text{TB}}`$（总比特 $`N_{\text{bits}} = 8 \times 10^{12} C_{\text{TB}}`$）在误码率 $`\text{BER} = 10^{-e}`$ 下，按厂商标称 BER 的泊松近似，期望错位数与遭遇至少一次 URE 的概率如下。需注意，闪存现场研究发现不可纠正错误与读取量并不相关，标称 UBER 不宜直接外推 [[10]](https://www.usenix.org/conference/fast16/technical-sessions/presentation/schroeder)：
+- **① 数学表达式**：十进制容量 $`C_{\text{TB}}`$（总比特 $`N_{\text{bits}} = 8 \times 10^{12} C_{\text{TB}}`$）在误码率 $`\text{BER} = 10^{-e}`$ 下，按厂商标称 BER 的泊松近似，期望错位数与遭遇至少一次 URE 的概率如下。需注意，闪存现场研究发现不可纠正错误与读取量并不相关，标称 UBER 不宜直接外推 [[17]](https://www.usenix.org/conference/fast16/technical-sessions/presentation/schroeder)：
 
 $$
 \Lambda = N_{\text{bits}} \times 10^{-e}, \qquad P(\text{URE} \ge 1) = 1 - e^{-\Lambda}
 $$
 
-- **② 物理口径**：按 $`\text{BER} = 10^{-14}`$ 全量扫描 48 TB 阵列，期望错位 3.840 个，撞上至少一次 URE 概率高达 97.85%；企业近线盘（如 Seagate Exos X18）标称每 $`10^{15}`$ bit 1 个扇区 [[28]](https://www.seagate.com/www-content/datasheets/pdfs/exos-x18-channel-DS2045-4-2106US-en_US.pdf)，同阵列期望 0.384 个、概率约 31.89%。
-- **③ 适用与失效边界**：磁盘与机柜固件缺陷、内存与适配器故障、撕裂写与错位写引发的静默损坏不在介质 BER 之内 [[29]](https://www.usenix.org/conference/fast-08/analysis-data-corruption-storage-stack)，必须开启数据库页级校验和与后台 Scrubbing 巡检。
+- **② 物理口径**：按 $`\text{BER} = 10^{-14}`$ 全量扫描 48 TB 阵列，期望错位 3.840 个，撞上至少一次 URE 概率高达 97.85%；企业近线盘（如 Seagate Exos X18）标称每 $`10^{15}`$ bit 1 个扇区 [[18]](https://www.seagate.com/www-content/datasheets/pdfs/exos-x18-channel-DS2045-4-2106US-en_US.pdf)，同阵列期望 0.384 个、概率约 31.89%。
+- **③ 适用与失效边界**：磁盘与机柜固件缺陷、内存与适配器故障、撕裂写与错位写引发的静默损坏不在介质 BER 之内 [[19]](https://www.usenix.org/conference/fast-08/analysis-data-corruption-storage-stack)，必须开启数据库页级校验和与后台 Scrubbing 巡检。
 - **④ 复算与输出**（见 [DATA-05](./05-corruption-backup-pitr.md)）：
 
 ```bash
@@ -178,7 +178,7 @@ expected UREs 3.840, P(>=1 URE) 97.85%
 
 ### 3.1 严格法定人数（Strict Quorum）交集、容错数与理论可用率（`quorum`）
 
-- **① 数学表达式**：总副本 $`N`$、写法定数 $`W`$、读法定数 $`R`$、单节点独立可用率 $`p`$ 下，防旧读交集 $`\text{overlap} = \max(0, R + W - N) \ge 1`$ [[11]](https://doi.org/10.1145/320071.320076) [[12]](https://raft.github.io/raft.pdf)，容错数为 $`N - W`$ 与 $`N - R`$，写可用率（读将 $`W`$ 换为 $`R`$）为：
+- **① 数学表达式**：总副本 $`N`$、写法定数 $`W`$、读法定数 $`R`$、单节点独立可用率 $`p`$ 下，防旧读交集 $`\text{overlap} = \max(0, R + W - N) \ge 1`$ [[20]](https://doi.org/10.1145/320071.320076) [[21]](https://raft.github.io/raft.pdf)，容错数为 $`N - W`$ 与 $`N - R`$，写可用率（读将 $`W`$ 换为 $`R`$）为：
 
 $$
 A_W = 1 - \sum_{k=0}^{W-1} \binom{N}{k} p^k (1 - p)^{N - k}
@@ -188,7 +188,7 @@ $$
 
 ![5 副本多数派将单节点 99.9% 可用性提升至 99.999999%](assets/22-data-arithmetic/fig-04.svg)
 
-- **③ 适用与失效边界**：偶数 `N=4, W=3` 仅容错 1 台且写可用率劣于 `N=3`；同机柜/同可用区共模故障会使真实可用率退回 99.9%；Dynamo 式替补写（Sloppy Quorum）不强制严格法定成员，读写集合可能不相交，只保证最终一致 [[26]](https://doi.org/10.1145/1294261.1294281)。
+- **③ 适用与失效边界**：偶数 `N=4, W=3` 仅容错 1 台且写可用率劣于 `N=3`；同机柜/同可用区共模故障会使真实可用率退回 99.9%；Dynamo 式替补写（Sloppy Quorum）不强制严格法定成员，读写集合可能不相交，只保证最终一致 [[22]](https://doi.org/10.1145/1294261.1294281)。
 - **④ 复算与输出**（见 [DATA-06](./06-raft-paxos-quorum.md)）：
 
 ```bash
@@ -198,14 +198,14 @@ strict (overlap=1), fault tol W=2/R=2, write avail 99.999999%, read avail 99.999
 
 ### 3.2 Raft Leader Lease 时钟漂移余量与 GC 停顿安全窗口（`raft_lease`）
 
-- **① 数学表达式**：选举承诺租约 $`L_{\text{lease}}`$（`ms`）、最大晶振漂移率 $`\rho = \text{ppm} \times 10^{-6}`$、消息确认时延上界 $`\text{RTT}`$（`ms`）、进程最大调度/GC 停顿 $`T_{\text{gc}}`$（`ms`）下，有效租约、漂移余量与安全窗为 [[12]](https://raft.github.io/raft.pdf) [[13]](https://doi.org/10.1145/74850.74870)：
+- **① 数学表达式**：选举承诺租约 $`L_{\text{lease}}`$（`ms`）、最大晶振漂移率 $`\rho = \text{ppm} \times 10^{-6}`$、消息确认时延上界 $`\text{RTT}`$（`ms`）、进程最大调度/GC 停顿 $`T_{\text{gc}}`$（`ms`）下，有效租约、漂移余量与安全窗为 [[21]](https://raft.github.io/raft.pdf) [[23]](https://doi.org/10.1145/74850.74870)：
 
 $$
 L_{\text{eff}} = L_{\text{lease}} \frac{1 - \rho}{1 + \rho}, \qquad \Delta_{\text{drift}} = L_{\text{lease}} - L_{\text{eff}}, \qquad W_{\text{safe}} = L_{\text{eff}} - \text{RTT} - T_{\text{gc}}
 $$
 
 - **② 物理口径**：租约 1000 ms、漂移 `500 ppm`（余量 $`\Delta_{\text{drift}} = 1.00\text{ ms}`$）、`RTT = 10 ms` 时，200 ms GC 下安全有效窗为 +789.00 ms（`SAFE`）；若遇 995 ms Full GC 或虚机热迁移冻结，窗口跌至 -6.00 ms（`UNSAFE`，触发双主脏读）。
-- **③ 适用与失效边界**：严禁用受 NTP 阶跃影响的 `CLOCK_REALTIME`；跨服务写外部存储必须附带单调递增 `Fencing Token`（`term/epoch`）由存储层拒写旧主 [[27]](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)。
+- **③ 适用与失效边界**：严禁用受 NTP 阶跃影响的 `CLOCK_REALTIME`；跨服务写外部存储必须附带单调递增 `Fencing Token`（`term/epoch`）由存储层拒写旧主 [[24]](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)。
 - **④ 复算与输出**（见 [DATA-07](./07-clock-lease-fencing.md)）：
 
 ```bash
@@ -215,14 +215,14 @@ drift guard 1.00 ms, safe window +789.00 ms -> SAFE
 
 ### 3.3 etcd BoltDB 多版本配额耗尽时间（`NOSPACE` TTE）（`etcd_quota`）
 
-- **① 数学表达式**：写速率 $`R_{\text{w}}`$（`QPS`）、载荷 $`b_{\text{entry}}`$（`B`）、页碎片系数 $`\gamma \ge 1.0`$、配额 $`Q_{\text{GiB}}`$ 下，有效字节 $`b_{\text{eff}} = \gamma b_{\text{entry}}`$，分钟增长率与 `NOSPACE` 耗尽小时数为 [[14]](https://etcd.io/docs/v3.5/op-guide/maintenance/)：
+- **① 数学表达式**：写速率 $`R_{\text{w}}`$（`QPS`）、载荷 $`b_{\text{entry}}`$（`B`）、页碎片系数 $`\gamma \ge 1.0`$、配额 $`Q_{\text{GiB}}`$ 下，有效字节 $`b_{\text{eff}} = \gamma b_{\text{entry}}`$，分钟增长率与 `NOSPACE` 耗尽小时数为 [[25]](https://etcd.io/docs/v3.5/op-guide/maintenance/)：
 
 $$
 G_{\text{min}} = \frac{60 R_{\text{w}} b_{\text{eff}}}{1024^2}, \qquad \text{TTE}_{\text{hours}} = \frac{Q_{\text{GiB}} \times 1024^3}{3600 R_{\text{w}} b_{\text{eff}}}
 $$
 
 - **② 物理口径**：异常控制器每秒打入 2000 次更新（`1024 B`，碎片系数 1.25），存储以 `146.5 MiB/min` 增长，写满 6,710,886 修订仅 0.93 h 即触发 8 GiB `NOSPACE` 全集群只读锁死。
-- **③ 适用与失效边界**：`compact` 仅将旧页归入内部 `freelist` 而不缩减物理文件，配额告警后必须滚动执行 `etcdctl defrag` 才能释放磁盘配额 [[14]](https://etcd.io/docs/v3.5/op-guide/maintenance/)。
+- **③ 适用与失效边界**：`compact` 仅将旧页归入内部 `freelist` 而不缩减物理文件，配额告警后必须滚动执行 `etcdctl defrag` 才能释放磁盘配额 [[25]](https://etcd.io/docs/v3.5/op-guide/maintenance/)。
 - **④ 复算与输出**（见 [DATA-08](./08-etcd-zk-controlplane.md)）：
 
 ```bash
@@ -236,14 +236,14 @@ growth 146.5 MiB/min, max revisions 6,710,886, NOSPACE in 0.93 h
 
 ### 4.1 主库写洪峰下的主从复制滞后峰值与排空耗时（`repl_lag`）
 
-- **① 数学表达式**：设主库突发 $`R_{\text{pri}}`$（`TPS`）持续 $`T_{\text{burst}}`$（`min`）、从库回放上限 $`R_{\text{apply}} < R_{\text{pri}}`$、洪峰后稳态写入 $`R_{\text{post}} < R_{\text{apply}}`$。据此可得积压事务数、洪峰结束时滞后秒数、峰值滞后秒数（第 $`T_{\text{burst}} R_{\text{pri}} / R_{\text{apply}}`$ min 见顶）与洪峰后的排空分钟数 [[15]](https://dev.mysql.com/doc/refman/8.4/en/replication-options-replica.html)：
+- **① 数学表达式**：设主库突发 $`R_{\text{pri}}`$（`TPS`）持续 $`T_{\text{burst}}`$（`min`）、从库回放上限 $`R_{\text{apply}} < R_{\text{pri}}`$、洪峰后稳态写入 $`R_{\text{post}} < R_{\text{apply}}`$。据此可得积压事务数、洪峰结束时滞后秒数、峰值滞后秒数（第 $`T_{\text{burst}} R_{\text{pri}} / R_{\text{apply}}`$ min 见顶）与洪峰后的排空分钟数 [[5]](https://dev.mysql.com/doc/refman/8.4/en/replication-options-replica.html)：
 
 $$
 N_{\text{backlog}} = 60 T_{\text{burst}} (R_{\text{pri}} - R_{\text{apply}}), \qquad L_{\text{end}} = 60 T_{\text{burst}} \left(1 - \frac{R_{\text{apply}}}{R_{\text{pri}}}\right), \qquad L_{\text{peak}} = 60 T_{\text{burst}} \left(\frac{R_{\text{pri}}}{R_{\text{apply}}} - 1\right), \qquad T_{\text{catchup}} = \frac{N_{\text{backlog}}}{60 (R_{\text{apply}} - R_{\text{post}})}
 $$
 
 - **② 物理口径**：主库 8000 TPS 突发 10 min 而从库仅能回放 2000 TPS，攒下 `3,600,000 tx`，洪峰结束时滞后 450 s。此后从库仍在回放洪峰期事务，滞后继续上涨并在第 40 min 见顶 1,800 s；写入回落至 1000 TPS 后，按净余量 1000 TPS 排空积压仍需 60.0 min（第 70 min 归零）。
-- **③ 适用与失效边界**：ROW 格式下无主键大表 `DELETE/UPDATE` 在从库退化为逐行全表扫令 $`R_{\text{apply}} \to 0`$。MySQL 8.4 源端已固定按 writeset 生成并行依赖，旧参数 `binlog_transaction_dependency_tracking` 已移除；调高多线程回放线程数（`replica_parallel_workers`，默认 4）可提升回放上限 [[15]](https://dev.mysql.com/doc/refman/8.4/en/replication-options-replica.html)。
+- **③ 适用与失效边界**：ROW 格式下无主键大表 `DELETE/UPDATE` 在从库退化为逐行全表扫令 $`R_{\text{apply}} \to 0`$。MySQL 8.4 源端已固定按 writeset 生成并行依赖，旧参数 `binlog_transaction_dependency_tracking` 已移除；调高多线程回放线程数（`replica_parallel_workers`，默认 4）可提升回放上限 [[5]](https://dev.mysql.com/doc/refman/8.4/en/replication-options-replica.html)。
 - **④ 复算与输出**（见 [DATA-10](./10-mysql-pg-replication-ha.md)）：
 
 ```bash
@@ -253,7 +253,7 @@ backlog 3,600,000 tx, lag at burst end 450 s, peak lag 1800 s at 40.0 min, catch
 
 ### 4.2 水平分片在 Zipf 分布下的热键倾斜倍率（`shard_hotspot`）
 
-- **① 数学表达式**：$`M`$ 个分片承接 $`Q_{\text{total}}`$（均值 $`\bar{Q} = Q_{\text{total}} / M`$）、$`K`$ 个活跃键服从 Zipf 指数 $`s`$ 时，榜首热键独占 $`Q_{\text{top}} = Q_{\text{total}} / H_{K,s}`$，最热分片吞吐与倾斜倍率为 [[16]](https://doi.org/10.1145/1807128.1807152)：
+- **① 数学表达式**：$`M`$ 个分片承接 $`Q_{\text{total}}`$（均值 $`\bar{Q} = Q_{\text{total}} / M`$）、$`K`$ 个活跃键服从 Zipf 指数 $`s`$ 时，榜首热键独占 $`Q_{\text{top}} = Q_{\text{total}} / H_{K,s}`$，最热分片吞吐与倾斜倍率为 [[9]](https://doi.org/10.1145/1807128.1807152)：
 
 $$
 Q_{\text{hot}}(s > 0) = Q_{\text{top}} + \frac{Q_{\text{total}} - Q_{\text{top}}}{M}, \qquad Q_{\text{hot}}(s = 0) \approx \bar{Q} + \sqrt{2 \bar{Q} \ln M}, \qquad \text{Skew} = \frac{Q_{\text{hot}}}{\bar{Q}}
@@ -273,7 +273,7 @@ mean 2000.0 QPS/shard, hottest 26746.7 QPS/shard (13.37x skew)
 
 ### 4.3 在线无锁 DDL（`gh-ost`）全量拷贝与增量追赶窗口（`ddl_copy`）
 
-- **① 数学表达式**：存量行数 $`N_{\text{rows}}`$、影子表拷贝率 $`R_{\text{copy}}`$、原表并发 DML 速率 $`R_{\text{dml}}`$、binlog 增量回放上限 $`R_{\text{apply}} > R_{\text{dml}}`$（均以 `rows/s` 计）下，总收敛窗口（`min`）为 [[17]](https://github.blog/news-insights/company-news/gh-ost-github-s-online-migration-tool-for-mysql/)：
+- **① 数学表达式**：存量行数 $`N_{\text{rows}}`$、影子表拷贝率 $`R_{\text{copy}}`$、原表并发 DML 速率 $`R_{\text{dml}}`$、binlog 增量回放上限 $`R_{\text{apply}} > R_{\text{dml}}`$（均以 `rows/s` 计）下，总收敛窗口（`min`）为 [[6]](https://github.blog/news-insights/company-news/gh-ost-github-s-online-migration-tool-for-mysql/)：
 
 $$
 T_{\text{copy}} = \frac{N_{\text{rows}}}{R_{\text{copy}}}, \qquad T_{\text{catchup}} = \frac{R_{\text{dml}} \times T_{\text{copy}}}{R_{\text{apply}} - R_{\text{dml}}}, \qquad T_{\text{total}} = \frac{T_{\text{copy}} + T_{\text{catchup}}}{60}
@@ -294,7 +294,7 @@ copy 10000 s + binlog catch-up 2500 s = 208.3 min total
 
 ### 5.1 最优布隆过滤器位宽、哈希次数与常驻内存（`bloom`）
 
-- **① 数学表达式**：键数 $`N_{\text{keys}}`$、目标误判率 $`p`$ 下，最优每键比特数、哈希次数 $`k`$ 与内存（`MiB`）为 [[18]](https://doi.org/10.1145/362686.362692) [[3]](https://doi.org/10.1145/3035918.3064054)：
+- **① 数学表达式**：键数 $`N_{\text{keys}}`$、目标误判率 $`p`$ 下，最优每键比特数、哈希次数 $`k`$ 与内存（`MiB`）为 [[26]](https://doi.org/10.1145/362686.362692) [[11]](https://doi.org/10.1145/3035918.3064054)：
 
 $$
 b_{\text{key}} = -\frac{\ln p}{(\ln 2)^2}, \qquad k = \max\!\left(1, \operatorname{round}(b_{\text{key}} \ln 2)\right), \qquad M_{\text{MiB}} = \frac{N_{\text{keys}} \times b_{\text{key}}}{8 \times 1024^2}
@@ -311,7 +311,7 @@ $ python3 tools/arith.py bloom 100000000 0.01
 
 ### 5.2 缓存命中率微跌引发的源库穿透放大与 TTL 抖动（`cache_miss`）
 
-- **① 数学表达式**：总请求 $`Q_{\text{total}}`$、常态命中率 $`H_{\text{norm}}\%`$、退化命中率 $`H_{\text{deg}}\%`$、TTL 随机打散因子 $`J \ge 1`$ 下，常态回源、峰值回源与负载放大倍率为 [[19]](https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala)：
+- **① 数学表达式**：总请求 $`Q_{\text{total}}`$、常态命中率 $`H_{\text{norm}}\%`$、退化命中率 $`H_{\text{deg}}\%`$、TTL 随机打散因子 $`J \ge 1`$ 下，常态回源、峰值回源与负载放大倍率为 [[8]](https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala)：
 
 $$
 Q_{\text{db,norm}} = Q_{\text{total}}\!\left(1 - \frac{H_{\text{norm}}\%}{100}\right), \quad Q_{\text{db,spike}} = Q_{\text{db,norm}} + \frac{Q_{\text{total}}(H_{\text{norm}}\% - H_{\text{deg}}\%)}{100 J}, \quad M_{\text{load}} = \frac{Q_{\text{db,spike}}}{Q_{\text{db,norm}}}
@@ -321,7 +321,7 @@ $$
 
 ![命中率跌 4.5 个百分点令源库承压暴涨 10.00 倍](assets/22-data-arithmetic/fig-06.svg)
 
-- **③ 适用与失效边界**：单个超热键过期须靠 `Singleflight` 或 `Lease` 互斥回填防缓存击穿 [[19]](https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala)；恶意随机不存在键须靠布隆过滤器加短空值缓存拦截。
+- **③ 适用与失效边界**：单个超热键过期须靠 `Singleflight` 或 `Lease` 互斥回填防缓存击穿 [[8]](https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala)；恶意随机不存在键须靠布隆过滤器加短空值缓存拦截。
 - **④ 复算与输出**（见 [DATA-14](./14-redis-cache-anomalies.md)、[DATA-15](./15-cache-db-consistency.md)）：
 
 ```bash
@@ -331,7 +331,7 @@ origin DB 500 -> 5000 QPS (10.00x load multiplier)
 
 ### 5.3 Redis `fork()` 快照写时拷贝（CoW）内存峰值（`redis_cow`）
 
-- **① 数学表达式**：数据集 $`D_{\text{GiB}}`$（页宽 $`P_{\text{KiB}}`$ 时总页数 $`N_{\text{pages}} = 1024^2 D_{\text{GiB}} / P_{\text{KiB}}`$）在快照窗 $`T_{\text{save}}`$（`s`）内承受 $`R_{\text{write}}`$（`ops/s`）随机写（触页 $`U = R_{\text{write}} T_{\text{save}}`$），脏页比例与峰值 `RSS` 为 [[20]](https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/)：
+- **① 数学表达式**：数据集 $`D_{\text{GiB}}`$（页宽 $`P_{\text{KiB}}`$ 时总页数 $`N_{\text{pages}} = 1024^2 D_{\text{GiB}} / P_{\text{KiB}}`$）在快照窗 $`T_{\text{save}}`$（`s`）内承受 $`R_{\text{write}}`$（`ops/s`）随机写（触页 $`U = R_{\text{write}} T_{\text{save}}`$），脏页比例与峰值 `RSS` 为 [[27]](https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/)：
 
 $$
 f_{\text{dirty}} = 1 - e^{-U / N_{\text{pages}}}, \qquad M_{\text{cow}} = D_{\text{GiB}} \times f_{\text{dirty}}, \qquad \text{RSS}_{\text{peak}} = D_{\text{GiB}} + M_{\text{cow}}
@@ -352,7 +352,7 @@ dirtied 30.1% pages, CoW +9.62 GiB, peak RSS 41.62 GiB
 
 ### 6.1 Kafka 积压追赶窗口与页缓存冷读拐点判定（`kafka_lag`）
 
-- **① 数学表达式**：Broker 页缓存 $`M_{\text{cache}}`$（`GiB`）、生产带宽 $`B_{\text{prod}}`$（`MiB/s`）、消费上限 $`B_{\text{cons}} > B_{\text{prod}}`$、积压量 $`S_{\text{lag}}`$（`GiB`）下，保温窗与追赶秒数为 [[21]](https://notes.stephenholiday.com/Kafka.pdf)：
+- **① 数学表达式**：Broker 页缓存 $`M_{\text{cache}}`$（`GiB`）、生产带宽 $`B_{\text{prod}}`$（`MiB/s`）、消费上限 $`B_{\text{cons}} > B_{\text{prod}}`$、积压量 $`S_{\text{lag}}`$（`GiB`）下，保温窗与追赶秒数为 [[7]](https://notes.stephenholiday.com/Kafka.pdf)：
 
 $$
 T_{\text{cache}} = \frac{1024 M_{\text{cache}}}{B_{\text{prod}}}, \qquad T_{\text{catchup}} = \frac{1024 S_{\text{lag}}}{B_{\text{cons}} - B_{\text{prod}}}, \qquad \text{ColdRead} \iff S_{\text{lag}} > M_{\text{cache}}
@@ -369,13 +369,13 @@ pagecache window 328 s, catch-up 410 s (COLD DISK READ)
 
 ### 6.2 Elasticsearch 分片过度膨胀与堆内存元数据税（`es_shards`）
 
-- **① 数学表达式**：总数据 $`D_{\text{total}}`$（`GiB`）、分片数 $`N_{\text{shards}}`$、总 JVM 堆 $`H_{\text{jvm}}`$（`GiB`）、目标单分片 $`S_{\text{target}}`$、每分片元数据 $`m_{\text{shard}}`$（`MiB`）下 [[22]](https://www.elastic.co/docs/deploy-manage/production-guidance/optimize-performance/size-shards)：
+- **① 数学表达式**：总数据 $`D_{\text{total}}`$（`GiB`）、分片数 $`N_{\text{shards}}`$、总 JVM 堆 $`H_{\text{jvm}}`$（`GiB`）、目标单分片 $`S_{\text{target}}`$、每分片元数据 $`m_{\text{shard}}`$（`MiB`）下 [[28]](https://www.elastic.co/docs/deploy-manage/production-guidance/optimize-performance/size-shards)：
 
 $$
 \bar{S} = \frac{D_{\text{total}}}{N_{\text{shards}}}, \qquad \delta_{\text{heap}} = \frac{N_{\text{shards}}}{H_{\text{jvm}}}, \qquad M_{\text{meta}} = \frac{N_{\text{shards}} \times m_{\text{shard}}}{1024}, \qquad N_{\text{rec}} = \left\lceil \frac{D_{\text{total}}}{S_{\text{target}}} \right\rceil
 $$
 
-- **② 物理口径**：1800 GiB 数据切成 3600 分片跑在 64 GiB 堆上，均分片仅 0.50 GiB，密度达 `56.25 shards/GiB-heap`，静态开销吞掉 14.06 GiB。该密度超出 Elasticsearch 7.x 文档「每 GiB 堆不超过 20 个分片」的经验线（现行文档改为按索引数与字段映射估算堆）；按 30 GiB 收敛至 60 个分片后，单分片落在官方建议的 10–50 GB 区间 [[22]](https://www.elastic.co/docs/deploy-manage/production-guidance/optimize-performance/size-shards)。
+- **② 物理口径**：1800 GiB 数据切成 3600 分片跑在 64 GiB 堆上，均分片仅 0.50 GiB，密度达 `56.25 shards/GiB-heap`，静态开销吞掉 14.06 GiB。该密度超出 Elasticsearch 7.x 文档「每 GiB 堆不超过 20 个分片」的经验线（现行文档改为按索引数与字段映射估算堆）；按 30 GiB 收敛至 60 个分片后，单分片落在官方建议的 10–50 GB 区间 [[28]](https://www.elastic.co/docs/deploy-manage/production-guidance/optimize-performance/size-shards)。
 - **③ 适用与失效边界**：单节点 JVM 堆严禁跨过 31–32 GiB 压缩指针失效线；小体积高吞吐索引分片数须不低于活跃数据节点数。
 - **④ 复算与输出**（见 [DATA-17](./17-olap-search-engines.md)）：
 
@@ -390,14 +390,14 @@ avg 0.50 GiB/shard, 56.2 shards/GiB-heap, metadata 14.06 GiB, recommended 60 sha
 
 ### 7.1 Reed-Solomon 纠删码冗余比、重建带宽与持久度九数（`ec_rebuild`）
 
-- **① 数学表达式**：`RS(k+m)`（总宽 $`n = k + m`$）坏单盘 $`D_{\text{TB}}`$、修复限期 $`T_{\text{reb}}`$（`h`）、单盘年故障率 $`\lambda = \text{AFR}\% / 100`$、修复率 $`\mu = 8760 / T_{\text{reb}}`$ 下 [[23]](https://www.usenix.org/conference/atc12/technical-sessions/presentation/huang)：
+- **① 数学表达式**：`RS(k+m)`（总宽 $`n = k + m`$）坏单盘 $`D_{\text{TB}}`$、修复限期 $`T_{\text{reb}}`$（`h`）、单盘年故障率 $`\lambda = \text{AFR}\% / 100`$、修复率 $`\mu = 8760 / T_{\text{reb}}`$ 下 [[29]](https://www.usenix.org/conference/atc12/technical-sessions/presentation/huang)：
 
 $$
 O_{\text{ec}} = \frac{k + m}{k}, \quad R_{\text{read}} = k D_{\text{TB}}, \quad \text{BW}_{\text{Gbps}} = \frac{8000 R_{\text{read}}}{3600 T_{\text{reb}}}, \quad D_{\text{nines}} = -\log_{10}\!\left((m + 1) \binom{n}{m + 1} \frac{\lambda^{m + 1}}{\mu^{m}}\right)
 $$
 
 - **② 物理口径**：`RS(8+4)` 冗余比 1.50x，坏 16 TB 盘须跨机架读取 128.0 TB，在 4 h 内修复吃掉 71.11 Gbps 带宽（`AFR=1.5%` 下约 18.9 个 9 持久度）。
-- **③ 适用与失效边界**：全部 `k+m` 块必须跨独立机架散列防整柜掉电；超宽条带宜用局部重构码（LRC）减半跨机架修复流量 [[23]](https://www.usenix.org/conference/atc12/technical-sessions/presentation/huang)。
+- **③ 适用与失效边界**：全部 `k+m` 块必须跨独立机架散列防整柜掉电；超宽条带宜用局部重构码（LRC）减半跨机架修复流量 [[29]](https://www.usenix.org/conference/atc12/technical-sessions/presentation/huang)。
 - **④ 复算与输出**（见 [DATA-18](./18-object-storage-ec-cache.md)）：
 
 ```bash
@@ -407,7 +407,7 @@ overhead 1.50x, repair read 128.0 TB, bandwidth 71.11 Gbps, ~18.9 nines durabili
 
 ### 7.2 HNSW 向量索引常驻内存、量化与分布式 KV 池核算（`hnsw_mem`）
 
-- **① 数学表达式**：$`N_{\text{vec}}`$ 条 $`d`$ 维向量、邻接度 $`M`$、元素宽 $`b_{\text{elem}}`$ 及容量 $`C_{\text{kv}}`$（`GiB`）、块宽 $`s_{\text{kv}}`$（`MiB`）的 KV 池内存为 [[24]](https://doi.org/10.1109/TPAMI.2018.2889473)：
+- **① 数学表达式**：$`N_{\text{vec}}`$ 条 $`d`$ 维向量、邻接度 $`M`$、元素宽 $`b_{\text{elem}}`$ 及容量 $`C_{\text{kv}}`$（`GiB`）、块宽 $`s_{\text{kv}}`$（`MiB`）的 KV 池内存为 [[3]](https://doi.org/10.1109/TPAMI.2018.2889473)：
 
 $$
 M_{\text{vec}} = \frac{N_{\text{vec}} d b_{\text{elem}}}{1024^3}, \quad M_{\text{graph}} = \frac{8 N_{\text{vec}} M}{1024^3}, \quad M_{\text{sq8}} = \frac{N_{\text{vec}} (d + 8 M)}{1024^3}, \quad N_{\text{kv}} = \left\lfloor \frac{1024 C_{\text{kv}}}{s_{\text{kv}}} \right\rfloor
@@ -485,61 +485,61 @@ vectors 286.10 GiB + graph 11.92 GiB = 298.02 GiB (SQ8 83.45 GiB), KV pool 16,38
 
 [1] Douglas Comer. The Ubiquitous B-Tree (ACM Computing Surveys, Vol. 11, No. 2, 1979) [https://doi.org/10.1145/356770.356776](https://doi.org/10.1145/356770.356776)
 
-[2] Patrick O'Neil, Edward Cheng, Dieter Gawlick & Elizabeth O'Neil. The Log-Structured Merge-Tree (LSM-Tree) (Acta Informatica, Vol. 33, No. 4, 1996) [https://doi.org/10.1007/s002360050048](https://doi.org/10.1007/s002360050048)
+[2] Wikipedia. Erlang (unit): Erlang C formula (after Leonard Kleinrock, Queueing Systems Volume 1: Theory, 1975, p. 103) [https://en.wikipedia.org/wiki/Erlang_%28unit%29#Erlang_C_formula](https://en.wikipedia.org/wiki/Erlang_%28unit%29#Erlang_C_formula)
 
-[3] Niv Dayan, Manos Athanassoulis & Stratos Idreos. Monkey: Optimal Navigable Key-Value Store (ACM SIGMOD, 2017) [https://doi.org/10.1145/3035918.3064054](https://doi.org/10.1145/3035918.3064054)
+[3] Yu. A. Malkov & D. A. Yashunin. Efficient and Robust Approximate Nearest Neighbor Search Using Hierarchical Navigable Small World Graphs (IEEE TPAMI, Vol. 42, No. 4, 2020) [https://doi.org/10.1109/TPAMI.2018.2889473](https://doi.org/10.1109/TPAMI.2018.2889473)
 
-[4] Meta RocksDB Team. RocksDB Tuning Guide (2025) [https://github.com/meta/rocksdb/wiki/RocksDB-Tuning-Guide](https://github.com/meta/rocksdb/wiki/RocksDB-Tuning-Guide)
+[4] PostgreSQL Global Development Group. PostgreSQL 17 Documentation: 25.3. Continuous Archiving and Point-in-Time Recovery (PITR) (2025) [https://www.postgresql.org/docs/17/continuous-archiving.html](https://www.postgresql.org/docs/17/continuous-archiving.html)
 
-[5] C. Mohan, Don Haderle, Bruce Lindsay, Hamid Pirahesh & Peter Schwarz. ARIES: A Transaction Recovery Method Supporting Fine-Granularity Locking and Partial Rollbacks Using Write-Ahead Logging (ACM TODS, Vol. 17, No. 1, 1992) [https://doi.org/10.1145/128765.128770](https://doi.org/10.1145/128765.128770)
+[5] MySQL Documentation. Replication and Binary Logging Options and Variables (MySQL 8.4 Reference Manual, 2025) [https://dev.mysql.com/doc/refman/8.4/en/replication-options-replica.html](https://dev.mysql.com/doc/refman/8.4/en/replication-options-replica.html)
 
-[6] PostgreSQL Global Development Group. PostgreSQL 17 Documentation: WAL Configuration (2025) [https://www.postgresql.org/docs/17/wal-configuration.html](https://www.postgresql.org/docs/17/wal-configuration.html)
+[6] Shlomi Noach. gh-ost: GitHub's Online Schema Migration Tool for MySQL (GitHub Blog, 2016) [https://github.blog/news-insights/company-news/gh-ost-github-s-online-migration-tool-for-mysql/](https://github.blog/news-insights/company-news/gh-ost-github-s-online-migration-tool-for-mysql/)
 
-[7] John D. C. Little. A Proof for the Queuing Formula: $`L = \lambda W`$ (Operations Research, Vol. 9, No. 3, 1961) [https://doi.org/10.1287/opre.9.3.383](https://doi.org/10.1287/opre.9.3.383)
+[7] Jay Kreps, Neha Narkhede & Jun Rao. Kafka: A Distributed Messaging System for Log Processing (NetDB, 2011) [https://notes.stephenholiday.com/Kafka.pdf](https://notes.stephenholiday.com/Kafka.pdf)
 
-[8] Wikipedia. Erlang (unit): Erlang C formula (after Leonard Kleinrock, Queueing Systems Volume 1: Theory, 1975, p. 103) [https://en.wikipedia.org/wiki/Erlang_%28unit%29#Erlang_C_formula](https://en.wikipedia.org/wiki/Erlang_%28unit%29#Erlang_C_formula)
+[8] Rajesh Nishtala, Hans Fugal, Steven Grimm et al. Scaling Memcache at Facebook (USENIX NSDI, 2013) [https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala](https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala)
 
-[9] PostgreSQL Global Development Group. PostgreSQL 17 Documentation: 25.3. Continuous Archiving and Point-in-Time Recovery (PITR) (2025) [https://www.postgresql.org/docs/17/continuous-archiving.html](https://www.postgresql.org/docs/17/continuous-archiving.html)
+[9] Brian F. Cooper, Adam Silberstein, Erwin Tam, Raghu Ramakrishnan & Russell Sears. Benchmarking Cloud Serving Systems with YCSB (ACM SoCC, 2010) [https://doi.org/10.1145/1807128.1807152](https://doi.org/10.1145/1807128.1807152)
 
-[10] Bianca Schroeder, Raghav Lagisetty & Arif Merchant. Flash Reliability in Production: The Expected and the Unexpected (USENIX FAST, 2016) [https://www.usenix.org/conference/fast16/technical-sessions/presentation/schroeder](https://www.usenix.org/conference/fast16/technical-sessions/presentation/schroeder)
+[10] Patrick O'Neil, Edward Cheng, Dieter Gawlick & Elizabeth O'Neil. The Log-Structured Merge-Tree (LSM-Tree) (Acta Informatica, Vol. 33, No. 4, 1996) [https://doi.org/10.1007/s002360050048](https://doi.org/10.1007/s002360050048)
 
-[11] Robert H. Thomas. A Majority Consensus Approach to Concurrency Control for Multiple Copy Databases (ACM TODS, Vol. 4, No. 2, 1979) [https://doi.org/10.1145/320071.320076](https://doi.org/10.1145/320071.320076)
+[11] Niv Dayan, Manos Athanassoulis & Stratos Idreos. Monkey: Optimal Navigable Key-Value Store (ACM SIGMOD, 2017) [https://doi.org/10.1145/3035918.3064054](https://doi.org/10.1145/3035918.3064054)
 
-[12] Diego Ongaro & John Ousterhout. In Search of an Understandable Consensus Algorithm (Extended Version) (USENIX ATC, 2014) [https://raft.github.io/raft.pdf](https://raft.github.io/raft.pdf)
+[12] Meta RocksDB Team. RocksDB Tuning Guide (2025) [https://github.com/meta/rocksdb/wiki/RocksDB-Tuning-Guide](https://github.com/meta/rocksdb/wiki/RocksDB-Tuning-Guide)
 
-[13] Cary G. Gray & David R. Cheriton. Leases: An Efficient Fault-Tolerant Mechanism for Distributed File Cache Consistency (ACM SOSP, 1989) [https://doi.org/10.1145/74850.74870](https://doi.org/10.1145/74850.74870)
+[13] C. Mohan, Don Haderle, Bruce Lindsay, Hamid Pirahesh & Peter Schwarz. ARIES: A Transaction Recovery Method Supporting Fine-Granularity Locking and Partial Rollbacks Using Write-Ahead Logging (ACM TODS, Vol. 17, No. 1, 1992) [https://doi.org/10.1145/128765.128770](https://doi.org/10.1145/128765.128770)
 
-[14] etcd Authors. Maintenance, Space Quota and Compaction (2025) [https://etcd.io/docs/v3.5/op-guide/maintenance/](https://etcd.io/docs/v3.5/op-guide/maintenance/)
+[14] PostgreSQL Global Development Group. PostgreSQL 17 Documentation: WAL Configuration (2025) [https://www.postgresql.org/docs/17/wal-configuration.html](https://www.postgresql.org/docs/17/wal-configuration.html)
 
-[15] MySQL Documentation. Replication and Binary Logging Options and Variables (MySQL 8.4 Reference Manual, 2025) [https://dev.mysql.com/doc/refman/8.4/en/replication-options-replica.html](https://dev.mysql.com/doc/refman/8.4/en/replication-options-replica.html)
+[15] PostgreSQL Global Development Group. PostgreSQL 17 Documentation: 24.1. Routine Vacuuming (2025) [https://www.postgresql.org/docs/17/routine-vacuuming.html](https://www.postgresql.org/docs/17/routine-vacuuming.html)
 
-[16] Brian F. Cooper, Adam Silberstein, Erwin Tam, Raghu Ramakrishnan & Russell Sears. Benchmarking Cloud Serving Systems with YCSB (ACM SoCC, 2010) [https://doi.org/10.1145/1807128.1807152](https://doi.org/10.1145/1807128.1807152)
+[16] John D. C. Little. A Proof for the Queuing Formula: $`L = \lambda W`$ (Operations Research, Vol. 9, No. 3, 1961) [https://doi.org/10.1287/opre.9.3.383](https://doi.org/10.1287/opre.9.3.383)
 
-[17] Shlomi Noach. gh-ost: GitHub's Online Schema Migration Tool for MySQL (GitHub Blog, 2016) [https://github.blog/news-insights/company-news/gh-ost-github-s-online-migration-tool-for-mysql/](https://github.blog/news-insights/company-news/gh-ost-github-s-online-migration-tool-for-mysql/)
+[17] Bianca Schroeder, Raghav Lagisetty & Arif Merchant. Flash Reliability in Production: The Expected and the Unexpected (USENIX FAST, 2016) [https://www.usenix.org/conference/fast16/technical-sessions/presentation/schroeder](https://www.usenix.org/conference/fast16/technical-sessions/presentation/schroeder)
 
-[18] Burton H. Bloom. Space/Time Trade-offs in Hash Coding with Allowable Errors (Communications of the ACM, Vol. 13, No. 7, 1970) [https://doi.org/10.1145/362686.362692](https://doi.org/10.1145/362686.362692)
+[18] Seagate. Exos X18 Data Sheet (DS2045-4-2106US, 2021) [https://www.seagate.com/www-content/datasheets/pdfs/exos-x18-channel-DS2045-4-2106US-en_US.pdf](https://www.seagate.com/www-content/datasheets/pdfs/exos-x18-channel-DS2045-4-2106US-en_US.pdf)
 
-[19] Rajesh Nishtala, Hans Fugal, Steven Grimm et al. Scaling Memcache at Facebook (USENIX NSDI, 2013) [https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala](https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala)
+[19] Lakshmi N. Bairavasundaram, Garth R. Goodson, Bianca Schroeder, Andrea C. Arpaci-Dusseau & Remzi H. Arpaci-Dusseau. An Analysis of Data Corruption in the Storage Stack (USENIX FAST, 2008) [https://www.usenix.org/conference/fast-08/analysis-data-corruption-storage-stack](https://www.usenix.org/conference/fast-08/analysis-data-corruption-storage-stack)
 
-[20] Redis Documentation. Redis Persistence (2025) [https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/](https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/)
+[20] Robert H. Thomas. A Majority Consensus Approach to Concurrency Control for Multiple Copy Databases (ACM TODS, Vol. 4, No. 2, 1979) [https://doi.org/10.1145/320071.320076](https://doi.org/10.1145/320071.320076)
 
-[21] Jay Kreps, Neha Narkhede & Jun Rao. Kafka: A Distributed Messaging System for Log Processing (NetDB, 2011) [https://notes.stephenholiday.com/Kafka.pdf](https://notes.stephenholiday.com/Kafka.pdf)
+[21] Diego Ongaro & John Ousterhout. In Search of an Understandable Consensus Algorithm (Extended Version) (USENIX ATC, 2014) [https://raft.github.io/raft.pdf](https://raft.github.io/raft.pdf)
 
-[22] Elastic Documentation. Size Your Shards (2025) [https://www.elastic.co/docs/deploy-manage/production-guidance/optimize-performance/size-shards](https://www.elastic.co/docs/deploy-manage/production-guidance/optimize-performance/size-shards)
+[22] Giuseppe DeCandia, Deniz Hastorun, Madan Jampani et al. Dynamo: Amazon's Highly Available Key-value Store (ACM SOSP, 2007) [https://doi.org/10.1145/1294261.1294281](https://doi.org/10.1145/1294261.1294281)
 
-[23] Cheng Huang, Huseyin Simitci, Yikang Xu et al. Erasure Coding in Windows Azure Storage (USENIX ATC, 2012) [https://www.usenix.org/conference/atc12/technical-sessions/presentation/huang](https://www.usenix.org/conference/atc12/technical-sessions/presentation/huang)
+[23] Cary G. Gray & David R. Cheriton. Leases: An Efficient Fault-Tolerant Mechanism for Distributed File Cache Consistency (ACM SOSP, 1989) [https://doi.org/10.1145/74850.74870](https://doi.org/10.1145/74850.74870)
 
-[24] Yu. A. Malkov & D. A. Yashunin. Efficient and Robust Approximate Nearest Neighbor Search Using Hierarchical Navigable Small World Graphs (IEEE TPAMI, Vol. 42, No. 4, 2020) [https://doi.org/10.1109/TPAMI.2018.2889473](https://doi.org/10.1109/TPAMI.2018.2889473)
+[24] Martin Kleppmann. How to do distributed locking (2016) [https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)
 
-[25] PostgreSQL Global Development Group. PostgreSQL 17 Documentation: 24.1. Routine Vacuuming (2025) [https://www.postgresql.org/docs/17/routine-vacuuming.html](https://www.postgresql.org/docs/17/routine-vacuuming.html)
+[25] etcd Authors. Maintenance, Space Quota and Compaction (2025) [https://etcd.io/docs/v3.5/op-guide/maintenance/](https://etcd.io/docs/v3.5/op-guide/maintenance/)
 
-[26] Giuseppe DeCandia, Deniz Hastorun, Madan Jampani et al. Dynamo: Amazon's Highly Available Key-value Store (ACM SOSP, 2007) [https://doi.org/10.1145/1294261.1294281](https://doi.org/10.1145/1294261.1294281)
+[26] Burton H. Bloom. Space/Time Trade-offs in Hash Coding with Allowable Errors (Communications of the ACM, Vol. 13, No. 7, 1970) [https://doi.org/10.1145/362686.362692](https://doi.org/10.1145/362686.362692)
 
-[27] Martin Kleppmann. How to do distributed locking (2016) [https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)
+[27] Redis Documentation. Redis Persistence (2025) [https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/](https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/)
 
-[28] Seagate. Exos X18 Data Sheet (DS2045-4-2106US, 2021) [https://www.seagate.com/www-content/datasheets/pdfs/exos-x18-channel-DS2045-4-2106US-en_US.pdf](https://www.seagate.com/www-content/datasheets/pdfs/exos-x18-channel-DS2045-4-2106US-en_US.pdf)
+[28] Elastic Documentation. Size Your Shards (2025) [https://www.elastic.co/docs/deploy-manage/production-guidance/optimize-performance/size-shards](https://www.elastic.co/docs/deploy-manage/production-guidance/optimize-performance/size-shards)
 
-[29] Lakshmi N. Bairavasundaram, Garth R. Goodson, Bianca Schroeder, Andrea C. Arpaci-Dusseau & Remzi H. Arpaci-Dusseau. An Analysis of Data Corruption in the Storage Stack (USENIX FAST, 2008) [https://www.usenix.org/conference/fast-08/analysis-data-corruption-storage-stack](https://www.usenix.org/conference/fast-08/analysis-data-corruption-storage-stack)
+[29] Cheng Huang, Huseyin Simitci, Yikang Xu et al. Erasure Coding in Windows Azure Storage (USENIX ATC, 2012) [https://www.usenix.org/conference/atc12/technical-sessions/presentation/huang](https://www.usenix.org/conference/atc12/technical-sessions/presentation/huang)
 
 ---
 

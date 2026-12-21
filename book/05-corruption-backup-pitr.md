@@ -6,9 +6,9 @@
 
 - **RAID 与实时主从复制不等于备份，48 TB 全盘重建在 $`10^{-14}`$ 误码率下有 97.85% 概率撞上坏扇区**。按泊松误码模型复算（`tools/arith.py bitrot 48 14`），在 $`10^{-14}`$ 规格上限下，阵列扫过 48 TB 期望遭遇 3.840 次不可恢复读错误（URE）。生产环境里潜伏扇区错误与校验和失配也普遍存在 [[1]](https://www.usenix.org/legacy/events/fast08/tech/full_papers/bairavasundaram/bairavasundaram.pdf) [[2]](https://dl.acm.org/doi/10.1145/1254882.1254917)。同城高可用从库则会在 10 ms 内同步执行误敲的 `DROP TABLE`。
 - **页内 `CRC32C` 能抓撕裂写与位翻转，但漏检固件“丢失写”，需靠父指针哈希树或后台 Scrub 备用保障**。固件谎报刷盘成功却在盘片留下旧页（`LSN=100`）时，旧页头尾与 `CRC32C` 依然合法。OpenZFS 把 `256-bit` 校验和存入父块指针（`blkptr`）并收敛至 `Uberblock`，读取时立即识别过期旧块并从镜像副本在线自愈 [[3]](https://www.usenix.org/legacy/events/fast10/tech/full_papers/zhang.pdf) [[4]](https://openzfs.github.io/openzfs-docs/Basic%20Concepts/Checksums.html)。
-- **TB 级实例应用“物理热备 + 连续 WAL/Binlog 归档”，逻辑导出仅适合 `< 100 GiB` 小库或跨版本迁移**。`mysqldump` / `pg_dump` 回灌吞吐仅 30–80 MiB/s 且长快照阻塞 MVCC 回收。`Percona XtraBackup 8.0` 与 `pgBackRest` 按原始页流并行拉取达 500–2000 MiB/s [[9]](https://docs.percona.com/percona-xtrabackup/8.0/how-xtrabackup-works.html) [[10]](https://pgbackrest.org/user-guide.html)。`10 TiB+` 实例叠加云盘快照时，应用 FSR 或全盘预热消除懒加载冷读毛刺 [[12]](https://docs.aws.amazon.com/ebs/latest/userguide/initalize-volume.html)。
-- **开启并行预取可将 2048 GiB 库 RTO 从串行 409.6 min 压至 117.0 min**。在 512 MiB/s 快照拉取、128 GiB 待回放 WAL 与 8 MiB/s 增量写入下，单线程冷读回放（16 MiB/s）会卡在 8192 s 回放加 12288 s 追平。开启 `recovery_prefetch` 推上 64 MiB/s 后，总 RTO 收敛至 117.0 min [[11]](https://www.postgresql.org/docs/17/continuous-archiving.html) [[14]](https://www.postgresql.org/docs/17/runtime-config-wal.html)。滞后 3600 s 的延迟备库更可将单表误删缩短为分钟级截停 [[15]](https://dev.mysql.com/doc/refman/8.0/en/replication-delayed.html)。
-- **未经跨账号 WORM 锁死与周级恢复沙箱验证的备份等同于零备份**。归档应单向投递至独立云账号，并开启保留期 30 天的 S3 Object Lock `Compliance` 合规锁与独立 KMS 密钥 [[18]](https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html) [[20]](https://doi.org/10.6028/NIST.SP.800-209)。同时每周自动拉起隔离沙箱实测 RTO 并完成全表行数 100% 对账。
+- **TB 级实例应用“物理热备 + 连续 WAL/Binlog 归档”，逻辑导出仅适合 `< 100 GiB` 小库或跨版本迁移**。`mysqldump` / `pg_dump` 回灌吞吐仅 30–80 MiB/s 且长快照阻塞 MVCC 回收。`Percona XtraBackup 8.0` 与 `pgBackRest` 按原始页流并行拉取达 500–2000 MiB/s [[5]](https://docs.percona.com/percona-xtrabackup/8.0/how-xtrabackup-works.html) [[6]](https://pgbackrest.org/user-guide.html)。`10 TiB+` 实例叠加云盘快照时，应用 FSR 或全盘预热消除懒加载冷读毛刺 [[7]](https://docs.aws.amazon.com/ebs/latest/userguide/initalize-volume.html)。
+- **开启并行预取可将 2048 GiB 库 RTO 从串行 409.6 min 压至 117.0 min**。在 512 MiB/s 快照拉取、128 GiB 待回放 WAL 与 8 MiB/s 增量写入下，单线程冷读回放（16 MiB/s）会卡在 8192 s 回放加 12288 s 追平。开启 `recovery_prefetch` 推上 64 MiB/s 后，总 RTO 收敛至 117.0 min [[8]](https://www.postgresql.org/docs/17/continuous-archiving.html) [[9]](https://www.postgresql.org/docs/17/runtime-config-wal.html)。滞后 3600 s 的延迟备库更可将单表误删缩短为分钟级截停 [[10]](https://dev.mysql.com/doc/refman/8.0/en/replication-delayed.html)。
+- **未经跨账号 WORM 锁死与周级恢复沙箱验证的备份等同于零备份**。归档应单向投递至独立云账号，并开启保留期 30 天的 S3 Object Lock `Compliance` 合规锁与独立 KMS 密钥 [[11]](https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html) [[12]](https://doi.org/10.6028/NIST.SP.800-209)。同时每周自动拉起隔离沙箱实测 RTO 并完成全表行数 100% 对账。
 
 本文对应全书四个数据维度中的持久与事务（端到端页校验和与模糊热备前滚约定，承接 [DATA-01](./01-btree-lsm-wal.md) 与 [DATA-02](./02-mvcc-locks-isolation.md)）及分片与恢复（PITR RTO 核算、延迟备库截停与不可变防毁）。内容同时关联后台回收冻结（见 [DATA-03](./03-compaction-gc-stall.md)），以及主从高可用与纠删码重建，见 [DATA-10](./10-mysql-pg-replication-ha.md)、[DATA-13](./13-multi-region-data-reconcile.md) 与 [DATA-18](./18-object-storage-ec-cache.md)。通用事故指挥与密钥体系见 [`SRE-RunBook`](https://zyaochen.github.io/sre-runbook/) 与 [`SRE-Security`](https://zyaochen.github.io/sre-security/)。
 
@@ -28,16 +28,16 @@
 
 ### 1.1 为什么硬件冗余挡不住静默损坏：存储栈的四类物理失真
 
-Bairavasundaram 等人在 FAST 2008 追踪了超过 150 万块磁盘 41 个月的生产数据，记录到逾 400,000 次存储块校验和失配 [[1]](https://www.usenix.org/legacy/events/fast08/tech/full_papers/bairavasundaram/bairavasundaram.pdf)。结合潜伏扇区错误（LSE）统计 [[2]](https://dl.acm.org/doi/10.1145/1254882.1254917) 与大规模多核 CPU 静默计算错误（SDC）实证 [[8]](https://dl.acm.org/doi/10.1145/3458336.3465297)，存储栈随时暴露在四类物理失真之下：
+Bairavasundaram 等人在 FAST 2008 追踪了超过 150 万块磁盘 41 个月的生产数据，记录到逾 400,000 次存储块校验和失配 [[1]](https://www.usenix.org/legacy/events/fast08/tech/full_papers/bairavasundaram/bairavasundaram.pdf)。结合潜伏扇区错误（LSE）统计 [[2]](https://dl.acm.org/doi/10.1145/1254882.1254917) 与大规模多核 CPU 静默计算错误（SDC）实证 [[13]](https://dl.acm.org/doi/10.1145/3458336.3465297)，存储栈随时暴露在四类物理失真之下：
 
 1. **位衰减与潜伏扇区错误（Bit Rot & LSE）**：磁介质退磁或 NAND 浮栅电荷泄漏引发比特翻转；冷数据页长期不被读取，扇区 ECC 无法及时纠偏而恶化为不可恢复读错误（URE），直到数月后全量备份或 RAID 重建扫盘时集中暴露 [[2]](https://dl.acm.org/doi/10.1145/1254882.1254917)。
-2. **撕裂写（Torn Write）**：InnoDB 16 KiB 页或 PostgreSQL 8 KiB 页跨多个 4 KiB 物理扇区，掉电崩溃会留下半新半旧拼凑页 [[6]](https://dev.mysql.com/doc/refman/8.0/en/innodb-disk-io.html)。对应的 Doublewrite Buffer 与 `full_page_writes` 防护机制见 [DATA-01](./01-btree-lsm-wal.md)。
+2. **撕裂写（Torn Write）**：InnoDB 16 KiB 页或 PostgreSQL 8 KiB 页跨多个 4 KiB 物理扇区，掉电崩溃会留下半新半旧拼凑页 [[14]](https://dev.mysql.com/doc/refman/8.0/en/innodb-disk-io.html)。对应的 Doublewrite Buffer 与 `full_page_writes` 防护机制见 [DATA-01](./01-btree-lsm-wal.md)。
 3. **迷途写（Misdirected Write）**：HBA 固件缺陷、DMA 越界或 SSD FTL 映射表错乱把数据块写到错误物理 LBA。这既损坏邻居页，又让目标块停留在旧值 [[1]](https://www.usenix.org/legacy/events/fast08/tech/full_papers/bairavasundaram/bairavasundaram.pdf)。
-4. **丢失写（Lost Write / Phantom Write）**：盘控固件向内核谎报 `fsync` 成功却静默丢弃写入，盘片原样保留旧页 [[1]](https://www.usenix.org/legacy/events/fast08/tech/full_papers/bairavasundaram/bairavasundaram.pdf) [[3]](https://www.usenix.org/legacy/events/fast10/tech/full_papers/zhang.pdf)。此外，无 ECC 内存路径或故障 CPU 核心也会在计算校验和之前篡改内存页 [[8]](https://dl.acm.org/doi/10.1145/3458336.3465297)。
+4. **丢失写（Lost Write / Phantom Write）**：盘控固件向内核谎报 `fsync` 成功却静默丢弃写入，盘片原样保留旧页 [[1]](https://www.usenix.org/legacy/events/fast08/tech/full_papers/bairavasundaram/bairavasundaram.pdf) [[3]](https://www.usenix.org/legacy/events/fast10/tech/full_papers/zhang.pdf)。此外，无 ECC 内存路径或故障 CPU 核心也会在计算校验和之前篡改内存页 [[13]](https://dl.acm.org/doi/10.1145/3458336.3465297)。
 
 ### 1.2 大容量阵列全盘扫描的泊松算术：48 TB 重建为何 97.85% 必遇坏扇区
 
-部分桌面级 SATA 盘规格书标示不可恢复读错误上限为每 $`10^{14}`$ 比特 1 次（记作 BER $`10^{-14}`$），Seagate Exos 这类近线企业盘（SATA 与 SAS 版相同）标示每 $`10^{15}`$ 比特 1 个扇区 [[26]](https://www.seagate.com/www-content/datasheets/pdfs/3-5-barracudaDS1900-11-1806US-en_US.pdf) [[27]](https://www.seagate.com/content/dam/seagate/migrated-assets/www-content/datasheets/pdfs/exos-x18-channel-DS2045-4-2106US-en_US.pdf)。两者都是厂商规格上限（Max），不是实测平均值，下面的泊松算术给出的是按规格上限推算的最坏情形。记全量顺序扫描的十进制数据量为 $`C_{\text{TB}}`$（1 TB = $`8 \times 10^{12}`$ 比特），误码率为 $`10^{-k}`$，则泊松分布下期望 URE 次数 $`\lambda`$ 与至少撞上 1 次 URE 的概率（对应 `tools/arith.py bitrot`）为：
+部分桌面级 SATA 盘规格书标示不可恢复读错误上限为每 $`10^{14}`$ 比特 1 次（记作 BER $`10^{-14}`$），Seagate Exos 这类近线企业盘（SATA 与 SAS 版相同）标示每 $`10^{15}`$ 比特 1 个扇区 [[15]](https://www.seagate.com/www-content/datasheets/pdfs/3-5-barracudaDS1900-11-1806US-en_US.pdf) [[16]](https://www.seagate.com/content/dam/seagate/migrated-assets/www-content/datasheets/pdfs/exos-x18-channel-DS2045-4-2106US-en_US.pdf)。两者都是厂商规格上限（Max），不是实测平均值，下面的泊松算术给出的是按规格上限推算的最坏情形。记全量顺序扫描的十进制数据量为 $`C_{\text{TB}}`$（1 TB = $`8 \times 10^{12}`$ 比特），误码率为 $`10^{-k}`$，则泊松分布下期望 URE 次数 $`\lambda`$ 与至少撞上 1 次 URE 的概率（对应 `tools/arith.py bitrot`）为：
 
 $$N_{\text{bits}} = 8 \times 10^{12} \cdot C_{\text{TB}}, \qquad \lambda = N_{\text{bits}} \times 10^{-k}, \qquad P(\text{URE} \ge 1) = 1 - e^{-\lambda}$$
 
@@ -67,9 +67,9 @@ NVMe 10^-15 | 96 TB -> expected UREs 0.768, P(>=1 URE) 53.61%
 
 主流引擎与文件系统在三个层次部署端到端校验：
 
-1. **InnoDB 页头页尾 LSN + 硬件 `CRC32C`**：16 KiB 页头与 `8 B` 页尾同时记录 LSN 以识别撕裂写。MySQL 8.0 默认 `innodb_checksum_algorithm = crc32`，写脏页时计算、读盘时校验；离线备份包也可用 `innochecksum` 逐页扫描文件完整性 [[25]](https://dev.mysql.com/doc/refman/8.0/en/innodb-parameters.html)。
-2. **PostgreSQL `data_checksums`、`pg_verifybackup` 与 `amcheck`**：8 KiB 页头 `pd_checksum` 存 SIMD 加速 `16-bit` FNV-1a 校验和。存量库可在维护窗用 `pg_checksums --enable` 开启，切勿常开 `zero_damaged_pages = on` 抹空坏页 [[5]](https://www.postgresql.org/docs/17/checksums.html)。PostgreSQL 13+ 的 `pg_basebackup` 默认生成 `backup_manifest`，记录逐文件校验和（默认 `CRC32C`，可换 `--manifest-checksums=SHA256`）与 WAL 起止区间，供 `pg_verifybackup` 离线核验 [[24]](https://www.postgresql.org/docs/17/app-pgbasebackup.html)。配合 `amcheck` 扩展 `bt_index_parent_check()`（加 `ShareLock`，期间挡写）核验 B+Tree 左右链表有序性与父子键边界，可捕获内存踩踏或 glibc 排序规则升级导致的逻辑索引错乱 [[23]](https://www.postgresql.org/docs/17/amcheck.html)。
-3. **RocksDB 三级校验交接（Checksum Handoff）**：SSTable 块启用 `kXXH3` / `kCRC32c`，文件级开启 `Full File Checksum` 防备份传输损坏。写入路径可设 `WriteOptions::protection_bytes_per_key = 8`（默认 0 关闭，目前仅支持 0 和 8），为每条 KV 附带 `8 B` 保护信息，在写入批次进入 MemTable 的路径上拦截 CPU 与内存位翻转 [[7]](https://github.com/facebook/rocksdb/wiki/Full-File-Checksum-and-Checksum-Handoff) [[8]](https://dl.acm.org/doi/10.1145/3458336.3465297)。
+1. **InnoDB 页头页尾 LSN + 硬件 `CRC32C`**：16 KiB 页头与 `8 B` 页尾同时记录 LSN 以识别撕裂写。MySQL 8.0 默认 `innodb_checksum_algorithm = crc32`，写脏页时计算、读盘时校验；离线备份包也可用 `innochecksum` 逐页扫描文件完整性 [[17]](https://dev.mysql.com/doc/refman/8.0/en/innodb-parameters.html)。
+2. **PostgreSQL `data_checksums`、`pg_verifybackup` 与 `amcheck`**：8 KiB 页头 `pd_checksum` 存 SIMD 加速 `16-bit` FNV-1a 校验和。存量库可在维护窗用 `pg_checksums --enable` 开启，切勿常开 `zero_damaged_pages = on` 抹空坏页 [[18]](https://www.postgresql.org/docs/17/checksums.html)。PostgreSQL 13+ 的 `pg_basebackup` 默认生成 `backup_manifest`，记录逐文件校验和（默认 `CRC32C`，可换 `--manifest-checksums=SHA256`）与 WAL 起止区间，供 `pg_verifybackup` 离线核验 [[19]](https://www.postgresql.org/docs/17/app-pgbasebackup.html)。配合 `amcheck` 扩展 `bt_index_parent_check()`（加 `ShareLock`，期间挡写）核验 B+Tree 左右链表有序性与父子键边界，可捕获内存踩踏或 glibc 排序规则升级导致的逻辑索引错乱 [[20]](https://www.postgresql.org/docs/17/amcheck.html)。
+3. **RocksDB 三级校验交接（Checksum Handoff）**：SSTable 块启用 `kXXH3` / `kCRC32c`，文件级开启 `Full File Checksum` 防备份传输损坏。写入路径可设 `WriteOptions::protection_bytes_per_key = 8`（默认 0 关闭，目前仅支持 0 和 8），为每条 KV 附带 `8 B` 保护信息，在写入批次进入 MemTable 的路径上拦截 CPU 与内存位翻转 [[21]](https://github.com/facebook/rocksdb/wiki/Full-File-Checksum-and-Checksum-Handoff) [[13]](https://dl.acm.org/doi/10.1145/3458336.3465297)。
 
 但页内自校验（Self-verifying Block）把校验码与数据存在同一物理页内，原理上无法识破固件丢失写 [[3]](https://www.usenix.org/legacy/events/fast10/tech/full_papers/zhang.pdf)：
 
@@ -97,22 +97,22 @@ zpool scrub tank_pgdata && zpool status -v tank_pgdata
 
 1. **恢复吞吐仅 30–80 MiB/s**：回灌必须重走 SQL 解析与全部二级索引 B+Tree 随机分裂维护（见 [DATA-01](./01-btree-lsm-wal.md)），2048 GiB 实例恢复动辄耗费 7–20 小时。
 2. **长快照阻塞 MVCC 回收与 MDL 冲突**：数小时导出钉住全局最早活跃快照，阻塞 Purge / Vacuum 并引发多倍表膨胀（见 [DATA-02](./02-mvcc-locks-isolation.md) 与 [DATA-03](./03-compaction-gc-stall.md)）。若同时遭遇并发 `ALTER TABLE`，还会触发 MDL 锁等待链（见 [DATA-11](./11-sharding-online-ddl.md)）。
-3. **版本失配让备份静默失败**：GitLab.com 的定时任务在应用服务器上用 9.2 版 `pg_dump` 导出 9.6 的库，`pg_dump` 报错退出，告警邮件又被收件方拒收，直到出事才发现 S3 桶里没有备份 [[21]](https://about.gitlab.com/blog/postmortem-of-database-outage-of-january-31/)。同类管道 `pg_dump prod | gzip > out.sql.gz` 不加 `set -o pipefail` 时，脚本退出码只取 `gzip` 的 0，只留下几十字节的空压缩包。
+3. **版本失配让备份静默失败**：GitLab.com 的定时任务在应用服务器上用 9.2 版 `pg_dump` 导出 9.6 的库，`pg_dump` 报错退出，告警邮件又被收件方拒收，直到出事才发现 S3 桶里没有备份 [[22]](https://about.gitlab.com/blog/postmortem-of-database-outage-of-january-31/)。同类管道 `pg_dump prod | gzip > out.sql.gz` 不加 `set -o pipefail` 时，脚本退出码只取 `gzip` 的 0，只留下几十字节的空压缩包。
 
 ### 2.2 物理热备（XtraBackup 8.0 / `pgBackRest` / `WAL-G`）的模糊拷贝约定
 
-`100 GiB – 10 TiB` 核心库标准方案是物理热备 + 连续日志归档 [[9]](https://docs.percona.com/percona-xtrabackup/8.0/how-xtrabackup-works.html) [[10]](https://pgbackrest.org/user-guide.html) [[13]](https://github.com/wal-g/wal-g)。物理热备直接并行流式读写原始数据页，恢复吞吐达 500–2000 MiB/s。在线拷贝期间前台持续刷脏，拷出的物理文件呈前后不一致的“模糊状态（Fuzzy Copy）”，其字节级一致性由引擎自身的 ARIES 崩溃前滚约定保证：
+`100 GiB – 10 TiB` 核心库标准方案是物理热备 + 连续日志归档 [[5]](https://docs.percona.com/percona-xtrabackup/8.0/how-xtrabackup-works.html) [[6]](https://pgbackrest.org/user-guide.html) [[23]](https://github.com/wal-g/wal-g)。物理热备直接并行流式读写原始数据页，恢复吞吐达 500–2000 MiB/s。在线拷贝期间前台持续刷脏，拷出的物理文件呈前后不一致的“模糊状态（Fuzzy Copy）”，其字节级一致性由引擎自身的 ARIES 崩溃前滚约定保证：
 
-- **Percona XtraBackup 8.0** [[9]](https://docs.percona.com/percona-xtrabackup/8.0/how-xtrabackup-works.html)：`--backup` 启动时记录 `from_lsn` 并拉起后台线程实时跟读新增 Redo Log，主线程并行拷贝 `.ibd` 文件。实例只有 InnoDB 表时，直接从 `performance_schema.log_status` 取一致的 Binlog 坐标与 `to_lsn`，不加备份锁也不用 `FLUSH TABLES WITH READ LOCK`。含 MyISAM 等非 InnoDB 表时，才在拷完 InnoDB 后加 `LOCK INSTANCE FOR BACKUP` 拷贝它们；带 `--slave-info` 时 MySQL 8.0 仍需 `FLUSH TABLES WITH READ LOCK`。随后 `--prepare` 阶段重放 `from_lsn -> to_lsn` Redo 将模糊页前滚补齐，并回滚未提交事务。
-- **PostgreSQL `pgBackRest` / `WAL-G`** [[10]](https://pgbackrest.org/user-guide.html) [[11]](https://www.postgresql.org/docs/17/continuous-archiving.html)：`pg_backup_start()` 触发检查点钉住起始 LSN，并靠 `full_page_writes = on` 免疫拷贝期撕裂写。`pg_backup_stop()` 返回 `backup_label` 内容，由备份工具写入备份根目录；恢复时重放归档 WAL 跨过结束位点即可对外服务。同时要防 `archive_command` 反噬主库：归档目标故障返回非零码时，PG 会拒绝回收旧 WAL，数小时即可写满 `pg_wal` 致主库 `PANIC` 停机。应监控 `pg_stat_archiver.failed_count` 并配置 `pgBackRest --archive-async` 队列上限 [[10]](https://pgbackrest.org/user-guide.html)。
+- **Percona XtraBackup 8.0** [[5]](https://docs.percona.com/percona-xtrabackup/8.0/how-xtrabackup-works.html)：`--backup` 启动时记录 `from_lsn` 并拉起后台线程实时跟读新增 Redo Log，主线程并行拷贝 `.ibd` 文件。实例只有 InnoDB 表时，直接从 `performance_schema.log_status` 取一致的 Binlog 坐标与 `to_lsn`，不加备份锁也不用 `FLUSH TABLES WITH READ LOCK`。含 MyISAM 等非 InnoDB 表时，才在拷完 InnoDB 后加 `LOCK INSTANCE FOR BACKUP` 拷贝它们；带 `--slave-info` 时 MySQL 8.0 仍需 `FLUSH TABLES WITH READ LOCK`。随后 `--prepare` 阶段重放 `from_lsn -> to_lsn` Redo 将模糊页前滚补齐，并回滚未提交事务。
+- **PostgreSQL `pgBackRest` / `WAL-G`** [[6]](https://pgbackrest.org/user-guide.html) [[8]](https://www.postgresql.org/docs/17/continuous-archiving.html)：`pg_backup_start()` 触发检查点钉住起始 LSN，并靠 `full_page_writes = on` 免疫拷贝期撕裂写。`pg_backup_stop()` 返回 `backup_label` 内容，由备份工具写入备份根目录；恢复时重放归档 WAL 跨过结束位点即可对外服务。同时要防 `archive_command` 反噬主库：归档目标故障返回非零码时，PG 会拒绝回收旧 WAL，数小时即可写满 `pg_wal` 致主库 `PANIC` 停机。应监控 `pg_stat_archiver.failed_count` 并配置 `pgBackRest --archive-async` 队列上限 [[6]](https://pgbackrest.org/user-guide.html)。
 
 ### 2.3 存储卷写时拷贝快照（EBS / ZFS Snapshot）与云盘懒加载冷读毛刺
 
-`10 TiB+` 超大库宜采用块存储 CoW 快照（AWS EBS / ZFS Snapshot）叠连续 WAL，实现零引擎遍历与秒级挂载 [[12]](https://docs.aws.amazon.com/ebs/latest/userguide/initalize-volume.html)。
+`10 TiB+` 超大库宜采用块存储 CoW 快照（AWS EBS / ZFS Snapshot）叠连续 WAL，实现零引擎遍历与秒级挂载 [[7]](https://docs.aws.amazon.com/ebs/latest/userguide/initalize-volume.html)。
 
 ![TB 级实例须用物理热备加连续日志，逻辑导出回灌过慢](assets/05-corruption-backup-pitr/fig-04.svg)
 
-但云盘快照存在懒加载（Lazy Loading）冷读毛刺 [[12]](https://docs.aws.amazon.com/ebs/latest/userguide/initalize-volume.html)。从 S3 快照秒级新建的 EBS 卷挂载时物理块尚未水合（Unhydrated），首次读到的块须先从 S3 拉取，初始化期间 I/O 延迟升高、性能下降；AWS 明确指出 Provisioned IOPS SSD 卷此时可能跌到预期性能的 50% 以下。切流前应对基线快照启用 Fast Snapshot Restore（FSR），或挂载后立即用 `fio` 多队列顺序通读全盘水合：
+但云盘快照存在懒加载（Lazy Loading）冷读毛刺 [[7]](https://docs.aws.amazon.com/ebs/latest/userguide/initalize-volume.html)。从 S3 快照秒级新建的 EBS 卷挂载时物理块尚未水合（Unhydrated），首次读到的块须先从 S3 拉取，初始化期间 I/O 延迟升高、性能下降；AWS 明确指出 Provisioned IOPS SSD 卷此时可能跌到预期性能的 50% 以下。切流前应对基线快照启用 Fast Snapshot Restore（FSR），或挂载后立即用 `fio` 多队列顺序通读全盘水合：
 
 ```bash
 sudo fio --filename=/dev/nvme1n1 --rw=read --bs=128k \
@@ -148,10 +148,10 @@ restore 4096 s + replay 8192 s + catch-up 12288 s = RTO 409.6 min
 
 ### 3.2 为什么冷启动的 WAL 回放可能只有 16 MiB/s（算例假设值）：冷缓冲池缺页与 `recovery_prefetch`
 
-新拉起的恢复实例 `shared_buffers` 全空，单线程 `startup` 恢复进程按 LSN 顺序重放时，每触碰一个未缓存 8 KiB 页就触发 `IODEPTH = 1` 的同步随机读阻塞（120 μs 延迟下每秒仅约 8,300 次缺页）。叠加串行 `restore_command` 逐段拉取 16 MiB WAL 的 HTTP 空泡，吞吐受限在 10–20 MiB/s。提速需打通三项开关 [[10]](https://pgbackrest.org/user-guide.html) [[11]](https://www.postgresql.org/docs/17/continuous-archiving.html) [[14]](https://www.postgresql.org/docs/17/runtime-config-wal.html)：
+新拉起的恢复实例 `shared_buffers` 全空，单线程 `startup` 恢复进程按 LSN 顺序重放时，每触碰一个未缓存 8 KiB 页就触发 `IODEPTH = 1` 的同步随机读阻塞（120 μs 延迟下每秒仅约 8,300 次缺页）。叠加串行 `restore_command` 逐段拉取 16 MiB WAL 的 HTTP 空泡，吞吐受限在 10–20 MiB/s。提速需打通三项开关 [[6]](https://pgbackrest.org/user-guide.html) [[8]](https://www.postgresql.org/docs/17/continuous-archiving.html) [[9]](https://www.postgresql.org/docs/17/runtime-config-wal.html)：
 
-- **确认并调大恢复预取（PostgreSQL 15+ `recovery_prefetch`）** [[14]](https://www.postgresql.org/docs/17/runtime-config-wal.html)：`recovery_prefetch` 默认 `try`，在提供 `posix_fadvise` 的系统（如 Linux）上已启用。显式设 `recovery_prefetch = on`，把 `wal_decode_buffer_size`（默认 `512kB`）调到 `'512MB'`、`maintenance_io_concurrency` 调到 128，提前解码更远的 WAL 块号并批量异步预读，将 NVMe 队列深度拉满至 64–128。
-- **多进程异步预拉取归档段与增量块校验恢复** [[10]](https://pgbackrest.org/user-guide.html) [[13]](https://github.com/wal-g/wal-g)：启用 `pgBackRest` `--archive-async --process-max=8`（或 `WALG_DOWNLOAD_CONCURRENCY=8`）提前把数十个 WAL 段并发缓存至本地磁盘。对已有旧数据目录的故障节点重搭时叠加 `pgbackrest restore --delta`，通过逐文件 SHA-1 哈希与备份清单比对，只重拉哈希不符的文件，省去数 TiB 静态冷表的重复传输与 NVMe 擦写。
+- **确认并调大恢复预取（PostgreSQL 15+ `recovery_prefetch`）** [[9]](https://www.postgresql.org/docs/17/runtime-config-wal.html)：`recovery_prefetch` 默认 `try`，在提供 `posix_fadvise` 的系统（如 Linux）上已启用。显式设 `recovery_prefetch = on`，把 `wal_decode_buffer_size`（默认 `512kB`）调到 `'512MB'`、`maintenance_io_concurrency` 调到 128，提前解码更远的 WAL 块号并批量异步预读，将 NVMe 队列深度拉满至 64–128。
+- **多进程异步预拉取归档段与增量块校验恢复** [[6]](https://pgbackrest.org/user-guide.html) [[23]](https://github.com/wal-g/wal-g)：启用 `pgBackRest` `--archive-async --process-max=8`（或 `WALG_DOWNLOAD_CONCURRENCY=8`）提前把数十个 WAL 段并发缓存至本地磁盘。对已有旧数据目录的故障节点重搭时叠加 `pgbackrest restore --delta`，通过逐文件 SHA-1 哈希与备份清单比对，只重拉哈希不符的文件，省去数 TiB 静态冷表的重复传输与 NVMe 擦写。
 - **拉大恢复期检查点间隔**：临时设 `max_wal_size = '64GB'`、`checkpoint_timeout = '30min'` 减少刷脏争抢；MySQL 追赶场景同步开启 `replica_parallel_workers = 16` 与 `WRITESET`。
 
 ```ini
@@ -171,11 +171,11 @@ recovery_target_action = 'promote'
 
 同城 HA 从库在 < 10 ms 内就会同步执行主库误敲的 `DROP TABLE orders`（见 [DATA-10](./10-mysql-pg-replication-ha.md)）。要把单表误删从整库 117.0 min PITR 降为分钟级恢复，需预置两道防线：
 
-1. **延迟复制备库（Delayed Replica）** [[15]](https://dev.mysql.com/doc/refman/8.0/en/replication-delayed.html)：配置 MySQL `SOURCE_DELAY = 3600`（或 PG `recovery_min_apply_delay = '3600s'`）。I/O 线程实时收齐 Relay Log 保证零 RPO，SQL 线程滞后 3600 s。
+1. **延迟复制备库（Delayed Replica）** [[10]](https://dev.mysql.com/doc/refman/8.0/en/replication-delayed.html)：配置 MySQL `SOURCE_DELAY = 3600`（或 PG `recovery_min_apply_delay = '3600s'`）。I/O 线程实时收齐 Relay Log 保证零 RPO，SQL 线程滞后 3600 s。
 
 ![延迟备库卡住 3600 秒时间窗，把整库恢复缩短为精准截停](assets/05-corruption-backup-pitr/fig-06.svg)
 
-如上图所示：`t=0 s` 主库误敲 `DROP TABLE orders`（`GTID :900`），同城 HA 从库 10 ms 内同步删表。`t=180 s` 告警触发，DBA 在延迟备库执行 `STOP REPLICA SQL_THREAD`，保住剩余 3420 s 缓冲窗与完好 `orders` 表。随后执行 `START REPLICA UNTIL SQL_BEFORE_GTIDS='...:900'` 追齐至前置事务 `:899` 停机 [[15]](https://dev.mysql.com/doc/refman/8.0/en/replication-delayed.html)。PostgreSQL 同理通过 `pg_waldump` 定位误删事务号后，设 `recovery_target_xid` 与 `recovery_target_inclusive = false`，恰好停在破坏事务提交前夕 [[11]](https://www.postgresql.org/docs/17/continuous-archiving.html)。最后通过 InnoDB 可传输表空间执行 `FLUSH TABLES orders FOR EXPORT` 与 `IMPORT TABLESPACE`，在数分钟内物理回灌主库 [[16]](https://dev.mysql.com/doc/refman/8.0/en/innodb-table-import.html)：
+如上图所示：`t=0 s` 主库误敲 `DROP TABLE orders`（`GTID :900`），同城 HA 从库 10 ms 内同步删表。`t=180 s` 告警触发，DBA 在延迟备库执行 `STOP REPLICA SQL_THREAD`，保住剩余 3420 s 缓冲窗与完好 `orders` 表。随后执行 `START REPLICA UNTIL SQL_BEFORE_GTIDS='...:900'` 追齐至前置事务 `:899` 停机 [[10]](https://dev.mysql.com/doc/refman/8.0/en/replication-delayed.html)。PostgreSQL 同理通过 `pg_waldump` 定位误删事务号后，设 `recovery_target_xid` 与 `recovery_target_inclusive = false`，恰好停在破坏事务提交前夕 [[8]](https://www.postgresql.org/docs/17/continuous-archiving.html)。最后通过 InnoDB 可传输表空间执行 `FLUSH TABLES orders FOR EXPORT` 与 `IMPORT TABLESPACE`，在数分钟内物理回灌主库 [[24]](https://dev.mysql.com/doc/refman/8.0/en/innodb-table-import.html)：
 
 ```sql
 STOP REPLICA SQL_THREAD;
@@ -185,27 +185,27 @@ FLUSH TABLES prod.orders FOR EXPORT; -- 拷贝 orders.ibd/.cfg 回主库 IMPORT 
 UNLOCK TABLES;
 ```
 
-2. **ROW Binlog 逆向闪回（Flashback）** [[17]](https://mariadb.com/docs/server/server-management/server-monitoring-logs/binary-log/flashback)：针对无 DDL 的误 `DELETE`/`UPDATE`，在开启 `binlog_format = ROW` 与 `binlog_row_image = FULL` 下，可用 `mariadb-binlog --flashback` 或 `binlog2sql` 逆序排列事件。工具会翻转 `Delete_rows` ↔ `Write_rows`、互换 `Update_rows` 前后镜像，实现秒级补偿。注意物理边界：`DROP TABLE` 与 `TRUNCATE TABLE` 在 Binlog 中仅记录一条元数据语句而不写逐行前镜像，无法走日志逆向闪回，只能依赖延迟备库截停或物理 PITR。PostgreSQL 无原生逻辑逆向日志，误删第一秒应执行 `ALTER TABLE public.orders SET (autovacuum_enabled = false);` 暂停单表 Vacuum，防止后台清理擦除尚未物理回收的旧堆元组。
+2. **ROW Binlog 逆向闪回（Flashback）** [[25]](https://mariadb.com/docs/server/server-management/server-monitoring-logs/binary-log/flashback)：针对无 DDL 的误 `DELETE`/`UPDATE`，在开启 `binlog_format = ROW` 与 `binlog_row_image = FULL` 下，可用 `mariadb-binlog --flashback` 或 `binlog2sql` 逆序排列事件。工具会翻转 `Delete_rows` ↔ `Write_rows`、互换 `Update_rows` 前后镜像，实现秒级补偿。注意物理边界：`DROP TABLE` 与 `TRUNCATE TABLE` 在 Binlog 中仅记录一条元数据语句而不写逐行前镜像，无法走日志逆向闪回，只能依赖延迟备库截停或物理 PITR。PostgreSQL 无原生逻辑逆向日志，误删第一秒应执行 `ALTER TABLE public.orders SET (autovacuum_enabled = false);` 暂停单表 Vacuum，防止后台清理擦除尚未物理回收的旧堆元组。
 
 ## 第 4 章 · 防勒索不可变备份架构与自动化恢复演练
 
 ### 4.1 跨账号隔离、WORM 合规锁与独立 KMS：切断生产凭证连环删备路径
 
-若生产主机或云账号管理员凭证泄露且对备份桶拥有删除权限，攻击者或故障清理脚本会一并清空生产库与历史备份。参照 NIST SP 800-209 [[20]](https://doi.org/10.6028/NIST.SP.800-209) 与云存储安全规范 [[18]](https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html) [[19]](https://docs.aws.amazon.com/aws-backup/latest/devguide/vault-lock.html)，核心库应落地五步防毁架构：
+若生产主机或云账号管理员凭证泄露且对备份桶拥有删除权限，攻击者或故障清理脚本会一并清空生产库与历史备份。参照 NIST SP 800-209 [[12]](https://doi.org/10.6028/NIST.SP.800-209) 与云存储安全规范 [[11]](https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html) [[26]](https://docs.aws.amazon.com/aws-backup/latest/devguide/vault-lock.html)，核心库应落地五步防毁架构：
 
 ![跨账号拉取加 WORM 合规锁切断生产凭证连环毁备路径](assets/05-corruption-backup-pitr/fig-07.svg)
 
 1. **生产加密归档**：流式上传并设 `archive_timeout = 60s`，控住 `RPO <= 60 s`。
 2. **跨号单向投递**：归档至独立备份云账号，生产角色不配置 `s3:DeleteObject` 与版本删除权限。
-3. **WORM 合规锁死**：开启 S3 Object Lock `Compliance` 合规模式（或 AWS Backup Vault Lock）锁死保留期 30 天。区别于管理员可绕过的 `Governance` 模式，`Compliance` 锁期内即便 Root 账号也不可删除或缩短保留期 [[18]](https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html) [[19]](https://docs.aws.amazon.com/aws-backup/latest/devguide/vault-lock.html)。
-4. **独立 KMS 密钥**：使用备份账号独立托管的 KMS CMK 加密，阻断生产密钥被吊销或计划删除引发的加密勒索连带受波及 [[20]](https://doi.org/10.6028/NIST.SP.800-209)。
-5. **周级沙箱演练**：每周自动拉起隔离沙箱实测端到端 RTO 并跑全表行数 100% 校验。核对项包括：归档体积无 `0 B` 突变与 WAL 零断档、实测恢复耗时低于 117.0 min 预算红线、离线 `pg_checksums --check` 加在线 `amcheck` 零坏块 [[5]](https://www.postgresql.org/docs/17/checksums.html) [[23]](https://www.postgresql.org/docs/17/amcheck.html)，以及业务高水位时间戳偏差 `<= 60 s`。
+3. **WORM 合规锁死**：开启 S3 Object Lock `Compliance` 合规模式（或 AWS Backup Vault Lock）锁死保留期 30 天。区别于管理员可绕过的 `Governance` 模式，`Compliance` 锁期内即便 Root 账号也不可删除或缩短保留期 [[11]](https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html) [[26]](https://docs.aws.amazon.com/aws-backup/latest/devguide/vault-lock.html)。
+4. **独立 KMS 密钥**：使用备份账号独立托管的 KMS CMK 加密，阻断生产密钥被吊销或计划删除引发的加密勒索连带受波及 [[12]](https://doi.org/10.6028/NIST.SP.800-209)。
+5. **周级沙箱演练**：每周自动拉起隔离沙箱实测端到端 RTO 并跑全表行数 100% 校验。核对项包括：归档体积无 `0 B` 突变与 WAL 零断档、实测恢复耗时低于 117.0 min 预算红线、离线 `pg_checksums --check` 加在线 `amcheck` 零坏块 [[18]](https://www.postgresql.org/docs/17/checksums.html) [[20]](https://www.postgresql.org/docs/17/amcheck.html)，以及业务高水位时间戳偏差 `<= 60 s`。
 
 ## 第 5 章 · 两起数据损毁与恢复故障复盘
 
 ### 5.1 【公开事故】GitLab 2017 年 1 月 31 日删库事故：五道备份机制无一可用，只能退回六小时前的快照
 
-2017 年 1 月 31 日 GitLab.com 公开复盘展示了未经自动恢复演练的五路冗余在出事时无一可用、最终只能退回 6 h 前快照 [[21]](https://about.gitlab.com/blog/postmortem-of-database-outage-of-january-31/)：
+2017 年 1 月 31 日 GitLab.com 公开复盘展示了未经自动恢复演练的五路冗余在出事时无一可用、最终只能退回 6 h 前快照 [[22]](https://about.gitlab.com/blog/postmortem-of-database-outage-of-january-31/)：
 
 ![GitLab 2017 删库事故中五道备份机制无一可用，只能退回六小时前的快照](assets/05-corruption-backup-pitr/fig-08.svg)
 
@@ -213,11 +213,11 @@ UNLOCK TABLES;
 - **`22:00 UTC`**：垃圾账号写入撑高负载，主库已删掉从库还需要的 WAL 段，从库 `db2` 落后约 4 GB 断链停摆（`21:00 UTC` 是数据库写入卡死）；
 - **`23:27 UTC`**：工程师重搭 `db2` 失败后欲清空目录，误在生产主库 `db1` 上删除数据目录，一两秒后发现并终止时约 300 GB 数据仅剩约 4.5 GB；
 - **删库之后**：排查发现五路备份全部不可用：`pg_dump` 因客户端 9.2 与服务端 9.6 版本失配报错退出、只留下几字节的文件（告警邮件因 DMARC 拒收），异地 `S3` 为空桶，Azure 磁盘快照没给数据库服务器开启，`db2` 已被清空；
-- **`次日 18:14`**：靠 6 h 前测试快照历经约 18 h 停机拉起恢复，丢失约 5000 个项目与部分 Issue 变更 [[21]](https://about.gitlab.com/blog/postmortem-of-database-outage-of-january-31/)。
+- **`次日 18:14`**：靠 6 h 前测试快照历经约 18 h 停机拉起恢复，丢失约 5000 个项目与部分 Issue 变更 [[22]](https://about.gitlab.com/blog/postmortem-of-database-outage-of-january-31/)。
 
 ### 5.2 【公开事故】Atlassian 2022 年 4 月多租户误删与存储车队静默损坏教训
 
-2022 年 4 月 5 日，Atlassian 删除已并入 Jira Service Management 的旧版 Insight 应用时，脚本里填的是整个站点的 ID 而不是应用 ID。`07:38`–`08:01 UTC` 间误删 883 个站点（775 家客户，事发时初估约 400 家）[[22]](https://www.atlassian.com/blog/announcements/post-incident-review-april-2022-outage)。数据库虽有保留 30 天、支持时间点恢复的备份，但每个数据存储混放了多个客户的数据，被删部分与仍在服务其他客户的数据共存，无法整库回滚，只能从备份中逐块抽取回灌。当时只具备单站点恢复能力，第一套恢复流程约 70 步且须把旧站点标识重新映射到新的 `cloudId`，部分客户停摆最长 14 天 [[22]](https://www.atlassian.com/blog/announcements/post-incident-review-april-2022-outage)（分片与多租户隔离见 [DATA-11](./11-sharding-online-ddl.md)）。同时，FAST 2008 存储栈实证记录了大量潜伏校验和失配 [[1]](https://www.usenix.org/legacy/events/fast08/tech/full_papers/bairavasundaram/bairavasundaram.pdf)，RocksDB 也提供整文件校验和防备份传输损坏 [[7]](https://github.com/facebook/rocksdb/wiki/Full-File-Checksum-and-Checksum-Handoff)。由此可见：若不开启引擎页校验与备份整文件校验，损坏页可能一直潜伏到超出 30 天这类保留窗，届时干净的旧备份已被轮转淘汰。
+2022 年 4 月 5 日，Atlassian 删除已并入 Jira Service Management 的旧版 Insight 应用时，脚本里填的是整个站点的 ID 而不是应用 ID。`07:38`–`08:01 UTC` 间误删 883 个站点（775 家客户，事发时初估约 400 家）[[27]](https://www.atlassian.com/blog/announcements/post-incident-review-april-2022-outage)。数据库虽有保留 30 天、支持时间点恢复的备份，但每个数据存储混放了多个客户的数据，被删部分与仍在服务其他客户的数据共存，无法整库回滚，只能从备份中逐块抽取回灌。当时只具备单站点恢复能力，第一套恢复流程约 70 步且须把旧站点标识重新映射到新的 `cloudId`，部分客户停摆最长 14 天 [[27]](https://www.atlassian.com/blog/announcements/post-incident-review-april-2022-outage)（分片与多租户隔离见 [DATA-11](./11-sharding-online-ddl.md)）。同时，FAST 2008 存储栈实证记录了大量潜伏校验和失配 [[1]](https://www.usenix.org/legacy/events/fast08/tech/full_papers/bairavasundaram/bairavasundaram.pdf)，RocksDB 也提供整文件校验和防备份传输损坏 [[21]](https://github.com/facebook/rocksdb/wiki/Full-File-Checksum-and-Checksum-Handoff)。由此可见：若不开启引擎页校验与备份整文件校验，损坏页可能一直潜伏到超出 30 天这类保留窗，届时干净的旧备份已被轮转淘汰。
 
 ## 第 6 章 · Runbook：静默损坏、逻辑误删与整库 PITR 12 步应急清单
 
@@ -258,51 +258,51 @@ UNLOCK TABLES;
 
 [4] OpenZFS Project. OpenZFS Documentation: Checksums (2024) [https://openzfs.github.io/openzfs-docs/Basic%20Concepts/Checksums.html](https://openzfs.github.io/openzfs-docs/Basic%20Concepts/Checksums.html)
 
-[5] PostgreSQL Global Development Group. PostgreSQL 17 Documentation: Data Checksums (2024) [https://www.postgresql.org/docs/17/checksums.html](https://www.postgresql.org/docs/17/checksums.html)
+[5] Percona LLC. Percona XtraBackup 8.0 Documentation: How Percona XtraBackup Works (2024) [https://docs.percona.com/percona-xtrabackup/8.0/how-xtrabackup-works.html](https://docs.percona.com/percona-xtrabackup/8.0/how-xtrabackup-works.html)
 
-[6] Oracle Corporation. MySQL 8.0 Reference Manual: InnoDB Disk I/O (2024) [https://dev.mysql.com/doc/refman/8.0/en/innodb-disk-io.html](https://dev.mysql.com/doc/refman/8.0/en/innodb-disk-io.html)
+[6] pgBackRest Project. pgBackRest User Guide (2024) [https://pgbackrest.org/user-guide.html](https://pgbackrest.org/user-guide.html)
 
-[7] Meta RocksDB Team. RocksDB Wiki: Full File Checksum and Checksum Handoff (2024) [https://github.com/facebook/rocksdb/wiki/Full-File-Checksum-and-Checksum-Handoff](https://github.com/facebook/rocksdb/wiki/Full-File-Checksum-and-Checksum-Handoff)
+[7] Amazon Web Services. Amazon EBS User Guide: Initialize Amazon EBS Volumes (2024) [https://docs.aws.amazon.com/ebs/latest/userguide/initalize-volume.html](https://docs.aws.amazon.com/ebs/latest/userguide/initalize-volume.html)
 
-[8] Peter H. Hochschild, Paul Turner, Jeffrey C. Mogul, Rama Govindaraju, Parthasarathy Ranganathan, David E. Culler & Amin Vahdat. Cores That Don't Count (ACM SIGOPS HotOS XVIII, 2021) [https://dl.acm.org/doi/10.1145/3458336.3465297](https://dl.acm.org/doi/10.1145/3458336.3465297)
+[8] PostgreSQL Global Development Group. PostgreSQL 17 Documentation: Continuous Archiving and Point-in-Time Recovery (PITR) (2024) [https://www.postgresql.org/docs/17/continuous-archiving.html](https://www.postgresql.org/docs/17/continuous-archiving.html)
 
-[9] Percona LLC. Percona XtraBackup 8.0 Documentation: How Percona XtraBackup Works (2024) [https://docs.percona.com/percona-xtrabackup/8.0/how-xtrabackup-works.html](https://docs.percona.com/percona-xtrabackup/8.0/how-xtrabackup-works.html)
+[9] PostgreSQL Global Development Group. PostgreSQL 17 Documentation: Write-Ahead Log Configuration (2024) [https://www.postgresql.org/docs/17/runtime-config-wal.html](https://www.postgresql.org/docs/17/runtime-config-wal.html)
 
-[10] pgBackRest Project. pgBackRest User Guide (2024) [https://pgbackrest.org/user-guide.html](https://pgbackrest.org/user-guide.html)
+[10] Oracle Corporation. MySQL 8.0 Reference Manual: Delayed Replication (2024) [https://dev.mysql.com/doc/refman/8.0/en/replication-delayed.html](https://dev.mysql.com/doc/refman/8.0/en/replication-delayed.html)
 
-[11] PostgreSQL Global Development Group. PostgreSQL 17 Documentation: Continuous Archiving and Point-in-Time Recovery (PITR) (2024) [https://www.postgresql.org/docs/17/continuous-archiving.html](https://www.postgresql.org/docs/17/continuous-archiving.html)
+[11] Amazon Web Services. Amazon S3 User Guide: Locking Objects with Object Lock (2024) [https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html](https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html)
 
-[12] Amazon Web Services. Amazon EBS User Guide: Initialize Amazon EBS Volumes (2024) [https://docs.aws.amazon.com/ebs/latest/userguide/initalize-volume.html](https://docs.aws.amazon.com/ebs/latest/userguide/initalize-volume.html)
+[12] Ramaswamy Chandramouli & Doron Pinhas. NIST Special Publication 800-209: Security Guidelines for Storage Infrastructure (NIST, 2020) [https://doi.org/10.6028/NIST.SP.800-209](https://doi.org/10.6028/NIST.SP.800-209)
 
-[13] WAL-G Project. WAL-G Archival and Restoration Tool (2024) [https://github.com/wal-g/wal-g](https://github.com/wal-g/wal-g)
+[13] Peter H. Hochschild, Paul Turner, Jeffrey C. Mogul, Rama Govindaraju, Parthasarathy Ranganathan, David E. Culler & Amin Vahdat. Cores That Don't Count (ACM SIGOPS HotOS XVIII, 2021) [https://dl.acm.org/doi/10.1145/3458336.3465297](https://dl.acm.org/doi/10.1145/3458336.3465297)
 
-[14] PostgreSQL Global Development Group. PostgreSQL 17 Documentation: Write-Ahead Log Configuration (2024) [https://www.postgresql.org/docs/17/runtime-config-wal.html](https://www.postgresql.org/docs/17/runtime-config-wal.html)
+[14] Oracle Corporation. MySQL 8.0 Reference Manual: InnoDB Disk I/O (2024) [https://dev.mysql.com/doc/refman/8.0/en/innodb-disk-io.html](https://dev.mysql.com/doc/refman/8.0/en/innodb-disk-io.html)
 
-[15] Oracle Corporation. MySQL 8.0 Reference Manual: Delayed Replication (2024) [https://dev.mysql.com/doc/refman/8.0/en/replication-delayed.html](https://dev.mysql.com/doc/refman/8.0/en/replication-delayed.html)
+[15] Seagate Technology. BarraCuda 3.5 HDD Data Sheet (DS1900.11, 2018) [https://www.seagate.com/www-content/datasheets/pdfs/3-5-barracudaDS1900-11-1806US-en_US.pdf](https://www.seagate.com/www-content/datasheets/pdfs/3-5-barracudaDS1900-11-1806US-en_US.pdf)
 
-[16] Oracle Corporation. MySQL 8.0 Reference Manual: Copying Tablespaces to Another Instance (2024) [https://dev.mysql.com/doc/refman/8.0/en/innodb-table-import.html](https://dev.mysql.com/doc/refman/8.0/en/innodb-table-import.html)
+[16] Seagate Technology. Exos X18 Data Sheet (DS2045.4, 2021) [https://www.seagate.com/content/dam/seagate/migrated-assets/www-content/datasheets/pdfs/exos-x18-channel-DS2045-4-2106US-en_US.pdf](https://www.seagate.com/content/dam/seagate/migrated-assets/www-content/datasheets/pdfs/exos-x18-channel-DS2045-4-2106US-en_US.pdf)
 
-[17] MariaDB Documentation. Flashback (2024) [https://mariadb.com/docs/server/server-management/server-monitoring-logs/binary-log/flashback](https://mariadb.com/docs/server/server-management/server-monitoring-logs/binary-log/flashback)
+[17] Oracle Corporation. MySQL 8.0 Reference Manual: InnoDB Startup Options and System Variables (2024) [https://dev.mysql.com/doc/refman/8.0/en/innodb-parameters.html](https://dev.mysql.com/doc/refman/8.0/en/innodb-parameters.html)
 
-[18] Amazon Web Services. Amazon S3 User Guide: Locking Objects with Object Lock (2024) [https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html](https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html)
+[18] PostgreSQL Global Development Group. PostgreSQL 17 Documentation: Data Checksums (2024) [https://www.postgresql.org/docs/17/checksums.html](https://www.postgresql.org/docs/17/checksums.html)
 
-[19] Amazon Web Services. AWS Backup Developer Guide: AWS Backup Vault Lock (2024) [https://docs.aws.amazon.com/aws-backup/latest/devguide/vault-lock.html](https://docs.aws.amazon.com/aws-backup/latest/devguide/vault-lock.html)
+[19] PostgreSQL Global Development Group. PostgreSQL 17 Documentation: pg_basebackup (2024) [https://www.postgresql.org/docs/17/app-pgbasebackup.html](https://www.postgresql.org/docs/17/app-pgbasebackup.html)
 
-[20] Ramaswamy Chandramouli & Doron Pinhas. NIST Special Publication 800-209: Security Guidelines for Storage Infrastructure (NIST, 2020) [https://doi.org/10.6028/NIST.SP.800-209](https://doi.org/10.6028/NIST.SP.800-209)
+[20] PostgreSQL Global Development Group. PostgreSQL 17 Documentation: amcheck (2024) [https://www.postgresql.org/docs/17/amcheck.html](https://www.postgresql.org/docs/17/amcheck.html)
 
-[21] GitLab Infrastructure Team. Postmortem of Database Outage of January 31 (GitLab Blog, 2017) [https://about.gitlab.com/blog/postmortem-of-database-outage-of-january-31/](https://about.gitlab.com/blog/postmortem-of-database-outage-of-january-31/)
+[21] Meta RocksDB Team. RocksDB Wiki: Full File Checksum and Checksum Handoff (2024) [https://github.com/facebook/rocksdb/wiki/Full-File-Checksum-and-Checksum-Handoff](https://github.com/facebook/rocksdb/wiki/Full-File-Checksum-and-Checksum-Handoff)
 
-[22] Sri Viswanath. Post-Incident Review on the Atlassian April 2022 Outage (Atlassian Blog, 2022-04-29) [https://www.atlassian.com/blog/announcements/post-incident-review-april-2022-outage](https://www.atlassian.com/blog/announcements/post-incident-review-april-2022-outage)
+[22] GitLab Infrastructure Team. Postmortem of Database Outage of January 31 (GitLab Blog, 2017) [https://about.gitlab.com/blog/postmortem-of-database-outage-of-january-31/](https://about.gitlab.com/blog/postmortem-of-database-outage-of-january-31/)
 
-[23] PostgreSQL Global Development Group. PostgreSQL 17 Documentation: amcheck (2024) [https://www.postgresql.org/docs/17/amcheck.html](https://www.postgresql.org/docs/17/amcheck.html)
+[23] WAL-G Project. WAL-G Archival and Restoration Tool (2024) [https://github.com/wal-g/wal-g](https://github.com/wal-g/wal-g)
 
-[24] PostgreSQL Global Development Group. PostgreSQL 17 Documentation: pg_basebackup (2024) [https://www.postgresql.org/docs/17/app-pgbasebackup.html](https://www.postgresql.org/docs/17/app-pgbasebackup.html)
+[24] Oracle Corporation. MySQL 8.0 Reference Manual: Copying Tablespaces to Another Instance (2024) [https://dev.mysql.com/doc/refman/8.0/en/innodb-table-import.html](https://dev.mysql.com/doc/refman/8.0/en/innodb-table-import.html)
 
-[25] Oracle Corporation. MySQL 8.0 Reference Manual: InnoDB Startup Options and System Variables (2024) [https://dev.mysql.com/doc/refman/8.0/en/innodb-parameters.html](https://dev.mysql.com/doc/refman/8.0/en/innodb-parameters.html)
+[25] MariaDB Documentation. Flashback (2024) [https://mariadb.com/docs/server/server-management/server-monitoring-logs/binary-log/flashback](https://mariadb.com/docs/server/server-management/server-monitoring-logs/binary-log/flashback)
 
-[26] Seagate Technology. BarraCuda 3.5 HDD Data Sheet (DS1900.11, 2018) [https://www.seagate.com/www-content/datasheets/pdfs/3-5-barracudaDS1900-11-1806US-en_US.pdf](https://www.seagate.com/www-content/datasheets/pdfs/3-5-barracudaDS1900-11-1806US-en_US.pdf)
+[26] Amazon Web Services. AWS Backup Developer Guide: AWS Backup Vault Lock (2024) [https://docs.aws.amazon.com/aws-backup/latest/devguide/vault-lock.html](https://docs.aws.amazon.com/aws-backup/latest/devguide/vault-lock.html)
 
-[27] Seagate Technology. Exos X18 Data Sheet (DS2045.4, 2021) [https://www.seagate.com/content/dam/seagate/migrated-assets/www-content/datasheets/pdfs/exos-x18-channel-DS2045-4-2106US-en_US.pdf](https://www.seagate.com/content/dam/seagate/migrated-assets/www-content/datasheets/pdfs/exos-x18-channel-DS2045-4-2106US-en_US.pdf)
+[27] Sri Viswanath. Post-Incident Review on the Atlassian April 2022 Outage (Atlassian Blog, 2022-04-29) [https://www.atlassian.com/blog/announcements/post-incident-review-april-2022-outage](https://www.atlassian.com/blog/announcements/post-incident-review-april-2022-outage)
 
 ---
 

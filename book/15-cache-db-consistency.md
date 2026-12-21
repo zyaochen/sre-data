@@ -4,11 +4,11 @@
 
 ## 核心结论
 
-- **脱离租约令牌或单调版本号，四种朴素应用层读写顺序均无法消除并发脏读窗口**。「双写 DB + 更新缓存」在写写网络乱序下易出旧值覆盖；「先删缓存 → 再更新 DB」因查库回填仅需 1–2 ms 而写库刷盘耗时 8 ms，极易在提交前把旧值回填常驻 3600 s。「先更 DB → 再删缓存」虽将单主竞态压入 < 10 ms 微窗口，但在读写分离与删缓存丢包下仍会漏出脏数据 [[1]](https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala) [[3]](https://dataintensive.net/)。
+- **脱离租约令牌或单调版本号，四种朴素应用层读写顺序均无法消除并发脏读窗口**。「双写 DB + 更新缓存」在写写网络乱序下易出旧值覆盖；「先删缓存 → 再更新 DB」因查库回填仅需 1–2 ms 而写库刷盘耗时 8 ms，极易在提交前把旧值回填常驻 3600 s。「先更 DB → 再删缓存」虽将单主竞态压入 < 10 ms 微窗口，但在读写分离与删缓存丢包下仍会漏出脏数据 [[1]](https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala) [[2]](https://dataintensive.net/)。
 - **固定 `sleep 500 ms` 延迟双删在主从复制抖动面前难以奏效**。单次抖动令从库复制延迟达 830 ms 时，第 540 ms 的二次删除早于从库回放（850 ms），并发读仍会把旧值刷回缓存。大促主库 8000 TPS 突刺 10 min、从库回放 2000 TPS 时，按 `tools/arith.py repl_lag` 复算，洪峰结束时延迟已达 450 s，第 40 min 升到峰值 1800 s，洪峰结束后还需 60.0 min 追平，百毫秒级固定休眠失去作用。
-- **`64-bit` Lease 租约与 10 s 租约节流同时阻断滞后回填与缓存击穿**。Meta Memcache [[1]](https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala) 在 Miss 时签发 `64-bit` 令牌，收到 `delete` 立即作废在途令牌拒写旧值；同时对同键每 10 s 最多签发一枚令牌，其余请求收到 `Hot-Miss` 短暂退避数毫秒后重试，将击穿时数据库峰值查询从 `17k QPS` 压至 `1.3k QPS`。Redis 体系则用数据库单调版本号配合 Lua `CAS`（仅 `new_ver > old_ver` 可写）达到同等防护 [[8]](https://redis.io/docs/latest/develop/interact/programmability/eval-intro/) [[18]](https://web.archive.org/web/20240224233132/https://www.uber.com/blog/how-uber-serves-over-40-million-reads-per-second-using-an-integrated-cache/)。
-- **Binlog CDC 按主键哈希单分区保序失效，实现写路径 0 耦合并收敛于秒级乃至 `p99 < 50 ms` 窗口**。写接口仅提交数据库事务，CDC 捕获 `ROW` 模式 Binlog 按主键 Hash 入同一 Kafka 分区保序失效。遇超时执行 3 次退避重试后转入死信队列（`DLQ`）防止阻塞，并辅以 5 分钟准实时对账或影子读比对清理长尾漂移 [[13]](https://debezium.io/documentation/reference/stable/connectors/mysql.html) [[18]](https://web.archive.org/web/20240224233132/https://www.uber.com/blog/how-uber-serves-over-40-million-reads-per-second-using-an-integrated-cache/)。
-- **命中率跌落 4.5 个百分点（`99.5% → 95.0%`）会给源库制造 10.00x 回源洪峰**。总入口 100,000 QPS 下常态回源仅 500 QPS；无抖动跌至 95.0% 升至 5000 QPS（跌至 90.0% 达 10000 QPS，20.00x），突破 2000 QPS 安全水位。注入 `10%–20%` `TTL` 随机抖动（`5x–10x` 打散回 1400 QPS 或 950 QPS）并配 `Singleflight`，才能守住源库连接池 [[15]](https://pkg.go.dev/golang.org/x/sync/singleflight) [[17]](https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/)。
+- **`64-bit` Lease 租约与 10 s 租约节流同时阻断滞后回填与缓存击穿**。Meta Memcache [[1]](https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala) 在 Miss 时签发 `64-bit` 令牌，收到 `delete` 立即作废在途令牌拒写旧值；同时对同键每 10 s 最多签发一枚令牌，其余请求收到 `Hot-Miss` 短暂退避数毫秒后重试，将击穿时数据库峰值查询从 `17k QPS` 压至 `1.3k QPS`。Redis 体系则用数据库单调版本号配合 Lua `CAS`（仅 `new_ver > old_ver` 可写）达到同等防护 [[3]](https://redis.io/docs/latest/develop/interact/programmability/eval-intro/) [[4]](https://web.archive.org/web/20240224233132/https://www.uber.com/blog/how-uber-serves-over-40-million-reads-per-second-using-an-integrated-cache/)。
+- **Binlog CDC 按主键哈希单分区保序失效，实现写路径 0 耦合并收敛于秒级乃至 `p99 < 50 ms` 窗口**。写接口仅提交数据库事务，CDC 捕获 `ROW` 模式 Binlog 按主键 Hash 入同一 Kafka 分区保序失效。遇超时执行 3 次退避重试后转入死信队列（`DLQ`）防止阻塞，并辅以 5 分钟准实时对账或影子读比对清理长尾漂移 [[5]](https://debezium.io/documentation/reference/stable/connectors/mysql.html) [[4]](https://web.archive.org/web/20240224233132/https://www.uber.com/blog/how-uber-serves-over-40-million-reads-per-second-using-an-integrated-cache/)。
+- **命中率跌落 4.5 个百分点（`99.5% → 95.0%`）会给源库制造 10.00x 回源洪峰**。总入口 100,000 QPS 下常态回源仅 500 QPS；无抖动跌至 95.0% 升至 5000 QPS（跌至 90.0% 达 10000 QPS，20.00x），突破 2000 QPS 安全水位。注入 `10%–20%` `TTL` 随机抖动（`5x–10x` 打散回 1400 QPS 或 950 QPS）并配 `Singleflight`，才能守住源库连接池 [[6]](https://pkg.go.dev/golang.org/x/sync/singleflight) [[7]](https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/)。
 
 本文在四个数据维度上重点覆盖复制与共识（派生同步时序、Lease、单调版本与读位点，见 [DATA-06](./06-raft-paxos-quorum.md)、[DATA-07](./07-clock-lease-fencing.md)、[DATA-10](./10-mysql-pg-replication-ha.md)）与持久与事务（WAL 提交与双写无共享快照，见 [DATA-01](./01-btree-lsm-wal.md)、[DATA-02](./02-mvcc-locks-isolation.md)、[DATA-09](./09-2pc-saga-outbox.md)）。同时在吞吐与放大维度覆盖失效引发的 `10.00x–20.00x` 回源放大与池饱和（见 [DATA-04](./04-pool-slowquery-overload.md)、[DATA-14](./14-redis-cache-anomalies.md)），在分片与恢复维度依托主键哈希有序流与准实时对账（见 [DATA-16](./16-kafka-pulsar-log-stream.md)）。
 
@@ -26,11 +26,11 @@
 
 ## 第 1 章 · 双写与旁路更新的四类竞态解剖：网络乱序、事务提交窗口与旧值常驻
 
-把「写关系型数据库」与「写/删 Redis」写成两步普通调用是一致性事故的温床：缺乏跨系统事务快照与定序令牌时，线程调度抢占、TCP 重传或 GC 停顿随时会把并发请求的四步网络 I/O 交织成破坏一致性的乱序序列 [[3]](https://dataintensive.net/) [[4]](https://dl.acm.org/doi/10.1145/2484702.2484709)。
+把「写关系型数据库」与「写/删 Redis」写成两步普通调用是一致性事故的温床：缺乏跨系统事务快照与定序令牌时，线程调度抢占、TCP 重传或 GC 停顿随时会把并发请求的四步网络 I/O 交织成破坏一致性的乱序序列 [[2]](https://dataintensive.net/) [[8]](https://dl.acm.org/doi/10.1145/2484702.2484709)。
 
 ### 1.1 异构状态机的物理鸿沟：为什么不能用 2PC 锁住缓存与数据库
 
-Redis / Memcached 是数据库主表的物化派生视图 [[3]](https://dataintensive.net/)：InnoDB / PostgreSQL 靠 `WAL`、`fsync` 与 `MVCC` 提供原子提交与快照隔离（见 [DATA-01](./01-btree-lsm-wal.md)、[DATA-02](./02-mvcc-locks-isolation.md)），而内存缓存既不共享数据库 `ReadView`，也不支持 XA 两阶段提交。若强行用跨网分布式锁包裹「读写库 + 写缓存」，0.3 ms 的缓存访问会被拉长至 15–30 ms，热键吞吐跌去一个数量级，且持锁进程一旦 Full GC 越界仍会并发覆写（见 [DATA-07](./07-clock-lease-fencing.md)、[DATA-09](./09-2pc-saga-outbox.md)）。因此必须在无全局锁前提下审视四种读写顺序的竞态面。
+Redis / Memcached 是数据库主表的物化派生视图 [[2]](https://dataintensive.net/)：InnoDB / PostgreSQL 靠 `WAL`、`fsync` 与 `MVCC` 提供原子提交与快照隔离（见 [DATA-01](./01-btree-lsm-wal.md)、[DATA-02](./02-mvcc-locks-isolation.md)），而内存缓存既不共享数据库 `ReadView`，也不支持 XA 两阶段提交。若强行用跨网分布式锁包裹「读写库 + 写缓存」，0.3 ms 的缓存访问会被拉长至 15–30 ms，热键吞吐跌去一个数量级，且持锁进程一旦 Full GC 越界仍会并发覆写（见 [DATA-07](./07-clock-lease-fencing.md)、[DATA-09](./09-2pc-saga-outbox.md)）。因此必须在无全局锁前提下审视四种读写顺序的竞态面。
 
 ![四种朴素双写模式在并发与主从延迟下均有脏读窗口](assets/15-cache-db-consistency/fig-02.svg)
 
@@ -50,7 +50,7 @@ $$P(\text{race}) = 1 - e^{-\lambda_r \cdot \Delta t_w} = 1 - e^{-500 \times 0.00
 
 ### 1.3 标准基线「先更 DB 再删缓存」的微窗口边界与代码对照
 
-调转为经典 Cache-Aside 基线后，读走 `GET -> Miss -> SELECT -> SET EX`，写走 `UPDATE DB + COMMIT -> DEL` [[1]](https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala) [[4]](https://dl.acm.org/doi/10.1145/2484702.2484709)。触发脏回填须同时满足四项条件：① 缓存键在 `R` 到达时恰好过期；② `R` 在 `W` 提交前读出 `v=1`；③ `W` 完成 8 ms 提交并执行完 `DEL`；④ 原本 1–2 ms 的 `R` 反常卡顿超 8–10 ms，在 `DEL` 之后才执行 `SET key=1`。单主库下该窗口 < 10 ms，但生产环境仍需补齐三大缺口：缺口 A 是同步 `DEL` 超时或进程崩溃漏删（由第 4 章 CDC 备用保障）；缺口 B 是主从读写分离撑大窗口（见第 2 章）；缺口 C 是极端卡顿下的慢回填（由第 3 章 Lease / `CAS` 消除）。
+调转为经典 Cache-Aside 基线后，读走 `GET -> Miss -> SELECT -> SET EX`，写走 `UPDATE DB + COMMIT -> DEL` [[1]](https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala) [[8]](https://dl.acm.org/doi/10.1145/2484702.2484709)。触发脏回填须同时满足四项条件：① 缓存键在 `R` 到达时恰好过期；② `R` 在 `W` 提交前读出 `v=1`；③ `W` 完成 8 ms 提交并执行完 `DEL`；④ 原本 1–2 ms 的 `R` 反常卡顿超 8–10 ms，在 `DEL` 之后才执行 `SET key=1`。单主库下该窗口 < 10 ms，但生产环境仍需补齐三大缺口：缺口 A 是同步 `DEL` 超时或进程崩溃漏删（由第 4 章 CDC 备用保障）；缺口 B 是主从读写分离撑大窗口（见第 2 章）；缺口 C 是极端卡顿下的慢回填（由第 3 章 Lease / `CAS` 消除）。
 
 ```bash
 # 线上巡检：严禁业务缓存键出现 TTL == -1（永不过期），防止单次竞态演变为永久脏数据
@@ -116,10 +116,10 @@ $$\text{Backlog} = (8000 - 2000) \times 600 = 3{,}600{,}000\text{ tx}, \quad L_{
 
 ### 2.2 写后强读（Read-Your-Writes）路由屏障：GTID 位点等待与短期脏标
 
-阻断主从脏回填的三道路由防线 [[11]](https://dev.mysql.com/doc/refman/8.0/en/gtid-functions.html) [[19]](https://www.usenix.org/conference/osdi20/presentation/shi)：
+阻断主从脏回填的三道路由防线 [[9]](https://dev.mysql.com/doc/refman/8.0/en/gtid-functions.html) [[10]](https://www.usenix.org/conference/osdi20/presentation/shi)：
 
 1. **Miss 回源直走主库或强同步副本**：缓存已拦截 `99%+` 读流量，高一致域剩余 < 1% 的 Miss 回源直接查主库，物理切断滞后从库污染源。
-2. **会话 `GTID / WAL LSN` 位点等待屏障**：必须用从库分担读流量时，写后携带提交位点在从库做 50 ms 有界等待，超时（返回 1）或全局延迟 > 500 ms 立即切回主库且禁写旧缓存 [[11]](https://dev.mysql.com/doc/refman/8.0/en/gtid-functions.html)：
+2. **会话 `GTID / WAL LSN` 位点等待屏障**：必须用从库分担读流量时，写后携带提交位点在从库做 50 ms 有界等待，超时（返回 1）或全局延迟 > 500 ms 立即切回主库且禁写旧缓存 [[9]](https://dev.mysql.com/doc/refman/8.0/en/gtid-functions.html)：
 
 ```sql
 -- MySQL 8.0 从库有界等待 0.05 s（50 ms）：返回 0 代表已追平可安全回填；返回 1 超时则回退主库
@@ -130,11 +130,11 @@ SELECT pg_last_wal_replay_lsn() >= '0/18B4F290'::pg_lsn AS replay_done,
        EXTRACT(EPOCH FROM (now() - pg_last_xact_replay_timestamp())) * 1000 AS replay_lag_ms;
 ```
 
-3. **键级短期脏标粘滞与令牌透传边界**：公共商品页或跨微服务异步链路不便在全部读接口显式传递数据库 `GTID` 时，可在写主库删缓存同事务后顺带写短期路由标记 `SET item:dirty_route:42 1 PX 2000`。在 2000 ms 内，命中该脏标的缓存未命中请求一律路由至主库，避免将滞后从库旧行写回缓存。而在用户写后立即跳转详情页的会话链路中，常见做法是将主库刚提交的位点（`GTID` 或 WAL `LSN`）编码进响应头或会话 Cookie 透传至下游读服务，这与 Meta FlightTracker 按用户会话记录近期写入并携带 RYW Ticket 的思路一致 [[19]](https://www.usenix.org/conference/osdi20/presentation/shi)。仅当从库当前已回放位点滞后于令牌携带的目标位点时，才触发有界等待或回退主库，让 `99%+` 已追平的普通读取继续走从库扩展吞吐，同时保证刚写入的会话满足单调读与写后读语义。
+3. **键级短期脏标粘滞与令牌透传边界**：公共商品页或跨微服务异步链路不便在全部读接口显式传递数据库 `GTID` 时，可在写主库删缓存同事务后顺带写短期路由标记 `SET item:dirty_route:42 1 PX 2000`。在 2000 ms 内，命中该脏标的缓存未命中请求一律路由至主库，避免将滞后从库旧行写回缓存。而在用户写后立即跳转详情页的会话链路中，常见做法是将主库刚提交的位点（`GTID` 或 WAL `LSN`）编码进响应头或会话 Cookie 透传至下游读服务，这与 Meta FlightTracker 按用户会话记录近期写入并携带 RYW Ticket 的思路一致 [[10]](https://www.usenix.org/conference/osdi20/presentation/shi)。仅当从库当前已回放位点滞后于令牌携带的目标位点时，才触发有界等待或回退主库，让 `99%+` 已追平的普通读取继续走从库扩展吞吐，同时保证刚写入的会话满足单调读与写后读语义。
 
 ## 第 3 章 · 并发回填定序控制：64 位 Lease 租约令牌、10 s 租约节流与 Lua 单调版本 CAS
 
-即便消除主从滞后，单主下的 < 10 ms 慢回填微窗口与热键过期的「击穿惊群」仍在：只要缓存服务端对 `SET` 来者不拒，因 GC 或重传掉队的旧读线程随时能覆写新值 [[1]](https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala) [[5]](https://www.usenix.org/legacy/event/osdi10/tech/full_papers/Ports.pdf)。根治之道是赋予缓存服务端识别并拒写滞后请求的定序状态（租约令牌或单调版本号），与分布式存储 Fencing Token 同源（见 [DATA-07](./07-clock-lease-fencing.md)）。
+即便消除主从滞后，单主下的 < 10 ms 慢回填微窗口与热键过期的「击穿惊群」仍在：只要缓存服务端对 `SET` 来者不拒，因 GC 或重传掉队的旧读线程随时能覆写新值 [[1]](https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala) [[11]](https://www.usenix.org/legacy/event/osdi10/tech/full_papers/Ports.pdf)。根治之道是赋予缓存服务端识别并拒写滞后请求的定序状态（租约令牌或单调版本号），与分布式存储 Fencing Token 同源（见 [DATA-07](./07-clock-lease-fencing.md)）。
 
 ### 3.1 Meta Memcache `lease-get / lease-set`：`64-bit` 令牌作废与 10 s 租约节流
 
@@ -142,16 +142,16 @@ Nishtala 等人在 NSDI 2013《Scaling Memcache at Facebook》中提出 Lease（
 
 ![64 位 Lease 令牌与 10 s 节流同时阻断脏回填与惊群](assets/15-cache-db-consistency/fig-05.svg)
 
-1. **首个 Miss 签发 `64-bit` 令牌（步骤 1）**：读线程 `R1` 调 `lease-get(k)` 未命中，Memcache 签发 64 位令牌 `L=901` 绑定键 `k`。该机制类似原生 Memcached `gets / cas` 的 `64-bit` 乐观并发令牌 [[9]](https://github.com/memcached/memcached/blob/master/doc/protocol.txt)，但进一步覆盖了空键 Miss 状态。
+1. **首个 Miss 签发 `64-bit` 令牌（步骤 1）**：读线程 `R1` 调 `lease-get(k)` 未命中，Memcache 签发 64 位令牌 `L=901` 绑定键 `k`。该机制类似原生 Memcached `gets / cas` 的 `64-bit` 乐观并发令牌 [[12]](https://github.com/memcached/memcached/blob/master/doc/protocol.txt)，但进一步覆盖了空键 Miss 状态。
 2. **10 s 租约签发窗口抑制惊群（步骤 2–3）**：Memcache 默认对同一键每 10 s 最多签发一枚令牌。在首个持牌者尚未回填（或崩溃超时）的 10 s 窗口内到达的并发读 `R2` 收到让客户端稍候重试的特殊通知（本文记作 `Hot-Miss`），客户端短暂等待后重读缓存。持有租约的 `R1` 通常几毫秒内就已写回，重读多半直接命中，避免并发穿透数据库。Meta 生产实测显示，10 s 租约节流将缓存击穿时的数据库峰值查询从 `17k QPS` 压降至 `1.3k QPS` [[1]](https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala)。
 3. **`delete` 即刻作废在途令牌（步骤 4–6）**：`R1` 查库拿到旧值 `v=1` 尚未回填时，写线程 `W` 提交 `v=2` 并发 `delete(k)`，Memcache 立即作废挂起令牌 901；滞后的 `R1` 随后调 `lease-set(k, v=1, L=901)` 因令牌失效被当场拒写，< 10 ms 竞态窗口清零。针对单台 Memcache 宿主机整机宕机引发的热键集中失效，Meta 配套部署了占总容量约 1% 的备用 Gutter 池 [[1]](https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala)。客户端连不上主缓存节点时自动改查 Gutter，未命中则回源写入带短 `TTL` 的 Gutter 副本（无需显式 `delete` 路由），以短暂的秒级弱一致换取源库免遭整机故障引发的级联回源冲击。
 
 ### 3.2 Redis 生产落地机制：数据库单调版本号 + `EVALSHA` Lua 原子 `CAS`
 
-开源 Redis 无内置空键 `lease-get`，工程上的等价方案是「数据库单调版本号 + Redis Lua 原子 `CAS`」，与 Uber CacheFront [[18]](https://web.archive.org/web/20240224233132/https://www.uber.com/blog/how-uber-serves-over-40-million-reads-per-second-using-an-integrated-cache/)、TxCache [[5]](https://www.usenix.org/legacy/event/osdi10/tech/full_papers/Ports.pdf) 及 HydroCache [[7]](https://dl.acm.org/doi/10.1145/3318464.3389710) 思路一致 [[8]](https://redis.io/docs/latest/develop/interact/programmability/eval-intro/)：
+开源 Redis 无内置空键 `lease-get`，工程上的等价方案是「数据库单调版本号 + Redis Lua 原子 `CAS`」，与 Uber CacheFront [[4]](https://web.archive.org/web/20240224233132/https://www.uber.com/blog/how-uber-serves-over-40-million-reads-per-second-using-an-integrated-cache/)、TxCache [[11]](https://www.usenix.org/legacy/event/osdi10/tech/full_papers/Ports.pdf) 及 HydroCache [[13]](https://dl.acm.org/doi/10.1145/3318464.3389710) 思路一致 [[3]](https://redis.io/docs/latest/develop/interact/programmability/eval-intro/)：
 
 1. **避免用客户端物理时钟当版本**：容器本地时钟存在 NTP 回拨与偏斜（见 [DATA-07](./07-clock-lease-fencing.md)），应取业务表自增列 `version BIGINT`、存储引擎行级提交时间戳、PG `xmin` / WAL `LSN` 或 MySQL `GTID` 序号。
-2. **软失效版本墓碑（`TOMB`）防物理 `DEL` 失忆与负缓存污染**：若写路径物理 `DEL` 抹掉键，Redis 便丢失当前最大 `ver` 记忆，晚到的旧读 `(v=1, ver=10)` 见键为 `nil` 仍会误回填。因此失效操作须写入带最新 `new_ver` 的短期墓碑，拦截一切 `ver <= cur_ver` 的慢回填。同理，为防止高频点查不存在的主键穿透源库而启用负缓存（Negative Caching）[[18]](https://web.archive.org/web/20240224233132/https://www.uber.com/blog/how-uber-serves-over-40-million-reads-per-second-using-an-integrated-cache/) 时，空行标记也须赋予初始 `ver = 0` 与短 `TTL`（如 30–60 s），让后续真实 `INSERT`（`ver >= 1`）经同一套 `EVALSHA` 脚本原子覆盖负缓存条目：
+2. **软失效版本墓碑（`TOMB`）防物理 `DEL` 失忆与负缓存污染**：若写路径物理 `DEL` 抹掉键，Redis 便丢失当前最大 `ver` 记忆，晚到的旧读 `(v=1, ver=10)` 见键为 `nil` 仍会误回填。因此失效操作须写入带最新 `new_ver` 的短期墓碑，拦截一切 `ver <= cur_ver` 的慢回填。同理，为防止高频点查不存在的主键穿透源库而启用负缓存（Negative Caching）[[4]](https://web.archive.org/web/20240224233132/https://www.uber.com/blog/how-uber-serves-over-40-million-reads-per-second-using-an-integrated-cache/) 时，空行标记也须赋予初始 `ver = 0` 与短 `TTL`（如 30–60 s），让后续真实 `INSERT`（`ver >= 1`）经同一套 `EVALSHA` 脚本原子覆盖负缓存条目：
 
 ```lua
 -- cache_versioned_cas.lua：Hash 存储 { ver, state="VAL"|"TOMB", data }
@@ -175,11 +175,11 @@ redis.call('PEXPIRE', KEYS[1], tonumber(ARGV[4]))
 return 2
 ```
 
-Redis 单线程原子执行 `EVALSHA` 校验 `new_ver > old_ver` [[8]](https://redis.io/docs/latest/develop/interact/programmability/eval-intro/)，无论读线程卡顿多久或消息如何乱序，`ver` 严格单调递增。客户端侧同时标配进程内 `Singleflight` [[15]](https://pkg.go.dev/golang.org/x/sync/singleflight)：单实例 200 并发协程遇同键 Miss 仅放行 1 个回源，在 50 个 Pod 规模下同一热键同一时刻至多 50 个回源查询在途（与入口 QPS 无关），且回填仍必须过上述 Lua 版本 `CAS`。
+Redis 单线程原子执行 `EVALSHA` 校验 `new_ver > old_ver` [[3]](https://redis.io/docs/latest/develop/interact/programmability/eval-intro/)，无论读线程卡顿多久或消息如何乱序，`ver` 严格单调递增。客户端侧同时标配进程内 `Singleflight` [[6]](https://pkg.go.dev/golang.org/x/sync/singleflight)：单实例 200 并发协程遇同键 Miss 仅放行 1 个回源，在 50 个 Pod 规模下同一热键同一时刻至多 50 个回源查询在途（与入口 QPS 无关），且回填仍必须过上述 Lua 版本 `CAS`。
 
 ## 第 4 章 · 写路径解耦：Binlog CDC 异步有序失效、死信隔离与 5 分钟准实时对账
 
-同步 `tx.Commit() -> rdb.Del()` 在 Redis 切换或 Pod 崩溃时易有漏删，而在写接口内同步重试又会反噬业务连接池（见 [DATA-04](./04-pool-slowquery-overload.md)）。核心交易系统的解法是以数据库日志为唯一变更源，构建异步、单键保序、幂等的 CDC 缓存失效管道 [[13]](https://debezium.io/documentation/reference/stable/connectors/mysql.html) [[18]](https://web.archive.org/web/20240224233132/https://www.uber.com/blog/how-uber-serves-over-40-million-reads-per-second-using-an-integrated-cache/) [[20]](https://netflixtechblog.com/delta-a-data-synchronization-and-enrichment-platform-e82c36a79aee)。
+同步 `tx.Commit() -> rdb.Del()` 在 Redis 切换或 Pod 崩溃时易有漏删，而在写接口内同步重试又会反噬业务连接池（见 [DATA-04](./04-pool-slowquery-overload.md)）。核心交易系统的解法是以数据库日志为唯一变更源，构建异步、单键保序、幂等的 CDC 缓存失效管道 [[5]](https://debezium.io/documentation/reference/stable/connectors/mysql.html) [[4]](https://web.archive.org/web/20240224233132/https://www.uber.com/blog/how-uber-serves-over-40-million-reads-per-second-using-an-integrated-cache/) [[14]](https://netflixtechblog.com/delta-a-data-synchronization-and-enrichment-platform-e82c36a79aee)。
 
 ### 4.1 `ROW` 模式前后镜像捕获、主键 Hash 单分区保序与 `DLQ` 死信隔离
 
@@ -189,11 +189,11 @@ Redis 单线程原子执行 `EVALSHA` 校验 `new_ver > old_ver` [[8]](https://r
 
 对照上图四阶段，生产管道须守住五条工程红线：
 
-1. **源库开启完整行镜像**：MySQL 设 `binlog_format = ROW` 与 `binlog_row_image = FULL` [[10]](https://dev.mysql.com/doc/refman/8.0/en/binary-log-formats.html) [[13]](https://debezium.io/documentation/reference/stable/connectors/mysql.html)。`STATEMENT` 范围更新不含受影响主键，条件批量更新也无法在无状态查询层预知命中的行集合 [[18]](https://web.archive.org/web/20240224233132/https://www.uber.com/blog/how-uber-serves-over-40-million-reads-per-second-using-an-integrated-cache/)；当唯一索引维度变更（如换绑手机号）时，须同时取 Before Image 与 After Image 双侧失效新旧键。PostgreSQL 须开 `wal_level = logical`，含非主键缓存维度表设 `REPLICA IDENTITY FULL` [[12]](https://www.postgresql.org/docs/17/logical-replication.html)。
-2. **同主键 Hash 路由同一 Kafka 分区严格保序** [[13]](https://debezium.io/documentation/reference/stable/connectors/mysql.html) [[14]](https://kafka.apache.org/documentation/#producerconfigs)：按业务主键做 `murmur2(pk) % P` 分区，确保同一行的连续变更在单分区内按事务提交序串行消费，再由 Lua 版本 `CAS` 备用保障重平衡重复投递。
-3. **3 次退避重试后落死信队列（`DLQ`），防单键阻塞整分区**：正常端到端失效延迟 `p99 < 50 ms`。遇 Redis 超时做 3 次带抖动指数退避重试 [[17]](https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/)，仍失败则立即携 `{pk, key, ver}` 写入 `DLQ` 并推进主消费位点，待缓存恢复后异步重放。
-4. **准实时对账与影子读自动校验**：任何单向流管道都可能因新表漏配、连接器位点重置或短暂序列化缺陷残留尾差 [[6]](https://engineering.fb.com/2022/06/08/core-infra/cache-made-consistent/) [[13]](https://debezium.io/documentation/reference/stable/connectors/mysql.html)。工业界常用两类互补校验手段。其一是旁路影子读采样，如 Uber CacheFront 的 `Compare Cache` 模式 [[18]](https://web.archive.org/web/20240224233132/https://www.uber.com/blog/how-uber-serves-over-40-million-reads-per-second-using-an-integrated-cache/) 与 Meta Polaris 一致性观测服务（收到失效事件后回查各缓存副本）[[6]](https://engineering.fb.com/2022/06/08/core-infra/cache-made-consistent/)。它按小比例采样线上真实读请求并行查缓存与存储引擎；若首次比对发现版本滞后或残留孤儿键，则等待数秒跳过 CDC 在途窗再二次复核，以此区分正常异步延迟与真实常驻脏数据，将 `40M+ RPS` 读取一致性维持在 99.99%。其二是增量变更表扫描对账器：每 5 分钟扫描主库 `[now - 6 min, now - 1 min]` 窗口内更新行的 `(id, version)`，主动避开最近 1 min 在途同步窗口。对账器随后用 Redis Pipeline 批量核对 `HMGET key ver state`，凡发现 `redis_ver < db_ver` 立即调用带 `db_ver` 的 Lua `DEL` 清理并上报指标（稳态漂移率阈值 < 0.01%）。
-5. **缓存分片与数据库分片正交解耦及节点快速熔断**：超大规模集群应避免将 Redis 哈希分片规则与底层数据库分片键做成一一同构映射 [[18]](https://web.archive.org/web/20240224233132/https://www.uber.com/blog/how-uber-serves-over-40-million-reads-per-second-using-an-integrated-cache/)。若某组 Redis 分片宕机，同构映射会让跌落的全部未命中流量集中冲击单组数据库分片；采用正交哈希种子打散后，单组缓存节点故障产生的回源请求可均匀摊平至后端全部分库节点，拓宽单点容灾裕度。客户端同时对每个缓存分片维护滑动时间窗错误率熔断器，按该节点窗口内错误数按比例短路部分 `GET/SET`（配合回源限流直接查库），避免故障分片上的网络重试超时反向拖垮在线读请求尾延迟 [[18]](https://web.archive.org/web/20240224233132/https://www.uber.com/blog/how-uber-serves-over-40-million-reads-per-second-using-an-integrated-cache/)。
+1. **源库开启完整行镜像**：MySQL 设 `binlog_format = ROW` 与 `binlog_row_image = FULL` [[15]](https://dev.mysql.com/doc/refman/8.0/en/binary-log-formats.html) [[5]](https://debezium.io/documentation/reference/stable/connectors/mysql.html)。`STATEMENT` 范围更新不含受影响主键，条件批量更新也无法在无状态查询层预知命中的行集合 [[4]](https://web.archive.org/web/20240224233132/https://www.uber.com/blog/how-uber-serves-over-40-million-reads-per-second-using-an-integrated-cache/)；当唯一索引维度变更（如换绑手机号）时，须同时取 Before Image 与 After Image 双侧失效新旧键。PostgreSQL 须开 `wal_level = logical`，含非主键缓存维度表设 `REPLICA IDENTITY FULL` [[16]](https://www.postgresql.org/docs/17/logical-replication.html)。
+2. **同主键 Hash 路由同一 Kafka 分区严格保序** [[5]](https://debezium.io/documentation/reference/stable/connectors/mysql.html) [[17]](https://kafka.apache.org/documentation/#producerconfigs)：按业务主键做 `murmur2(pk) % P` 分区，确保同一行的连续变更在单分区内按事务提交序串行消费，再由 Lua 版本 `CAS` 备用保障重平衡重复投递。
+3. **3 次退避重试后落死信队列（`DLQ`），防单键阻塞整分区**：正常端到端失效延迟 `p99 < 50 ms`。遇 Redis 超时做 3 次带抖动指数退避重试 [[7]](https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/)，仍失败则立即携 `{pk, key, ver}` 写入 `DLQ` 并推进主消费位点，待缓存恢复后异步重放。
+4. **准实时对账与影子读自动校验**：任何单向流管道都可能因新表漏配、连接器位点重置或短暂序列化缺陷残留尾差 [[18]](https://engineering.fb.com/2022/06/08/core-infra/cache-made-consistent/) [[5]](https://debezium.io/documentation/reference/stable/connectors/mysql.html)。工业界常用两类互补校验手段。其一是旁路影子读采样，如 Uber CacheFront 的 `Compare Cache` 模式 [[4]](https://web.archive.org/web/20240224233132/https://www.uber.com/blog/how-uber-serves-over-40-million-reads-per-second-using-an-integrated-cache/) 与 Meta Polaris 一致性观测服务（收到失效事件后回查各缓存副本）[[18]](https://engineering.fb.com/2022/06/08/core-infra/cache-made-consistent/)。它按小比例采样线上真实读请求并行查缓存与存储引擎；若首次比对发现版本滞后或残留孤儿键，则等待数秒跳过 CDC 在途窗再二次复核，以此区分正常异步延迟与真实常驻脏数据，将 `40M+ RPS` 读取一致性维持在 99.99%。其二是增量变更表扫描对账器：每 5 分钟扫描主库 `[now - 6 min, now - 1 min]` 窗口内更新行的 `(id, version)`，主动避开最近 1 min 在途同步窗口。对账器随后用 Redis Pipeline 批量核对 `HMGET key ver state`，凡发现 `redis_ver < db_ver` 立即调用带 `db_ver` 的 Lua `DEL` 清理并上报指标（稳态漂移率阈值 < 0.01%）。
+5. **缓存分片与数据库分片正交解耦及节点快速熔断**：超大规模集群应避免将 Redis 哈希分片规则与底层数据库分片键做成一一同构映射 [[4]](https://web.archive.org/web/20240224233132/https://www.uber.com/blog/how-uber-serves-over-40-million-reads-per-second-using-an-integrated-cache/)。若某组 Redis 分片宕机，同构映射会让跌落的全部未命中流量集中冲击单组数据库分片；采用正交哈希种子打散后，单组缓存节点故障产生的回源请求可均匀摊平至后端全部分库节点，拓宽单点容灾裕度。客户端同时对每个缓存分片维护滑动时间窗错误率熔断器，按该节点窗口内错误数按比例短路部分 `GET/SET`（配合回源限流直接查库），避免故障分片上的网络重试超时反向拖垮在线读请求尾延迟 [[4]](https://web.archive.org/web/20240224233132/https://www.uber.com/blog/how-uber-serves-over-40-million-reads-per-second-using-an-integrated-cache/)。
 
 ```yaml
 # Debezium MySQL Connector 核心配置：捕获 ROW Binlog 并按主键定序路由 Kafka
@@ -239,19 +239,19 @@ $$Q_{\text{db,0}} = Q_{\text{total}}(1 - h_0) = 500\text{ QPS}, \quad Q_{\text{d
 
 ![命中率从 99.5% 跌至 95.0% 会给源库制造 10 倍回源洪峰](assets/15-cache-db-consistency/fig-07.svg)
 
-三项防雪崩准则如下。第一，全量写入附加 `10%–20%` `TTL` 随机抖动，沿用重试退避加抖动的同一思路 [[17]](https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/)；例如设为 `3600 + rand(0, 720)`，当抖动把同批到期打散至 $`J = 5\text{x} \sim 10\text{x}`$ 时，回源分别降至 1400 QPS（2.80x）与 950 QPS（1.90x）。第二，后台订正限速提交，超高热键由 CDC 带值做 Lua `CAS` 原地更新以免 Miss。第三，重计算热键启用 VLDB XFetch 概率提前异步刷新 [[16]](https://www.vldb.org/pvldb/vol8/p886-vattani.pdf)，在满足 $`t_{\text{now}} - \delta \beta \ln(\text{rand}) \ge t_{\text{expire}}`$ 时由单请求异步重算续期。
+三项防雪崩准则如下。第一，全量写入附加 `10%–20%` `TTL` 随机抖动，沿用重试退避加抖动的同一思路 [[7]](https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/)；例如设为 `3600 + rand(0, 720)`，当抖动把同批到期打散至 $`J = 5\text{x} \sim 10\text{x}`$ 时，回源分别降至 1400 QPS（2.80x）与 950 QPS（1.90x）。第二，后台订正限速提交，超高热键由 CDC 带值做 Lua `CAS` 原地更新以免 Miss。第三，重计算热键启用 VLDB XFetch 概率提前异步刷新 [[19]](https://www.vldb.org/pvldb/vol8/p886-vattani.pdf)，在满足 $`t_{\text{now}} - \delta \beta \ln(\text{rand}) \ge t_{\text{expire}}`$ 时由单请求异步重算续期。
 
 ### 5.2 三种生产架构选型对比与公开工程案例
 
 ![CDC 加版本 CAS 兼顾低延迟与防乱序，社交图谱宜选写穿透缓存](assets/15-cache-db-consistency/fig-08.svg)
 
 - **① `Cache-Aside + Lease`（读密集通用基线）** [[1]](https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala)：写 DB + 1 次 `DEL`，靠 `64-bit` 令牌作废与 10 s 租约控制防脏写与击穿，适合通用 KV 与配置读。
-- **② `CDC + Lua 版本 CAS`（核心交易、商品库存与账户读首选）** [[13]](https://debezium.io/documentation/reference/stable/connectors/mysql.html) [[18]](https://web.archive.org/web/20240224233132/https://www.uber.com/blog/how-uber-serves-over-40-million-reads-per-second-using-an-integrated-cache/)：写路径仅写 DB（0 耦合），靠主键单分区 CDC + `version` 单调递增 `CAS` 快速收敛。
-- **③ `Write-Through 图缓存`（高扇出社交图谱专用）** [[2]](https://www.usenix.org/conference/atc13/technical-sessions/presentation/bronson)：以 Meta TAO 为代表，客户端读写全经缓存层，同分片写请求与 Miss 统一由分片 Leader 节点串行化写穿底层 MySQL 并异步失效 Follower 缓存，实现本区读已写 0 ms，专治高频边更新的社交关系流。
+- **② `CDC + Lua 版本 CAS`（核心交易、商品库存与账户读首选）** [[5]](https://debezium.io/documentation/reference/stable/connectors/mysql.html) [[4]](https://web.archive.org/web/20240224233132/https://www.uber.com/blog/how-uber-serves-over-40-million-reads-per-second-using-an-integrated-cache/)：写路径仅写 DB（0 耦合），靠主键单分区 CDC + `version` 单调递增 `CAS` 快速收敛。
+- **③ `Write-Through 图缓存`（高扇出社交图谱专用）** [[20]](https://www.usenix.org/conference/atc13/technical-sessions/presentation/bronson)：以 Meta TAO 为代表，客户端读写全经缓存层，同分片写请求与 Miss 统一由分片 Leader 节点串行化写穿底层 MySQL 并异步失效 Follower 缓存，实现本区读已写 0 ms，专治高频边更新的社交关系流。
 
 公开工程案例印证如下：
 - **① 【公开事故】Meta McSqueal + Lease + remote marker** [[1]](https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala)：跨地域复制下若主区 Web 直接远程删从区缓存，从区读会查到尚未复制落盘的旧从库并常驻。Meta 改在从区 MySQL 旁部署 McSqueal，解析本地已回放完成的 Binlog 就近发 `delete`；非主区发起的写入则先设 remote marker，让随后的 Miss 改查主区，以多一次跨区延迟换取更低的旧值回填概率。
-- **② 【公开事故】Uber Docstore CacheFront（2024）** [[18]](https://web.archive.org/web/20240224233132/https://www.uber.com/blog/how-uber-serves-over-40-million-reads-per-second-using-an-integrated-cache/)：在无状态查询引擎侧结合点写同步失效与 Flux MySQL Binlog CDC 覆盖条件更新，用 `EVAL` Lua 脚本比对行级时间戳版本去重并发写入。配合 `Compare Cache` 影子读，该系统达成 99.99% 一致性并支撑超 `40M RPS` 读取。跨地域双活预热时仅跨区复制缓存 Key 而非 Value，由远端地域在未命中时查本区数据库回填以避免双复制流不一致；同时将 Redis 分片键与 Docstore 底层分片正交解耦，防止单组 Redis 故障集中冲击单一数据库分片。
+- **② 【公开事故】Uber Docstore CacheFront（2024）** [[4]](https://web.archive.org/web/20240224233132/https://www.uber.com/blog/how-uber-serves-over-40-million-reads-per-second-using-an-integrated-cache/)：在无状态查询引擎侧结合点写同步失效与 Flux MySQL Binlog CDC 覆盖条件更新，用 `EVAL` Lua 脚本比对行级时间戳版本去重并发写入。配合 `Compare Cache` 影子读，该系统达成 99.99% 一致性并支撑超 `40M RPS` 读取。跨地域双活预热时仅跨区复制缓存 Key 而非 Value，由远端地域在未命中时查本区数据库回填以避免双复制流不一致；同时将 Redis 分片键与 Docstore 底层分片正交解耦，防止单组 Redis 故障集中冲击单一数据库分片。
 - **③ 【公开事故】GitHub 关系库拆分（2019–2021）** [[21]](https://github.blog/engineering/infrastructure/partitioning-githubs-relational-databases-scale/)：用 schema domain 做虚拟分区并以 SQL linter 守住跨域查询边界，再借 Vitess 垂直拆分与自研 write-cutover（靠 ProxySQL 快速切换路由）把成组的表迁出 `mysql1`，2021 年这些主机的负载减半。
 
 ## 第 6 章 · Runbook：缓存脏数据常驻、CDC 失效积压与回源打满 12 步应急清单
@@ -286,46 +286,45 @@ $$Q_{\text{db,0}} = Q_{\text{total}}(1 - h_0) = 500\text{ QPS}, \quad Q_{\text{d
 
 [1] Rajesh Nishtala, Hans Fugal, Steven Grimm, Marc Kwiatkowski et al. Scaling Memcache at Facebook (USENIX NSDI, 2013) [https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala](https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala)
 
-[2] Nathan Bronson, Zach Amsden, George Cabrera, Prasad Chakka et al. TAO: Facebook's Distributed Data Store for the Social Graph (USENIX ATC, 2013) [https://www.usenix.org/conference/atc13/technical-sessions/presentation/bronson](https://www.usenix.org/conference/atc13/technical-sessions/presentation/bronson)
+[2] Martin Kleppmann. Designing Data-Intensive Applications (O'Reilly Media, 2017) [https://dataintensive.net/](https://dataintensive.net/)
 
-[3] Martin Kleppmann. Designing Data-Intensive Applications (O'Reilly Media, 2017) [https://dataintensive.net/](https://dataintensive.net/)
+[3] Redis Documentation. Scripting with Lua (2024) [https://redis.io/docs/latest/develop/interact/programmability/eval-intro/](https://redis.io/docs/latest/develop/interact/programmability/eval-intro/)
 
-[4] Shahram Ghandeharizadeh & Jason Yap. Cache Augmented Database Management Systems (ACM SIGMOD DBSocial, 2013) [https://dl.acm.org/doi/10.1145/2484702.2484709](https://dl.acm.org/doi/10.1145/2484702.2484709)
+[4] Preetham Narayanareddy, Eli Pozniansky, Zurab Kutsia, Afshin Salek & Piyush Patel. How Uber Serves Over 40 Million Reads Per Second from Online Storage Using an Integrated Cache (Uber Blog, 2024-02-15) [https://web.archive.org/web/20240224233132/https://www.uber.com/blog/how-uber-serves-over-40-million-reads-per-second-using-an-integrated-cache/](https://web.archive.org/web/20240224233132/https://www.uber.com/blog/how-uber-serves-over-40-million-reads-per-second-using-an-integrated-cache/)
 
-[5] Dan R. K. Ports, Austin T. Clements, Irene Zhang, Samuel Madden & Barbara Liskov. Transactional Consistency and Automatic Management in an Application Data Cache (USENIX OSDI, 2010) [https://www.usenix.org/legacy/event/osdi10/tech/full_papers/Ports.pdf](https://www.usenix.org/legacy/event/osdi10/tech/full_papers/Ports.pdf)
+[5] Debezium Project. Debezium Connector for MySQL (2024) [https://debezium.io/documentation/reference/stable/connectors/mysql.html](https://debezium.io/documentation/reference/stable/connectors/mysql.html)
 
-[6] Lu Pan. Cache made consistent (Meta Engineering Blog, 2022-06-08) [https://engineering.fb.com/2022/06/08/core-infra/cache-made-consistent/](https://engineering.fb.com/2022/06/08/core-infra/cache-made-consistent/)
+[6] Go Authors. Package `golang.org/x/sync/singleflight` (2024) [https://pkg.go.dev/golang.org/x/sync/singleflight](https://pkg.go.dev/golang.org/x/sync/singleflight)
 
-[7] Chenggang Wu, Vikram Sreekanti & Joseph M. Hellerstein. Transactional Causal Consistency for Serverless Computing (ACM SIGMOD, 2020) [https://dl.acm.org/doi/10.1145/3318464.3389710](https://dl.acm.org/doi/10.1145/3318464.3389710)
+[7] Marc Brooker. Exponential Backoff And Jitter (AWS Architecture Blog, 2015) [https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/](https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/)
 
-[8] Redis Documentation. Scripting with Lua (2024) [https://redis.io/docs/latest/develop/interact/programmability/eval-intro/](https://redis.io/docs/latest/develop/interact/programmability/eval-intro/)
+[8] Shahram Ghandeharizadeh & Jason Yap. Cache Augmented Database Management Systems (ACM SIGMOD DBSocial, 2013) [https://dl.acm.org/doi/10.1145/2484702.2484709](https://dl.acm.org/doi/10.1145/2484702.2484709)
 
-[9] Memcached Project. Memcached protocol (doc/protocol.txt): `gets` and `cas` [https://github.com/memcached/memcached/blob/master/doc/protocol.txt](https://github.com/memcached/memcached/blob/master/doc/protocol.txt)
+[9] MySQL 8.0 Reference Manual. GTID Functions (2024) [https://dev.mysql.com/doc/refman/8.0/en/gtid-functions.html](https://dev.mysql.com/doc/refman/8.0/en/gtid-functions.html)
 
-[10] MySQL 8.0 Reference Manual. Binary Logging Formats (2024) [https://dev.mysql.com/doc/refman/8.0/en/binary-log-formats.html](https://dev.mysql.com/doc/refman/8.0/en/binary-log-formats.html)
+[10] Xiao Shi, Scott Pruett, Kevin Doherty et al. FlightTracker: Consistency across Read-Optimized Online Stores at Facebook (USENIX OSDI, 2020) [https://www.usenix.org/conference/osdi20/presentation/shi](https://www.usenix.org/conference/osdi20/presentation/shi)
 
-[11] MySQL 8.0 Reference Manual. GTID Functions (2024) [https://dev.mysql.com/doc/refman/8.0/en/gtid-functions.html](https://dev.mysql.com/doc/refman/8.0/en/gtid-functions.html)
+[11] Dan R. K. Ports, Austin T. Clements, Irene Zhang, Samuel Madden & Barbara Liskov. Transactional Consistency and Automatic Management in an Application Data Cache (USENIX OSDI, 2010) [https://www.usenix.org/legacy/event/osdi10/tech/full_papers/Ports.pdf](https://www.usenix.org/legacy/event/osdi10/tech/full_papers/Ports.pdf)
 
-[12] PostgreSQL Global Development Group. PostgreSQL 17 Documentation: Chapter 29 Logical Replication (2024) [https://www.postgresql.org/docs/17/logical-replication.html](https://www.postgresql.org/docs/17/logical-replication.html)
+[12] Memcached Project. Memcached protocol (doc/protocol.txt): `gets` and `cas` [https://github.com/memcached/memcached/blob/master/doc/protocol.txt](https://github.com/memcached/memcached/blob/master/doc/protocol.txt)
 
-[13] Debezium Project. Debezium Connector for MySQL (2024) [https://debezium.io/documentation/reference/stable/connectors/mysql.html](https://debezium.io/documentation/reference/stable/connectors/mysql.html)
+[13] Chenggang Wu, Vikram Sreekanti & Joseph M. Hellerstein. Transactional Causal Consistency for Serverless Computing (ACM SIGMOD, 2020) [https://dl.acm.org/doi/10.1145/3318464.3389710](https://dl.acm.org/doi/10.1145/3318464.3389710)
 
-[14] Apache Kafka Documentation. Producer Configurations (2024) [https://kafka.apache.org/documentation/#producerconfigs](https://kafka.apache.org/documentation/#producerconfigs)
+[14] Netflix Technology Blog. Delta: A Data Synchronization and Enrichment Platform (Netflix TechBlog, 2019) [https://netflixtechblog.com/delta-a-data-synchronization-and-enrichment-platform-e82c36a79aee](https://netflixtechblog.com/delta-a-data-synchronization-and-enrichment-platform-e82c36a79aee)
 
-[15] Go Authors. Package `golang.org/x/sync/singleflight` (2024) [https://pkg.go.dev/golang.org/x/sync/singleflight](https://pkg.go.dev/golang.org/x/sync/singleflight)
+[15] MySQL 8.0 Reference Manual. Binary Logging Formats (2024) [https://dev.mysql.com/doc/refman/8.0/en/binary-log-formats.html](https://dev.mysql.com/doc/refman/8.0/en/binary-log-formats.html)
 
-[16] Andrea Vattani, Flavio Chierichetti & Keegan Lowenstein. Optimal Probabilistic Cache Stampede Prevention (PVLDB, Vol. 8, No. 8, 2015) [https://www.vldb.org/pvldb/vol8/p886-vattani.pdf](https://www.vldb.org/pvldb/vol8/p886-vattani.pdf)
+[16] PostgreSQL Global Development Group. PostgreSQL 17 Documentation: Chapter 29 Logical Replication (2024) [https://www.postgresql.org/docs/17/logical-replication.html](https://www.postgresql.org/docs/17/logical-replication.html)
 
-[17] Marc Brooker. Exponential Backoff And Jitter (AWS Architecture Blog, 2015) [https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/](https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/)
+[17] Apache Kafka Documentation. Producer Configurations (2024) [https://kafka.apache.org/documentation/#producerconfigs](https://kafka.apache.org/documentation/#producerconfigs)
 
-[18] Preetham Narayanareddy, Eli Pozniansky, Zurab Kutsia, Afshin Salek & Piyush Patel. How Uber Serves Over 40 Million Reads Per Second from Online Storage Using an Integrated Cache (Uber Blog, 2024-02-15) [https://web.archive.org/web/20240224233132/https://www.uber.com/blog/how-uber-serves-over-40-million-reads-per-second-using-an-integrated-cache/](https://web.archive.org/web/20240224233132/https://www.uber.com/blog/how-uber-serves-over-40-million-reads-per-second-using-an-integrated-cache/)
+[18] Lu Pan. Cache made consistent (Meta Engineering Blog, 2022-06-08) [https://engineering.fb.com/2022/06/08/core-infra/cache-made-consistent/](https://engineering.fb.com/2022/06/08/core-infra/cache-made-consistent/)
 
-[19] Xiao Shi, Scott Pruett, Kevin Doherty et al. FlightTracker: Consistency across Read-Optimized Online Stores at Facebook (USENIX OSDI, 2020) [https://www.usenix.org/conference/osdi20/presentation/shi](https://www.usenix.org/conference/osdi20/presentation/shi)
+[19] Andrea Vattani, Flavio Chierichetti & Keegan Lowenstein. Optimal Probabilistic Cache Stampede Prevention (PVLDB, Vol. 8, No. 8, 2015) [https://www.vldb.org/pvldb/vol8/p886-vattani.pdf](https://www.vldb.org/pvldb/vol8/p886-vattani.pdf)
 
-[20] Netflix Technology Blog. Delta: A Data Synchronization and Enrichment Platform (Netflix TechBlog, 2019) [https://netflixtechblog.com/delta-a-data-synchronization-and-enrichment-platform-e82c36a79aee](https://netflixtechblog.com/delta-a-data-synchronization-and-enrichment-platform-e82c36a79aee)
+[20] Nathan Bronson, Zach Amsden, George Cabrera, Prasad Chakka et al. TAO: Facebook's Distributed Data Store for the Social Graph (USENIX ATC, 2013) [https://www.usenix.org/conference/atc13/technical-sessions/presentation/bronson](https://www.usenix.org/conference/atc13/technical-sessions/presentation/bronson)
 
 [21] Thomas Maurer. Partitioning GitHub's Relational Databases to Handle Scale (GitHub Blog, 2021) [https://github.blog/engineering/infrastructure/partitioning-githubs-relational-databases-scale/](https://github.blog/engineering/infrastructure/partitioning-githubs-relational-databases-scale/)
-
 
 ---
 

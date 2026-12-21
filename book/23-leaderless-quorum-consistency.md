@@ -6,10 +6,10 @@
 ## 核心结论
 
 - **$`W + R > N`$ 仅保证无并发、无降级时的静态交集，线上存在六大破口**。`N=3, W=2, R=2` 下，宽松仲裁用 1 个 Hint 节点替代主副本后，仅落 1 主 + 1 Hint 的写入被读主副本漏读的概率达 33.33%（瞬态竞争 `t=0 ms` 达 10.82%）[[1]](https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf) [[2]](https://dataintensive.net/)。读写并发且无阻塞读修复时，连续两次 `R=2` 读先见新值后退回旧值的概率为 22.22%；部分仲裁 `LOCAL_ONE`（`W=1, R=1`）静态 `k=1` 陈旧概率 66.67%，本地 SSD 写后即读仍达 38.02% [[3]](https://arxiv.org/abs/1204.6082)。
-- **反熵修复是防止墓碑复活的生命线，Merkle 树深与墓碑堆积决定其 I/O 爆炸半径**。在 64 GiB 主令牌段上，早期默认 `d=15`（32,768 叶桶，单叶 2.000 MiB）对 1 个 1 KiB 坏键放大 2,048x。对 10,000 个离散差异键（真实增量 9.77 MiB），该深度标脏 26.30% 叶桶并重传 16.83 GiB（1,765x），过浅 `d=10` 更退化为整段 64.00 GiB 全传 [[4]](https://cassandra.apache.org/doc/latest/cassandra/managing/operating/repair.html) [[35]](https://cassandra.apache.org/doc/latest/cassandra/managing/configuration/cass_yaml_file.html)。单分区 100 活行叠加 35,000 墓碑令扫描放大 351.0x、读延升至 88.70 ms，触及 100,000 阈值即抛异常中止 [[5]](https://cassandra.apache.org/doc/latest/cassandra/managing/operating/compaction/tombstones.html) [[35]](https://cassandra.apache.org/doc/latest/cassandra/managing/configuration/cass_yaml_file.html)。
+- **反熵修复是防止墓碑复活的生命线，Merkle 树深与墓碑堆积决定其 I/O 爆炸半径**。在 64 GiB 主令牌段上，早期默认 `d=15`（32,768 叶桶，单叶 2.000 MiB）对 1 个 1 KiB 坏键放大 2,048x。对 10,000 个离散差异键（真实增量 9.77 MiB），该深度标脏 26.30% 叶桶并重传 16.83 GiB（1,765x），过浅 `d=10` 更退化为整段 64.00 GiB 全传 [[4]](https://cassandra.apache.org/doc/latest/cassandra/managing/operating/repair.html) [[5]](https://cassandra.apache.org/doc/latest/cassandra/managing/configuration/cass_yaml_file.html)。单分区 100 活行叠加 35,000 墓碑令扫描放大 351.0x、读延升至 88.70 ms，触及 100,000 阈值即抛异常中止 [[6]](https://cassandra.apache.org/doc/latest/cassandra/managing/operating/compaction/tombstones.html) [[5]](https://cassandra.apache.org/doc/latest/cassandra/managing/configuration/cass_yaml_file.html)。
 - **物理时钟 LWW 是高危丢写源，精确因果追踪需点状版本向量（DVV）**。Jepsen 实测 Riak 在默认 LWW（`allow-mult = false`）下，甚至无分区的健康集群中并发写即丢失 71.7% 已确认写 [[7]](https://aphyr.com/posts/285-call-me-maybe-riak)。DVV 将每个兄弟值的诞生点 `{server_id, counter}` 与全局因果上下文解耦，把元数据锁死在副本数 $`O(N)`$ 内并杜绝虚假兄弟值爆炸 [[8]](https://arxiv.org/abs/1011.5808) [[9]](https://docs.riak.com/riak/kv/latest/learn/concepts/causal-context/index.html)。
-- **文档分区局部二级索引与 `num_tokens = 256` 是隐藏的尾延迟与双宕杀手**。单分片 `p50=2.00 ms`、`p99=15.00 ms` 时，向 128 分片 Scatter-Gather 令 72.37% 查询慢于 15.00 ms、P99 升至 52.82 ms（3.52x），512 分片达 99.42% 与 70.42 ms [[10]](https://research.google/pubs/the-tail-at-scale/)。`RF=3`、`QUORUM` 下 `num_tokens=256` 让 48 节点集群任意双机宕机丢仲裁概率高达 100.00%，降至 `num_tokens=4` 配预测分配可压回 28.87%（96 节点 15.50%）[[34]](https://cassandra.apache.org/doc/latest/cassandra/getting-started/production.html) [[12]](https://thelastpickle.com/blog/2019/02/21/set-up-a-cluster-with-even-token-distribution.html)。
-- **跨区一致性分水岭在 PACELC 延迟税与共识墙**。同城 1.5 ms、跨区 35.0 ms 下，`LOCAL_QUORUM` 叠因果上下文稳守 3.2 ms（P99 8.5 ms，单键 312.5 ops/s）且分区可写，是不牺牲可用性的理论最强模型 [[13]](https://www.cs.umd.edu/~abadi/papers/abadi-pacelc.pdf) [[14]](https://www.cs.utexas.edu/~lorenzo/papers/cac-tr.pdf)。跨过边界追求线性一致时，Cassandra 默认 `4-RTT` Paxos v1 LWT 跨区写 P50 升至 143.2 ms（P99 192.0 ms，单键 7.0 ops/s），ScyllaDB `3-RTT` 仍达 107.4 ms（9.3 ops/s）[[15]](https://cassandra.apache.org/doc/latest/cassandra/developing/cql/dml.html) [[35]](https://cassandra.apache.org/doc/latest/cassandra/managing/configuration/cass_yaml_file.html) [[16]](https://docs.scylladb.com/manual/stable/features/lwt.html)。共识、全序广播与线性一致 CAS 彼此等价，仅留给唯一约束与锁 [[17]](https://www.cs.utexas.edu/~lorenzo/corsi/cs380d/papers/p225-chandra.pdf)。
+- **文档分区局部二级索引与 `num_tokens = 256` 是隐藏的尾延迟与双宕杀手**。单分片 `p50=2.00 ms`、`p99=15.00 ms` 时，向 128 分片 Scatter-Gather 令 72.37% 查询慢于 15.00 ms、P99 升至 52.82 ms（3.52x），512 分片达 99.42% 与 70.42 ms [[10]](https://research.google/pubs/the-tail-at-scale/)。`RF=3`、`QUORUM` 下 `num_tokens=256` 让 48 节点集群任意双机宕机丢仲裁概率高达 100.00%，降至 `num_tokens=4` 配预测分配可压回 28.87%（96 节点 15.50%）[[11]](https://cassandra.apache.org/doc/latest/cassandra/getting-started/production.html) [[12]](https://thelastpickle.com/blog/2019/02/21/set-up-a-cluster-with-even-token-distribution.html)。
+- **跨区一致性分水岭在 PACELC 延迟税与共识墙**。同城 1.5 ms、跨区 35.0 ms 下，`LOCAL_QUORUM` 叠因果上下文稳守 3.2 ms（P99 8.5 ms，单键 312.5 ops/s）且分区可写，是不牺牲可用性的理论最强模型 [[13]](https://www.cs.umd.edu/~abadi/papers/abadi-pacelc.pdf) [[14]](https://www.cs.utexas.edu/~lorenzo/papers/cac-tr.pdf)。跨过边界追求线性一致时，Cassandra 默认 `4-RTT` Paxos v1 LWT 跨区写 P50 升至 143.2 ms（P99 192.0 ms，单键 7.0 ops/s），ScyllaDB `3-RTT` 仍达 107.4 ms（9.3 ops/s）[[15]](https://cassandra.apache.org/doc/latest/cassandra/developing/cql/dml.html) [[5]](https://cassandra.apache.org/doc/latest/cassandra/managing/configuration/cass_yaml_file.html) [[16]](https://docs.scylladb.com/manual/stable/features/lwt.html)。共识、全序广播与线性一致 CAS 彼此等价，仅留给唯一约束与锁 [[17]](https://www.cs.utexas.edu/~lorenzo/corsi/cs380d/papers/p225-chandra.pdf)。
 
 本文与强主多数派共识（[DATA-06](./06-raft-paxos-quorum.md)）、物理时钟与租约（[DATA-07](./07-clock-lease-fencing.md)）、多对象事务隔离（[DATA-02](./02-mvcc-locks-isolation.md)）、LSM 回收（[DATA-03](./03-compaction-gc-stall.md)）、水平分片（[DATA-11](./11-sharding-online-ddl.md)）及异地单元化 CRDT（[DATA-13](./13-multi-region-data-reconcile.md)）清晰分工，覆盖完整数据面协作链路。
 
@@ -46,8 +46,8 @@
 ![读写并发下 W+R>N 仍会先读新值再读旧值破坏线性一致](assets/23-leaderless-quorum-consistency/fig-03.svg)
 
 4. **破口四 · 部分写失败无回滚留半脏写**：要求 `W=2` 的写入仅在 `R1` 成功而 `R2, R3` 超时，协调者向客户端返回 `WriteTimeoutException`，但已落盘 `R1` 的 `v=2` 不会被回滚 [[2]](https://dataintensive.net/)。后续读命中 `R1` 会让“报错失败的写入”突然生效并经读修复扩散全环。
-5. **破口五 · 节点故障空盘重装或冷快照拉起**：持有最新值 `v=2` 的两台副本中若 `R2` 损毁并被误用空盘或旧快照顶回环上，有效新副本数跌至 `1 < W`，命中 `{R2, R3}` 的仲裁读立刻退回旧值 [[11]](https://cassandra.apache.org/doc/latest/cassandra/managing/operating/topo_changes.html)。
-6. **破口六 · 延迟读修复与墓碑超期引发僵尸复活**：删除以墓碑（Tombstone）落盘；若 `R3` 离线超过 `gc_grace_seconds`（默认 10 天），`R1, R2` 在 Compaction 中清掉墓碑后 `R3` 携旧活行回归，全集群会把已删数据重新复活 [[5]](https://cassandra.apache.org/doc/latest/cassandra/managing/operating/compaction/tombstones.html) [[6]](https://thelastpickle.com/blog/2016/07/27/about-deletes-and-tombstones.html)。
+5. **破口五 · 节点故障空盘重装或冷快照拉起**：持有最新值 `v=2` 的两台副本中若 `R2` 损毁并被误用空盘或旧快照顶回环上，有效新副本数跌至 `1 < W`，命中 `{R2, R3}` 的仲裁读立刻退回旧值 [[23]](https://cassandra.apache.org/doc/latest/cassandra/managing/operating/topo_changes.html)。
+6. **破口六 · 延迟读修复与墓碑超期引发僵尸复活**：删除以墓碑（Tombstone）落盘；若 `R3` 离线超过 `gc_grace_seconds`（默认 10 天），`R1, R2` 在 Compaction 中清掉墓碑后 `R3` 携旧活行回归，全集群会把已删数据重新复活 [[6]](https://cassandra.apache.org/doc/latest/cassandra/managing/operating/compaction/tombstones.html) [[24]](https://thelastpickle.com/blog/2016/07/27/about-deletes-and-tombstones.html)。
 
 ### 1.3 量化算术（Model 1）：PBS 概率有界陈旧度与仲裁延迟分布
 
@@ -116,11 +116,11 @@ $ python3 calc/23.py | sed -n '/MODEL 2a/,/MODEL 2b/p'
 
 ![Merkle 树深过浅放大千倍重传，过深则推高内存开销](assets/23-leaderless-quorum-consistency/fig-04.svg)
 
-在早期 Cassandra 1.2/2.0 默认上限 `d=15`（32,768 叶桶，单叶 2.000 MiB）下，单个坏键放大 2,048x，9.77 MiB 离散增量标脏 26.30% 叶桶并重传 16.83 GiB（1,765x）。过浅 `d=10` 更令 99.99% 叶桶标脏，退化为整段 64.00 GiB 全量拷贝（6,711x）。过深 `d=20` 虽压至 0.61 GiB（64x），但单树占 128.00 MiB 内存，叠加高 vnodes 与并发校验易挤爆堆触发长 STW GC。工程甜点在 `d=18`，即 Cassandra 3.11 默认的 `repair_session_max_tree_depth = 18`（单叶 0.250 MiB、重传 2.40 GiB、单树 32.00 MiB），或 Cassandra 4.0+ 按 `repair_session_space` 动态限深（CASSANDRA-14096）配合增量修复 [[35]](https://cassandra.apache.org/doc/latest/cassandra/managing/configuration/cass_yaml_file.html)。操作上全环各节点必须执行 `nodetool repair -pr`（仅修主负责令牌段，消除 3x 重复校验），日常用增量修复降低 I/O，同时周期性补跑 `nodetool repair --full` 备用保障静默盘错 [[4]](https://cassandra.apache.org/doc/latest/cassandra/managing/operating/repair.html)。
+在早期 Cassandra 1.2/2.0 默认上限 `d=15`（32,768 叶桶，单叶 2.000 MiB）下，单个坏键放大 2,048x，9.77 MiB 离散增量标脏 26.30% 叶桶并重传 16.83 GiB（1,765x）。过浅 `d=10` 更令 99.99% 叶桶标脏，退化为整段 64.00 GiB 全量拷贝（6,711x）。过深 `d=20` 虽压至 0.61 GiB（64x），但单树占 128.00 MiB 内存，叠加高 vnodes 与并发校验易挤爆堆触发长 STW GC。工程甜点在 `d=18`，即 Cassandra 3.11 默认的 `repair_session_max_tree_depth = 18`（单叶 0.250 MiB、重传 2.40 GiB、单树 32.00 MiB），或 Cassandra 4.0+ 按 `repair_session_space` 动态限深（CASSANDRA-14096）配合增量修复 [[5]](https://cassandra.apache.org/doc/latest/cassandra/managing/configuration/cass_yaml_file.html)。操作上全环各节点必须执行 `nodetool repair -pr`（仅修主负责令牌段，消除 3x 重复校验），日常用增量修复降低 I/O，同时周期性补跑 `nodetool repair --full` 备用保障静默盘错 [[4]](https://cassandra.apache.org/doc/latest/cassandra/managing/operating/repair.html)。
 
 ### 2.3 墓碑复活与读扫描放大算术（Model 2b）
 
-`DELETE`、写 `NULL` 与 `TTL` 过期都会向 SSTable 追加墓碑。墓碑物理清除须同时满足三道条件：存活时长超过 `gc_grace_seconds`（默认 864,000 s = 10 天）；所有含更旧同分区数据的 SSTable 共同参与本次 Compaction（旧大 SSTable 压底会长期阻断清理）；若启用 `only_purge_repaired_tombstones` 则还须已完成增量修复 [[5]](https://cassandra.apache.org/doc/latest/cassandra/managing/operating/compaction/tombstones.html) [[6]](https://thelastpickle.com/blog/2016/07/27/about-deletes-and-tombstones.html)。
+`DELETE`、写 `NULL` 与 `TTL` 过期都会向 SSTable 追加墓碑。墓碑物理清除须同时满足三道条件：存活时长超过 `gc_grace_seconds`（默认 864,000 s = 10 天）；所有含更旧同分区数据的 SSTable 共同参与本次 Compaction（旧大 SSTable 压底会长期阻断清理）；若启用 `only_purge_repaired_tombstones` 则还须已完成增量修复 [[6]](https://cassandra.apache.org/doc/latest/cassandra/managing/operating/compaction/tombstones.html) [[24]](https://thelastpickle.com/blog/2016/07/27/about-deletes-and-tombstones.html)。
 
 由此立下两条硬红线：全集群 `nodetool repair -pr` 周期必须严控在 `gc_grace_seconds` 以内（如每 7 天一轮），离线超 10 天节点禁直接重启回归须清盘替换；其次严禁把无主表当单分区高频删改队列。用 `calc/23.py` Model 2b 复算 100 条活行叠加 0..100,000 墓碑的读扫描放大（基线 1.20 ms，单墓碑 2.5 μs 与 `128 B` 瞬态堆）：
 
@@ -135,14 +135,14 @@ $ python3 calc/23.py | sed -n '/MODEL 2b/,/MODEL 3a/p'
   T=100000 | scan_amp=1001.0x | read_lat=251.20 ms | heap=12.21 MiB | abort_exception
 ```
 
-墓碑越过默认告警线 1,000 时扫描放大 11.0x（3.70 ms）；堆至 35,000 条时放大 351.0x、延迟飙至 88.70 ms（4.27 MiB 堆分配）。撞上 100,000 条熔断线（1,001.0x、251.20 ms、12.21 MiB）时，引擎直接抛出 `TombstoneOverwhelmingException` 护机 [[35]](https://cassandra.apache.org/doc/latest/cassandra/managing/configuration/cass_yaml_file.html)。治本需按时间桶分片并配 `TWCS` 整文件过期丢弃（见 [DATA-03](./03-compaction-gc-stall.md)）。
+墓碑越过默认告警线 1,000 时扫描放大 11.0x（3.70 ms）；堆至 35,000 条时放大 351.0x、延迟飙至 88.70 ms（4.27 MiB 堆分配）。撞上 100,000 条熔断线（1,001.0x、251.20 ms、12.21 MiB）时，引擎直接抛出 `TombstoneOverwhelmingException` 护机 [[5]](https://cassandra.apache.org/doc/latest/cassandra/managing/configuration/cass_yaml_file.html)。治本需按时间桶分片并配 `TWCS` 整文件过期丢弃（见 [DATA-03](./03-compaction-gc-stall.md)）。
 
 ### 2.4 从 LWW 静默丢写到 Lamport 时钟、版本向量与 Dotted Version Vectors
 
 副本收敛后保留哪一个值，取决于因果元数据能力：
 
-1. **物理时间戳 LWW**：每列仅占 `8 B`、天然收敛，但抹平了因果覆写与并发冲突，时钟偏移或并发写必然静默丢更新；若某节点时钟跳前 1 小时写入墓碑，随后整整 1 小时内的正常写入全被该未来墓碑吞噬 [[23]](https://aphyr.com/posts/294-call-me-maybe-cassandra)。
-2. **Lamport 逻辑时钟**：每节点维护单调对 `(counter, node_id)`，收消息时置 `max(local, remote) + 1` [[24]](https://lamport.azurewebsites.net/pubs/time-clocks.pdf)。若 `a -> b` 必有 `L(a) < L(b)`，可给出与因果一致的全序，但无法从 `L(x) < L(y)` 反推两事件究竟是因果先后还是并发冲突。
+1. **物理时间戳 LWW**：每列仅占 `8 B`、天然收敛，但抹平了因果覆写与并发冲突，时钟偏移或并发写必然静默丢更新；若某节点时钟跳前 1 小时写入墓碑，随后整整 1 小时内的正常写入全被该未来墓碑吞噬 [[25]](https://aphyr.com/posts/294-call-me-maybe-cassandra)。
+2. **Lamport 逻辑时钟**：每节点维护单调对 `(counter, node_id)`，收消息时置 `max(local, remote) + 1` [[26]](https://lamport.azurewebsites.net/pubs/time-clocks.pdf)。若 `a -> b` 必有 `L(a) < L(b)`，可给出与因果一致的全序，但无法从 `L(x) < L(y)` 反推两事件究竟是因果先后还是并发冲突。
 3. **版本向量（Version Vectors）与兄弟值（Siblings）**：为每个键记录各副本计数向量 $`V = \{r_1: c_1, \dots, r_N: c_N\}`$ [[1]](https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf)。若 $`V_b`$ 逐维支配 $`V_a`$ 则安全覆写；若互不包含则保留双份兄弟值交由客户端或 CRDT 合并（多主 CRDT 衔接 [DATA-13](./13-multi-region-data-reconcile.md)）。
 4. **点状版本向量（Dotted Version Vectors, DVV）**：经典服务端版本向量让多客户端经同一协调节点并发写时共享单一对象向量，分不清新写看过哪份旧兄弟值，诱发“兄弟值爆炸” [[8]](https://arxiv.org/abs/1011.5808) [[9]](https://docs.riak.com/riak/kv/latest/learn/concepts/causal-context/index.html)。Preguiça 等人（2010）提出的 DVV（Riak 2.0 起引入，新桶类型推荐启用 `dvv_enabled = true`）将每个兄弟值的唯一诞生点 Dot `{server_id, counter}` 与全局已知因果过去（Summary Vector）分离。写入到达时，凡被请求上下文涵盖的旧 Dot 立刻淘汰，仅保留真正并发的 Dot，既杜绝虚假兄弟值爆炸，又将元数据严格锁在副本数 $`O(N)`$ 内 [[8]](https://arxiv.org/abs/1011.5808) [[9]](https://docs.riak.com/riak/kv/latest/learn/concepts/causal-context/index.html)。
 
@@ -154,9 +154,9 @@ DDIA 第 6 章指出，分布式分区的两类隐藏尾延迟常在集群从个
 
 ![局部二级索引拖垮读尾延迟，全局二级索引转嫁异步写滞后](assets/23-leaderless-quorum-consistency/fig-05.svg)
 
-1. **文档分区局部二级索引（Local Index）**：以 Cassandra `2i` [[25]](https://cassandra.apache.org/doc/latest/cassandra/developing/cql/indexing/2i/2i-overview.html) 与 Cassandra 5.0 存储附着索引 `SAI` [[26]](https://cassandra.apache.org/doc/latest/cassandra/developing/cql/indexing/sai/sai-overview.html) 为代表。每个节点仅为本地主数据分区维护独立索引，其中 SAI 深度集成 Memtable/SSTable，压低磁盘开销并支持组合谓词与向量检索。写入完全在单分片同步完成；但只要查询未带主表分区键，协调者必须向全部 $`P`$ 个分片执行 Scatter-Gather 广播再归并。
-2. **词项分区全局二级索引（Global Index）**：以 ScyllaDB 默认 GSI（基于物化视图，以索引列为分区键、原主键为聚簇键）[[27]](https://docs.scylladb.com/manual/stable/cql/secondary-indexes.html) 与手动反查映射表（见 [DATA-11](./11-sharding-online-ddl.md)）为代表。查询直奔 1 个索引分片再回表点查，消除全环广播；代价是跨分片写更新默认异步执行，引入毫秒级索引滞后及异常分区下的基表-视图失步风险 [[27]](https://docs.scylladb.com/manual/stable/cql/secondary-indexes.html) [[22]](https://jepsen.io/analyses/scylla-4.2-rc3)。
-3. **同分区键局部二级索引（LSI）**：ScyllaDB 支持用双括号让二级索引共享基表分区键 [[28]](https://docs.scylladb.com/manual/stable/features/local-secondary-indexes.html)。基表与索引视图物理共置同一节点，Token-Aware 驱动实现零跨节点单跳本地读，且写入时同步更新索引（视图写失败即报错），是查询必带业务分区键（如租户/频道）时的最优解。
+1. **文档分区局部二级索引（Local Index）**：以 Cassandra `2i` [[27]](https://cassandra.apache.org/doc/latest/cassandra/developing/cql/indexing/2i/2i-overview.html) 与 Cassandra 5.0 存储附着索引 `SAI` [[28]](https://cassandra.apache.org/doc/latest/cassandra/developing/cql/indexing/sai/sai-overview.html) 为代表。每个节点仅为本地主数据分区维护独立索引，其中 SAI 深度集成 Memtable/SSTable，压低磁盘开销并支持组合谓词与向量检索。写入完全在单分片同步完成；但只要查询未带主表分区键，协调者必须向全部 $`P`$ 个分片执行 Scatter-Gather 广播再归并。
+2. **词项分区全局二级索引（Global Index）**：以 ScyllaDB 默认 GSI（基于物化视图，以索引列为分区键、原主键为聚簇键）[[29]](https://docs.scylladb.com/manual/stable/cql/secondary-indexes.html) 与手动反查映射表（见 [DATA-11](./11-sharding-online-ddl.md)）为代表。查询直奔 1 个索引分片再回表点查，消除全环广播；代价是跨分片写更新默认异步执行，引入毫秒级索引滞后及异常分区下的基表-视图失步风险 [[29]](https://docs.scylladb.com/manual/stable/cql/secondary-indexes.html) [[22]](https://jepsen.io/analyses/scylla-4.2-rc3)。
+3. **同分区键局部二级索引（LSI）**：ScyllaDB 支持用双括号让二级索引共享基表分区键 [[30]](https://docs.scylladb.com/manual/stable/features/local-secondary-indexes.html)。基表与索引视图物理共置同一节点，Token-Aware 驱动实现零跨节点单跳本地读，且写入时同步更新索引（视图写失败即报错），是查询必带业务分区键（如租户/频道）时的最优解。
 
 ### 3.2 量化算术（Model 3a）：Scatter-Gather 扇出尾延迟放大
 
@@ -181,7 +181,7 @@ $ python3 calc/23.py | sed -n '/MODEL 3a/,/MODEL 3b/p'
 
 ### 3.3 虚拟节点（vnodes）再平衡陷阱与双宕不可用概率（Model 3b）
 
-虚拟节点让每台物理节点认领 $`v`$ 个分散令牌段（`num_tokens`），简化扩容并加速并发流恢复 [[11]](https://cassandra.apache.org/doc/latest/cassandra/managing/operating/topo_changes.html)。但历史默认 `num_tokens = 256` 带来两大隐患：一是单机替换或 `repair` 卷入全环节点并拆碎 SSTable [[12]](https://thelastpickle.com/blog/2019/02/21/set-up-a-cluster-with-even-token-distribution.html)；二是把双节点同时故障的不可用概率拉满。
+虚拟节点让每台物理节点认领 $`v`$ 个分散令牌段（`num_tokens`），简化扩容并加速并发流恢复 [[23]](https://cassandra.apache.org/doc/latest/cassandra/managing/operating/topo_changes.html)。但历史默认 `num_tokens = 256` 带来两大隐患：一是单机替换或 `repair` 卷入全环节点并拆碎 SSTable [[12]](https://thelastpickle.com/blog/2019/02/21/set-up-a-cluster-with-even-token-distribution.html)；二是把双节点同时故障的不可用概率拉满。
 
 在 `RF=3`、`QUORUM`（`W=2, R=2`）下，任意令牌段只要同时失去 2/3 副本即不可用。$`M`$ 节点、每节点 $`v`$ 个令牌时，单令牌（$`v=1`$）每节点仅与 4 个近邻共享区间，精确双宕风险为 $`4/(M-1)`$；随机 $`v`$ 令牌全环共 $`M \cdot v`$ 个令牌边界，每处引入 2 条新节点相邻配对，落入 $`\binom{M}{2}`$ 对节点中：
 
@@ -201,7 +201,7 @@ $ python3 calc/23.py | sed -n '/MODEL 3b/,/MODEL 4/p'
 
 ![num_tokens=256 让 48 节点集群双宕机必丢仲裁](assets/23-leaderless-quorum-consistency/fig-06.svg)
 
-`num_tokens = 256` 使 48 与 96 节点集群任意两机同时故障丢仲裁概率恒为 100.00%。因此 Cassandra 4.0（CASSANDRA-13701）将默认降至 16，并建议超 50 节点停用 16、超 30 节点压至 `num_tokens = 4`。配合预测令牌分配 `allocate_tokens_for_local_replication_factor = 3`，可把 48 节点风险压回 28.87%（96 节点 15.50%）[[34]](https://cassandra.apache.org/doc/latest/cassandra/getting-started/production.html) [[35]](https://cassandra.apache.org/doc/latest/cassandra/managing/configuration/cass_yaml_file.html)。存量集群无法原地改 `num_tokens`，须借新数据中心迁环；ScyllaDB 则以 Raft 调度的动态 Tablets 模型从架构层替代静态令牌环 [[29]](https://docs.scylladb.com/manual/stable/architecture/tablets.html)。
+`num_tokens = 256` 使 48 与 96 节点集群任意两机同时故障丢仲裁概率恒为 100.00%。因此 Cassandra 4.0（CASSANDRA-13701）将默认降至 16，并建议超 50 节点停用 16、超 30 节点压至 `num_tokens = 4`。配合预测令牌分配 `allocate_tokens_for_local_replication_factor = 3`，可把 48 节点风险压回 28.87%（96 节点 15.50%）[[11]](https://cassandra.apache.org/doc/latest/cassandra/getting-started/production.html) [[5]](https://cassandra.apache.org/doc/latest/cassandra/managing/configuration/cass_yaml_file.html)。存量集群无法原地改 `num_tokens`，须借新数据中心迁环；ScyllaDB 则以 Raft 调度的动态 Tablets 模型从架构层替代静态令牌环 [[31]](https://docs.scylladb.com/manual/stable/architecture/tablets.html)。
 
 ## 第 4 章 · 一致性谱系与工程选型：线性一致性、因果一致性、会话保证与全序广播
 
@@ -209,17 +209,17 @@ DDIA 第 9 章将分布式一致性拉成一条清晰坐标轴，让架构评审
 
 ### 4.1 严格区分线性一致性与可串行化
 
-- **线性一致性（Linearizability）**：Herlihy & Wing（1990）定义的单对象实时新鲜度属性 [[30]](https://cs.brown.edu/people/mph/HerlihyW90/p463-herlihy.pdf)。系统对外呈现“单副本且每次读写立即生效”语义：写 `x=2` 返回后或任一读观察到 `x=2` 后，后续所有读都必须看到 `x=2` 或更新值。适用于锁、选主、全局唯一约束与跨通道依赖，但不防多键写偏斜。
+- **线性一致性（Linearizability）**：Herlihy & Wing（1990）定义的单对象实时新鲜度属性 [[32]](https://cs.brown.edu/people/mph/HerlihyW90/p463-herlihy.pdf)。系统对外呈现“单副本且每次读写立即生效”语义：写 `x=2` 返回后或任一读观察到 `x=2` 后，后续所有读都必须看到 `x=2` 或更新值。适用于锁、选主、全局唯一约束与跨通道依赖，但不防多键写偏斜。
 - **可串行化（Serializability）**：多对象事务隔离属性（见 [DATA-02](./02-mvcc-locks-isolation.md)），要求并发事务等价于某种串行顺序，但不强求该顺序匹配真实物理时间。
 - **严格可串行化（Strict Serializability）**：线性一致 + 可串行化叠加（如 Spanner / CockroachDB，见 [DATA-07](./07-clock-lease-fencing.md)、[DATA-12](./12-newsql-distributed-sql.md)）。
 
 ### 4.2 CAP 误读辨析与 PACELC 真实代价
 
-Gilbert & Lynch（2002）证明异步网络分区（P）下线性一致（C）与每非崩溃节点必有非错响应（A）不可兼得 [[31]](https://users.ece.cmu.edu/~adrian/731-sp04/readings/GL-cap.pdf)。工程界常把 CAP 误读为“三选二（选 CA）”，但分区是物理现实无法勾选关闭。Abadi（2012）的 PACELC 更贴近日常运维：发生分区（P）时权衡 A 与 C，平时无分区（E）时权衡延迟（L）与一致性（C）[[13]](https://www.cs.umd.edu/~abadi/papers/abadi-pacelc.pdf)。Dynamo / Cassandra / Riak 属 `PA/EL`，跨区 Raft 与 Paxos LWT 属 `PC/EC`：即便全年不断网，线性一致仍必付跨区同步 RTT。
+Gilbert & Lynch（2002）证明异步网络分区（P）下线性一致（C）与每非崩溃节点必有非错响应（A）不可兼得 [[33]](https://users.ece.cmu.edu/~adrian/731-sp04/readings/GL-cap.pdf)。工程界常把 CAP 误读为“三选二（选 CA）”，但分区是物理现实无法勾选关闭。Abadi（2012）的 PACELC 更贴近日常运维：发生分区（P）时权衡 A 与 C，平时无分区（E）时权衡延迟（L）与一致性（C）[[13]](https://www.cs.umd.edu/~abadi/papers/abadi-pacelc.pdf)。Dynamo / Cassandra / Riak 属 `PA/EL`，跨区 Raft 与 Paxos LWT 属 `PC/EC`：即便全年不断网，线性一致仍必付跨区同步 RTT。
 
 ### 4.3 低开销一致性保证：会话保证与因果一致性
 
-Terry 等人（1994）在 Bayou 中提出四条可组合会话保证，能在无主副本上以低代价堵住大部分体验漏洞 [[32]](https://www.cs.utexas.edu/~lorenzo/corsi/cs380d/papers/SessionGuaranteesBayou.pdf)：
+Terry 等人（1994）在 Bayou 中提出四条可组合会话保证，能在无主副本上以低代价堵住大部分体验漏洞 [[34]](https://www.cs.utexas.edu/~lorenzo/corsi/cs380d/papers/SessionGuaranteesBayou.pdf)：
 
 1. **读己之写（Read-Your-Writes）**：写入后立即可见自身修改（靠会话携带版本号或短窗粘滞副本）。
 2. **单调读（Monotonic Reads）**：同一会话不出现版本倒退（按用户粘滞副本或过滤低版本副本）。
@@ -236,7 +236,7 @@ Chandra & Toueg（1996）[[17]](https://www.cs.utexas.edu/~lorenzo/corsi/cs380d/
 
 ### 4.5 量化算术（Model 4）：跨区域线性一致 vs 因果一致的延迟与吞吐上限
 
-设同城 RTT 1.5 ms、本地 Commit Log `fsync` 0.8 ms、跨三区次近地域仲裁 RTT 35.0 ms。Cassandra 单分区 LWT（`IF NOT EXISTS`）默认走 `4-RTT` Paxos v1（`Prepare → Read → Propose → Commit`），4.1+/5.0 可选 `paxos_variant: v2` 压至 `2-RTT` [[15]](https://cassandra.apache.org/doc/latest/cassandra/developing/cql/dml.html) [[35]](https://cassandra.apache.org/doc/latest/cassandra/managing/configuration/cass_yaml_file.html)。ScyllaDB 将旧行读搭便车合进 `Prepare`，压至 `3-RTT` 并强制同步刷 Commit Log [[16]](https://docs.scylladb.com/manual/stable/features/lwt.html) [[36]](https://docs.scylladb.com/manual/stable/kb/lwt-differences.html)。用 `calc/23.py` Model 4 复算五档延迟与单热键串行吞吐上限：
+设同城 RTT 1.5 ms、本地 Commit Log `fsync` 0.8 ms、跨三区次近地域仲裁 RTT 35.0 ms。Cassandra 单分区 LWT（`IF NOT EXISTS`）默认走 `4-RTT` Paxos v1（`Prepare → Read → Propose → Commit`），4.1+/5.0 可选 `paxos_variant: v2` 压至 `2-RTT` [[15]](https://cassandra.apache.org/doc/latest/cassandra/developing/cql/dml.html) [[5]](https://cassandra.apache.org/doc/latest/cassandra/managing/configuration/cass_yaml_file.html)。ScyllaDB 将旧行读搭便车合进 `Prepare`，压至 `3-RTT` 并强制同步刷 Commit Log [[16]](https://docs.scylladb.com/manual/stable/features/lwt.html) [[35]](https://docs.scylladb.com/manual/stable/kb/lwt-differences.html)。用 `calc/23.py` Model 4 复算五档延迟与单热键串行吞吐上限：
 
 ```bash
 $ python3 calc/23.py | sed -n '/MODEL 4/,/MODEL 5/p'
@@ -260,11 +260,11 @@ $ python3 calc/23.py | sed -n '/MODEL 4/,/MODEL 5/p'
 
 ### 5.2 【厂商公告】Discord 从 177 节点 Cassandra 迁移至 72 节点 ScyllaDB（2023-03-06）
 
-2023 年 3 月 6 日，Discord 工程团队公布将数万亿消息库从 177 台 Cassandra（单机 4 TB）迁至 72 台 C++ Shard-per-Core ScyllaDB（单机 9 TB）的复盘 [[33]](https://discord.com/blog/how-discord-stores-trillions-of-messages)。原集群按 `(channel_id, bucket)` 分区，大频道热分区并发读叠加 JVM GC 停顿与昂贵 Compaction 导致频繁告警与尾延迟抖动。迁移末尾更撞上 Cassandra 中从未合并掉的巨型墓碑令牌段导致迁移器反复超时，手动 Compaction 清理墓碑后数秒内即收官。配合 Rust 数据服务层按一致性哈希路由做同键请求合并（Request Coalescing），历史消息读 `p99` 从 40–125 ms 降至平稳 15 ms，消息写 `p99` 从 5–70 ms 收敛至 5 ms [[33]](https://discord.com/blog/how-discord-stores-trillions-of-messages)。
+2023 年 3 月 6 日，Discord 工程团队公布将数万亿消息库从 177 台 Cassandra（单机 4 TB）迁至 72 台 C++ Shard-per-Core ScyllaDB（单机 9 TB）的复盘 [[36]](https://discord.com/blog/how-discord-stores-trillions-of-messages)。原集群按 `(channel_id, bucket)` 分区，大频道热分区并发读叠加 JVM GC 停顿与昂贵 Compaction 导致频繁告警与尾延迟抖动。迁移末尾更撞上 Cassandra 中从未合并掉的巨型墓碑令牌段导致迁移器反复超时，手动 Compaction 清理墓碑后数秒内即收官。配合 Rust 数据服务层按一致性哈希路由做同键请求合并（Request Coalescing），历史消息读 `p99` 从 40–125 ms 降至平稳 15 ms，消息写 `p99` 从 5–70 ms 收敛至 5 ms [[36]](https://discord.com/blog/how-discord-stores-trillions-of-messages)。
 
 ### 5.3 【公开事件·审计报告】Jepsen 对 Riak 宽松仲裁 / LWW 与 Cassandra 2.0 早期 LWT 的审计（2013）
 
-2013 年 Jepsen 故障注入实测留下两条典型基线。在 Riak `lww-sloppy-quorum`（默认 `allow-mult = false`）测试中，甚至在无分区的健康集群里并发写入 2,000 条全部返回成功确认，最终仅存活 566 条、永久丢失 1,434 条（71.7% 丢写率），改开兄弟值（`allow-mult = true`）并用 CRDT 合并才实现 100% 保留 [[7]](https://aphyr.com/posts/285-call-me-maybe-riak)。在 Cassandra 2.0.0 审计中，普通 LWW 集合写丢掉 `285 / 1,009` 条确认写（28.25%）。早期 `4-RTT` Paxos LWT 在无分区下即触发死锁，并暴露 `#6012`（单轮 Paxos 接受多提案致 `1%–5%` 丢写）与 `#6013`（高假阴性率）两个实现缺陷，后续均在社区修复 [[23]](https://aphyr.com/posts/294-call-me-maybe-cassandra)。
+2013 年 Jepsen 故障注入实测留下两条典型基线。在 Riak `lww-sloppy-quorum`（默认 `allow-mult = false`）测试中，甚至在无分区的健康集群里并发写入 2,000 条全部返回成功确认，最终仅存活 566 条、永久丢失 1,434 条（71.7% 丢写率），改开兄弟值（`allow-mult = true`）并用 CRDT 合并才实现 100% 保留 [[7]](https://aphyr.com/posts/285-call-me-maybe-riak)。在 Cassandra 2.0.0 审计中，普通 LWW 集合写丢掉 `285 / 1,009` 条确认写（28.25%）。早期 `4-RTT` Paxos LWT 在无分区下即触发死锁，并暴露 `#6012`（单轮 Paxos 接受多提案致 `1%–5%` 丢写）与 `#6013`（高假阴性率）两个实现缺陷，后续均在社区修复 [[25]](https://aphyr.com/posts/294-call-me-maybe-cassandra)。
 
 ### 5.4 【示意】48 节点无主 KV 集群复合故障量化推演（Model 5）
 
@@ -313,9 +313,9 @@ $ python3 calc/23.py | sed -n '/MODEL 4/,/MODEL 5/p'
 
 [4] Apache Cassandra Project. Anti-Entropy Repair (Apache Cassandra 5.0 Docs) [https://cassandra.apache.org/doc/latest/cassandra/managing/operating/repair.html](https://cassandra.apache.org/doc/latest/cassandra/managing/operating/repair.html)
 
-[5] Apache Cassandra Project. Tombstones (Apache Cassandra 5.0 Docs) [https://cassandra.apache.org/doc/latest/cassandra/managing/operating/compaction/tombstones.html](https://cassandra.apache.org/doc/latest/cassandra/managing/operating/compaction/tombstones.html)
+[5] Apache Cassandra Project. The cassandra.yaml Configuration File (Apache Cassandra 5.0 Docs) [https://cassandra.apache.org/doc/latest/cassandra/managing/configuration/cass_yaml_file.html](https://cassandra.apache.org/doc/latest/cassandra/managing/configuration/cass_yaml_file.html)
 
-[6] Alain Rodriguez. About Deletes and Tombstones in Cassandra (The Last Pickle, 2016) [https://thelastpickle.com/blog/2016/07/27/about-deletes-and-tombstones.html](https://thelastpickle.com/blog/2016/07/27/about-deletes-and-tombstones.html)
+[6] Apache Cassandra Project. Tombstones (Apache Cassandra 5.0 Docs) [https://cassandra.apache.org/doc/latest/cassandra/managing/operating/compaction/tombstones.html](https://cassandra.apache.org/doc/latest/cassandra/managing/operating/compaction/tombstones.html)
 
 [7] Kyle Kingsbury. Call Me Maybe: Riak (Aphyr, 2013-05-19) [https://aphyr.com/posts/285-call-me-maybe-riak](https://aphyr.com/posts/285-call-me-maybe-riak)
 
@@ -325,7 +325,7 @@ $ python3 calc/23.py | sed -n '/MODEL 4/,/MODEL 5/p'
 
 [10] Jeffrey Dean & Luiz André Barroso. The Tail at Scale (Communications of the ACM, Vol. 56, No. 2, 2013) [https://research.google/pubs/the-tail-at-scale/](https://research.google/pubs/the-tail-at-scale/)
 
-[11] Apache Cassandra Project. Adding, Replacing, Moving and Removing Nodes: Vnodes and num_tokens (Apache Cassandra 5.0 Docs) [https://cassandra.apache.org/doc/latest/cassandra/managing/operating/topo_changes.html](https://cassandra.apache.org/doc/latest/cassandra/managing/operating/topo_changes.html)
+[11] Apache Cassandra Project. Production Recommendations: Tokens (Apache Cassandra 5.0 Docs) [https://cassandra.apache.org/doc/latest/cassandra/getting-started/production.html](https://cassandra.apache.org/doc/latest/cassandra/getting-started/production.html)
 
 [12] Anthony Grasso. How To Set Up A Cluster With Even Token Distribution (The Last Pickle, 2019) [https://thelastpickle.com/blog/2019/02/21/set-up-a-cluster-with-even-token-distribution.html](https://thelastpickle.com/blog/2019/02/21/set-up-a-cluster-with-even-token-distribution.html)
 
@@ -349,33 +349,33 @@ $ python3 calc/23.py | sed -n '/MODEL 4/,/MODEL 5/p'
 
 [22] Kyle Kingsbury. Jepsen: Scylla 4.2-rc3 (Jepsen.io, 2020-12-23) [https://jepsen.io/analyses/scylla-4.2-rc3](https://jepsen.io/analyses/scylla-4.2-rc3)
 
-[23] Kyle Kingsbury. Call Me Maybe: Cassandra (Aphyr, 2013-09-25) [https://aphyr.com/posts/294-call-me-maybe-cassandra](https://aphyr.com/posts/294-call-me-maybe-cassandra)
+[23] Apache Cassandra Project. Adding, Replacing, Moving and Removing Nodes: Vnodes and num_tokens (Apache Cassandra 5.0 Docs) [https://cassandra.apache.org/doc/latest/cassandra/managing/operating/topo_changes.html](https://cassandra.apache.org/doc/latest/cassandra/managing/operating/topo_changes.html)
 
-[24] Leslie Lamport. Time, Clocks, and the Ordering of Events in a Distributed System (Communications of the ACM, Vol. 21, No. 7, 1978) [https://lamport.azurewebsites.net/pubs/time-clocks.pdf](https://lamport.azurewebsites.net/pubs/time-clocks.pdf)
+[24] Alain Rodriguez. About Deletes and Tombstones in Cassandra (The Last Pickle, 2016) [https://thelastpickle.com/blog/2016/07/27/about-deletes-and-tombstones.html](https://thelastpickle.com/blog/2016/07/27/about-deletes-and-tombstones.html)
 
-[25] Apache Cassandra Project. Secondary Indexes (2i) Overview (Apache Cassandra 5.0 Docs) [https://cassandra.apache.org/doc/latest/cassandra/developing/cql/indexing/2i/2i-overview.html](https://cassandra.apache.org/doc/latest/cassandra/developing/cql/indexing/2i/2i-overview.html)
+[25] Kyle Kingsbury. Call Me Maybe: Cassandra (Aphyr, 2013-09-25) [https://aphyr.com/posts/294-call-me-maybe-cassandra](https://aphyr.com/posts/294-call-me-maybe-cassandra)
 
-[26] Apache Cassandra Project. Storage-Attached Indexing (SAI) Overview (Apache Cassandra 5.0 Docs) [https://cassandra.apache.org/doc/latest/cassandra/developing/cql/indexing/sai/sai-overview.html](https://cassandra.apache.org/doc/latest/cassandra/developing/cql/indexing/sai/sai-overview.html)
+[26] Leslie Lamport. Time, Clocks, and the Ordering of Events in a Distributed System (Communications of the ACM, Vol. 21, No. 7, 1978) [https://lamport.azurewebsites.net/pubs/time-clocks.pdf](https://lamport.azurewebsites.net/pubs/time-clocks.pdf)
 
-[27] ScyllaDB Documentation. Global Secondary Indexes (ScyllaDB Manual) [https://docs.scylladb.com/manual/stable/cql/secondary-indexes.html](https://docs.scylladb.com/manual/stable/cql/secondary-indexes.html)
+[27] Apache Cassandra Project. Secondary Indexes (2i) Overview (Apache Cassandra 5.0 Docs) [https://cassandra.apache.org/doc/latest/cassandra/developing/cql/indexing/2i/2i-overview.html](https://cassandra.apache.org/doc/latest/cassandra/developing/cql/indexing/2i/2i-overview.html)
 
-[28] ScyllaDB Documentation. Local Secondary Indexes (ScyllaDB Manual) [https://docs.scylladb.com/manual/stable/features/local-secondary-indexes.html](https://docs.scylladb.com/manual/stable/features/local-secondary-indexes.html)
+[28] Apache Cassandra Project. Storage-Attached Indexing (SAI) Overview (Apache Cassandra 5.0 Docs) [https://cassandra.apache.org/doc/latest/cassandra/developing/cql/indexing/sai/sai-overview.html](https://cassandra.apache.org/doc/latest/cassandra/developing/cql/indexing/sai/sai-overview.html)
 
-[29] ScyllaDB Documentation. Data Distribution with Tablets (ScyllaDB Manual) [https://docs.scylladb.com/manual/stable/architecture/tablets.html](https://docs.scylladb.com/manual/stable/architecture/tablets.html)
+[29] ScyllaDB Documentation. Global Secondary Indexes (ScyllaDB Manual) [https://docs.scylladb.com/manual/stable/cql/secondary-indexes.html](https://docs.scylladb.com/manual/stable/cql/secondary-indexes.html)
 
-[30] Maurice P. Herlihy & Jeannette M. Wing. Linearizability: A Correctness Condition for Concurrent Objects (ACM TOPLAS, Vol. 12, No. 3, 1990) [https://cs.brown.edu/people/mph/HerlihyW90/p463-herlihy.pdf](https://cs.brown.edu/people/mph/HerlihyW90/p463-herlihy.pdf)
+[30] ScyllaDB Documentation. Local Secondary Indexes (ScyllaDB Manual) [https://docs.scylladb.com/manual/stable/features/local-secondary-indexes.html](https://docs.scylladb.com/manual/stable/features/local-secondary-indexes.html)
 
-[31] Seth Gilbert & Nancy A. Lynch. Brewer's Conjecture and the Feasibility of Consistent, Available, Partition-Tolerant Web Services (ACM SIGACT News, Vol. 33, No. 2, 2002) [https://users.ece.cmu.edu/~adrian/731-sp04/readings/GL-cap.pdf](https://users.ece.cmu.edu/~adrian/731-sp04/readings/GL-cap.pdf)
+[31] ScyllaDB Documentation. Data Distribution with Tablets (ScyllaDB Manual) [https://docs.scylladb.com/manual/stable/architecture/tablets.html](https://docs.scylladb.com/manual/stable/architecture/tablets.html)
 
-[32] Douglas B. Terry et al. Session Guarantees for Weakly Consistent Replicated Data (IEEE PDIS, 1994) [https://www.cs.utexas.edu/~lorenzo/corsi/cs380d/papers/SessionGuaranteesBayou.pdf](https://www.cs.utexas.edu/~lorenzo/corsi/cs380d/papers/SessionGuaranteesBayou.pdf)
+[32] Maurice P. Herlihy & Jeannette M. Wing. Linearizability: A Correctness Condition for Concurrent Objects (ACM TOPLAS, Vol. 12, No. 3, 1990) [https://cs.brown.edu/people/mph/HerlihyW90/p463-herlihy.pdf](https://cs.brown.edu/people/mph/HerlihyW90/p463-herlihy.pdf)
 
-[33] Bo Ingram. How Discord Stores Trillions of Messages (Discord Engineering Blog, 2023-03-06) [https://discord.com/blog/how-discord-stores-trillions-of-messages](https://discord.com/blog/how-discord-stores-trillions-of-messages)
+[33] Seth Gilbert & Nancy A. Lynch. Brewer's Conjecture and the Feasibility of Consistent, Available, Partition-Tolerant Web Services (ACM SIGACT News, Vol. 33, No. 2, 2002) [https://users.ece.cmu.edu/~adrian/731-sp04/readings/GL-cap.pdf](https://users.ece.cmu.edu/~adrian/731-sp04/readings/GL-cap.pdf)
 
-[34] Apache Cassandra Project. Production Recommendations: Tokens (Apache Cassandra 5.0 Docs) [https://cassandra.apache.org/doc/latest/cassandra/getting-started/production.html](https://cassandra.apache.org/doc/latest/cassandra/getting-started/production.html)
+[34] Douglas B. Terry et al. Session Guarantees for Weakly Consistent Replicated Data (IEEE PDIS, 1994) [https://www.cs.utexas.edu/~lorenzo/corsi/cs380d/papers/SessionGuaranteesBayou.pdf](https://www.cs.utexas.edu/~lorenzo/corsi/cs380d/papers/SessionGuaranteesBayou.pdf)
 
-[35] Apache Cassandra Project. The cassandra.yaml Configuration File (Apache Cassandra 5.0 Docs) [https://cassandra.apache.org/doc/latest/cassandra/managing/configuration/cass_yaml_file.html](https://cassandra.apache.org/doc/latest/cassandra/managing/configuration/cass_yaml_file.html)
+[35] ScyllaDB Documentation. How does ScyllaDB LWT Differ from Apache Cassandra? (ScyllaDB Manual) [https://docs.scylladb.com/manual/stable/kb/lwt-differences.html](https://docs.scylladb.com/manual/stable/kb/lwt-differences.html)
 
-[36] ScyllaDB Documentation. How does ScyllaDB LWT Differ from Apache Cassandra? (ScyllaDB Manual) [https://docs.scylladb.com/manual/stable/kb/lwt-differences.html](https://docs.scylladb.com/manual/stable/kb/lwt-differences.html)
+[36] Bo Ingram. How Discord Stores Trillions of Messages (Discord Engineering Blog, 2023-03-06) [https://discord.com/blog/how-discord-stores-trillions-of-messages](https://discord.com/blog/how-discord-stores-trillions-of-messages)
 
 ---
 
