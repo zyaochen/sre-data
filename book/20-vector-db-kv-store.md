@@ -10,7 +10,7 @@
 - **跨机 KV 池须遵守「链式前缀块哈希 + `Pin` 租约 + 树形驱逐」三项约定**。按 256 tokens 分块时，寻址键须递归纳入模型规格与父块哈希防错位 [[12]](https://arxiv.org/abs/2407.00079) [[13]](https://docs.vllm.ai/en/stable/design/prefix_caching/)，单边 RDMA 读持 `Pin` 租约防脏读，并自叶向根淘汰防孤儿废块 [[14]](https://arxiv.org/abs/2312.07104)。同样 512 GiB 池在 MHA 70B 仅存 819 块，在 GQA `128 KiB/token` 档存 16,384 块 [[15]](https://arxiv.org/abs/2305.13245)，在 DeepSeek MLA 下跃升至 30,552 块 [[16]](https://arxiv.org/abs/2412.19437)。
 - **跨机拉取 KV 须围绕「重算盈亏平衡线」做带宽水位熔断**。`32K` Prompt 命中前 `30K`（3.66 GiB / 3.93 GB）时，200 Gbps RDMA 以 180 ms 拉取加 70 ms 增量算将 TTFT 从 1,150 ms 压至 250 ms（省 78%，第 3.3 节示意算例）。Mooncake 实验亦表明总带宽高于 100 Gbps 时平均 TTFT 明显低于重算基线 [[12]](https://arxiv.org/abs/2407.00079)，而拥塞 25 Gbps TCP 拉取达 1,850 ms（总 1,920 ms），须在逼近本地重算耗时前熔断回退。
 
-本文横跨全书四个数据维度：吞吐与放大涵盖 HNSW 空间放大、DiskANN 跳读、段合并与 KV 传输带宽（见 [DATA-01](./01-btree-lsm-wal.md)、[DATA-03](./03-compaction-gc-stall.md)）；分片与恢复涵盖租户子图拆分、前缀亲和路由与快照冷启动（见 [DATA-11](./11-sharding-online-ddl.md)、[DATA-18](./18-object-storage-ec-cache.md)）。持久与事务涵盖流式 WAL、墓碑位图可见性与链式哈希校验（见 [DATA-02](./02-mvcc-locks-isolation.md)、[DATA-05](./05-corruption-backup-pitr.md)）；复制与共识涵盖 `Pin` 租约安全界与元数据一致（见 [DATA-07](./07-clock-lease-fencing.md)、[DATA-14](./14-redis-cache-anomalies.md)）。GPU 注意力算子、单机 PagedAttention、RoCEv2 无损网络与 NVMe 块层详见 [`从 0 开始 vLLM`](https://zyaochen.github.io/zero-to-vllm/)、[`从 0 开始 SGLang`](https://zyaochen.github.io/zero-to-sglang/)、[`从 0 开始 GPU 优化`](https://zyaochen.github.io/zero-to-gpu/)、[`SRE-Network`](https://zyaochen.github.io/sre-network/) 与 [`SRE-System`](https://zyaochen.github.io/sre-system/)。
+本文横跨全书四个数据维度：吞吐与放大涵盖 HNSW 空间放大、DiskANN 跳读、段合并与 KV 传输带宽（见 [DATA-01](./01-btree-lsm-wal.md)、[DATA-03](./03-compaction-gc-stall.md)）；分片与恢复涵盖租户子图拆分、前缀亲和路由与快照冷启动（见 [DATA-11](./11-sharding-online-ddl.md)、[DATA-18](./18-object-storage-ec-cache.md)）。持久与事务涵盖流式 WAL、墓碑位图可见性与链式哈希校验（见 [DATA-02](./02-mvcc-locks-isolation.md)、[DATA-05](./05-corruption-backup-pitr.md)）；复制与共识涵盖 `Pin` 租约安全界与元数据一致（见 [DATA-07](./07-clock-lease-fencing.md)、[DATA-14](./14-redis-cache-anomalies.md)）。GPU 注意力算子、单机 PagedAttention、RoCEv2 无损网络与 NVMe 块层详见 `从 0 开始 vLLM`、`从 0 开始 SGLang`、`从 0 开始 GPU 优化`、`SRE-Network` 与 `SRE-System`。
 
 ![向量检索与推理 KV 池共享内存、闪存与 RDMA 基础设施](assets/20-vector-db-kv-store/fig-01.svg)
 
@@ -74,7 +74,7 @@ vectors 572.20 GiB + graph 11.92 GiB = 584.13 GiB (SQ8 154.97 GiB), KV pool 16,3
 
 ![三类 ANN 索引在内存成本、NVMe 依赖与召回间的取舍](assets/20-vector-db-kv-store/fig-03.svg)
 
-对照百毫秒级服务预算：`IVF-PQ` 占原向量 `2%–5%` 内存、p99 2–8 ms，受限于 0.82–0.90 有损召回，仅作低成本粗筛 [[17]](https://arxiv.org/abs/1702.08734)。`HNSW（含 SQ8）` 占 `FP32 > 1.05x / SQ8 0.27x`，以 0.98+ 召回与 0.8–3.0 ms p99 成为千万至亿级在线首选，前提是控制内存防缺页 [[2]](https://qdrant.tech/documentation/manage-data/quantization/)。`DiskANN Vamana` 占 `2%–4%` 内存、Recall@10 0.95+、p99 3.0–10.0 ms，但单查 24–32 次跳读（2,000 QPS 需约 4.8 万–6.4 万随机读 IOPS）强依赖本地直连 NVMe（块层细节见 [`SRE-System`](https://zyaochen.github.io/sre-system/)）。
+对照百毫秒级服务预算：`IVF-PQ` 占原向量 `2%–5%` 内存、p99 2–8 ms，受限于 0.82–0.90 有损召回，仅作低成本粗筛 [[17]](https://arxiv.org/abs/1702.08734)。`HNSW（含 SQ8）` 占 `FP32 > 1.05x / SQ8 0.27x`，以 0.98+ 召回与 0.8–3.0 ms p99 成为千万至亿级在线首选，前提是控制内存防缺页 [[2]](https://qdrant.tech/documentation/manage-data/quantization/)。`DiskANN Vamana` 占 `2%–4%` 内存、Recall@10 0.95+、p99 3.0–10.0 ms，但单查 24–32 次跳读（2,000 QPS 需约 4.8 万–6.4 万随机读 IOPS）强依赖本地直连 NVMe（块层细节见 `SRE-System`）。
 
 ## 第 2 章 · 混合标量过滤断连与流式段合并：前后置失效、Growing 段积压与 pgvector 构建内存
 
@@ -132,8 +132,8 @@ CREATE INDEX CONCURRENTLY idx_doc_chunks_emb_hnsw
 
 不同于存百字节字符串的 Redis（见 [DATA-14](./14-redis-cache-anomalies.md)），KV 块单块体积达数十至数百 MiB，直接卡在首字生成关键路径上。生产级 KV 池分三级构建 [[12]](https://arxiv.org/abs/2407.00079) [[24]](https://github.com/ai-dynamo/dynamo)：
 
-1. **L1 GPU HBM 块表（`3–8 TB/s`）**：驻留活跃 Decode 会话与最热系统提示词块，算子零拷贝直读（见 [`从 0 开始 vLLM`](https://zyaochen.github.io/zero-to-vllm/)、[`从 0 开始 SGLang`](https://zyaochen.github.io/zero-to-sglang/)）。
-2. **L2 本机锁页 DRAM 池**：`PCIe Gen5 x16` 带宽约 64 GB/s，单机容量 `256 GiB–1 TiB`，承接 L1 换出块并注册为 RDMA `MR`。L2 须用 `cudaHostAlloc` / `mmap(MAP_LOCKED)` 或大页预锁页（Pinned）：可换页内存无法供 GPU DMA 与 RoCEv2 网卡（`lkey`/`rkey`）直读，回退内核 Bounce Buffer 会令带宽折半；同时锁页池须 < 70% 物理 RAM，避免挤占宿主内核内存（见 [`SRE-System`](https://zyaochen.github.io/sre-system/)）。
+1. **L1 GPU HBM 块表（`3–8 TB/s`）**：驻留活跃 Decode 会话与最热系统提示词块，算子零拷贝直读。
+2. **L2 本机锁页 DRAM 池**：`PCIe Gen5 x16` 带宽约 64 GB/s，单机容量 `256 GiB–1 TiB`，承接 L1 换出块并注册为 RDMA `MR`。L2 须用 `cudaHostAlloc` / `mmap(MAP_LOCKED)` 或大页预锁页（Pinned）：可换页内存无法供 GPU DMA 与 RoCEv2 网卡（`lkey`/`rkey`）直读，回退内核 Bounce Buffer 会令带宽折半；同时锁页池须 < 70% 物理 RAM，避免挤占宿主内核内存。
 3. **L3 跨机 DRAM + 本地 NVMe 共享池**：经 200–400 Gbps RDMA 与 6–14 GB/s NVMe GDS 汇聚数十至数百 TiB 容量，由全局目录聚合多机锁页内存与本地 NVMe（GPUDirect Storage 免页缓存），支撑跨轮次长文档共享 [[12]](https://arxiv.org/abs/2407.00079)。
 
 ### 3.2 链式前缀块哈希、Pin 引用租约与树形级联驱逐协议
@@ -168,7 +168,7 @@ $$V_{\text{hit}} = L_{\text{hit}} \times B_{\text{tok}}, \qquad T_{\text{pull}} 
 
 ![32K 上下文 RDMA 拉取 KV 比全量重算省 78% 首字延迟](assets/20-vector-db-kv-store/fig-07.svg)
 
-对照上图刻度（`0, 250, 500, 1000, 1150, 1500, 1920 ms`），客户端须内置实时带宽水位熔断 [[12]](https://arxiv.org/abs/2407.00079)：依据网卡在途队列估算 $`\hat{T}_{\text{pull}} + T_{\text{inc}} \ge 0.85 \times T_{\text{recomp}}`$ 时立即放弃拉取、回退本地 GPU Prefill（RoCEv2 PFC/ECN 调优见 [`SRE-Network`](https://zyaochen.github.io/sre-network/)）。
+对照上图刻度（`0, 250, 500, 1000, 1150, 1500, 1920 ms`），客户端须内置实时带宽水位熔断 [[12]](https://arxiv.org/abs/2407.00079)：依据网卡在途队列估算 $`\hat{T}_{\text{pull}} + T_{\text{inc}} \ge 0.85 \times T_{\text{recomp}}`$ 时立即放弃拉取、回退本地 GPU Prefill（RoCEv2 PFC/ECN 调优见 `SRE-Network`）。
 
 ## 第 4 章 · 生产选型准则、容量规划与黄金 SLI：自适应过滤切换线、四类架构 KV 定容与六项指标
 
@@ -202,7 +202,7 @@ $$B_{\text{tok}}^{\text{MHA/GQA}} = 2 \times L \times n_{\text{kv}} \times d_h \
 
 ### 4.3 向量检索引擎与推理 KV 存储池六项黄金 SLI
 
-将两套有状态组件的运行水位收拢为六项核心 SLI（采集管线见 [`SRE-Observability`](https://zyaochen.github.io/sre-observability/)）：
+将两套有状态组件的运行水位收拢为六项核心 SLI（采集管线见 `SRE-Observability`）：
 
 | 黄金 SLI 指标 | 采集来源与含义 | 健康水位 | 告警与熔断红线 |
 |---|---|---|---|

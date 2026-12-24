@@ -159,7 +159,7 @@ $ psql -Atc "SELECT datname, checksum_failures FROM pg_stat_database WHERE check
 硬件未饱和却周期停写，源于引擎流控减速带或串行同步屏障：
 1. **LSM-Tree Write Stall**：刷盘快于后台合并时，`L0 >= 20`（默认 `level0_slowdown_writes_trigger`）触发 `delayed_write_rate` 限速，未配 rate limiter 时默认 16 MiB/s，合并欠债继续累积时还会进一步压低，`L0 >= 36` 则完全停写。查 RocksDB `LOG` 的 `Stalling writes`，调高后台合并并发与 `Rate Limiter`（见 [DATA-03](./03-compaction-gc-stall.md)）。
 2. **PostgreSQL `XID` 迫近回卷或 `SubTransSLRU` 争用**：`XID` 逼近 $`2^{31}`$ 剩不足 300 万 时强制停写。单事务同时打开的子事务超过 64 个时，由于每个后端在共享内存里仅缓存 64 个 subxid，查询须回查 `pg_subtrans`，进而引发 `SubTransSLRU` 争用（见 [DATA-02](./02-mvcc-locks-isolation.md)、[DATA-03](./03-compaction-gc-stall.md)）。
-3. **慢盘 `fsync` 串行锁**：云盘限速或脏页触及 `dirty_ratio` 令单次 `fdatasync` 卡 200 ms，组提交队列即同步冻结（见 [DATA-01](./01-btree-lsm-wal.md) 与 [`SRE-System` SYS-04](https://zyaochen.github.io/sre-system/04-vfs-block-nvme/)）。
+3. **慢盘 `fsync` 串行锁**：云盘限速或脏页触及 `dirty_ratio` 令单次 `fdatasync` 卡 200 ms，组提交队列即同步冻结（见 [DATA-01](./01-btree-lsm-wal.md) 与 `SRE-System` SYS-04）。
 
 ### 3.2 症状 ②：QPS 未涨甚至下跌，连接池却在 5 s 内 100% 耗尽
 
@@ -292,8 +292,6 @@ $ psql -Atc "SELECT datname, checksum_failures FROM pg_stat_database WHERE check
 
 - [DATA-00｜索引｜SRE-Data：地图、篇目与阅读路径](./README.md)：回到五层有状态架构全景图与分场景跳读路线。
 - [DATA-22｜索引｜数据工程算术速查：七组公式、适用条件与复算脚本](./22-data-arithmetic.md)：用 `tools/arith.py` 逐项复算放大倍数、连接池排队、PITR `RTO`、租约安全界与纠删码带宽。
-- 兄弟卷 [`SRE-System` SYS-21](https://zyaochen.github.io/sre-system/21-system-runbook-index/) 与 [`SRE-Network` NET-21](https://zyaochen.github.io/sre-network/21-runbook-outage-index/)：下沉排查内核 `dirty_ratio`、NVMe 超时、NUMA 换页或跨机房 BGP/RDMA 丢包。
-- 兄弟卷 [`SRE-RunBook`](https://zyaochen.github.io/sre-runbook/)：查阅 On-call 事故指挥、无指责复盘与混沌演练规范。
 
 ## 参考文献
 

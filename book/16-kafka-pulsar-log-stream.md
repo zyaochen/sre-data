@@ -89,7 +89,7 @@ $ kafka-configs.sh --bootstrap-server kafka-1:9092 --entity-type topics --entity
 ```
 
 1. **`8 B` 稀疏索引 $`O(\log N)`$ 定位**：每累积写入 `4096 B`（4 KiB）才向 `.index` 写一条 `(4 B relOffset, 4 B position)`。查询位点时先跳表选段，再对 `mmap` 的 `.index` 二分查找 $`O(\log N)`$ 定位最近物理偏移，最后顺序扫最多 4 KiB 命中目标批次（`log.index.interval.bytes` 默认 4096 [[1]](https://kafka.apache.org/documentation/#brokerconfigs)）。过期回收直接 `unlink()` 最老封存段，零墓碑、零写放大（对比 [DATA-03](./03-compaction-gc-stall.md)）。
-2. **`sendfile` 零拷贝与堆外驻留**：Broker 将 JVM Heap 压在 6–8 GiB 防 GC 停顿，把剩余内存全让给 OS `Page Cache` [[5]](https://kafka.apache.org/documentation/#design)。明文消费调 `FileChannel.transferTo()`（Linux `sendfile()`），将传统 4 次上下文切换和 4 次拷贝压缩为由网卡 SG-DMA 直接从页缓存把压缩块（`zstd`/`lz4`）推向网卡，全程 0 磁盘读、0 CPU 拷贝。启用 TLS 后 Kafka 不再走 `sendfile`，官方文档写明不支持内核态 `SSL_sendfile`，块层原理见 [`SRE-System`](https://zyaochen.github.io/sre-system/)。
+2. **`sendfile` 零拷贝与堆外驻留**：Broker 将 JVM Heap 压在 6–8 GiB 防 GC 停顿，把剩余内存全让给 OS `Page Cache` [[5]](https://kafka.apache.org/documentation/#design)。明文消费调 `FileChannel.transferTo`（Linux `sendfile`），将传统 4 次上下文切换和 4 次拷贝压缩为由网卡 SG-DMA 直接从页缓存把压缩块（`zstd`/`lz4`）推向网卡，全程 0 磁盘读、0 CPU 拷贝。启用 TLS 后 Kafka 不再走 `sendfile`，官方文档写明不支持内核态 `SSL_sendfile`，块层原理见 `SRE-System`。
 
 ### 2.2 【示意】页缓存热尾窗口与冷积压读污染算术：`arith.py kafka_lag` 定量推导
 

@@ -10,7 +10,7 @@
 - **ES 节点宜锁定 `-Xms` = `-Xmx`，且低于压缩指针阈值（官方：多数系统 26 GB 安全，部分系统可到 30 GB）**。跨过 31 GiB 后 32 位 Compressed OOPs 失效并退回 64 位指针：按引用开销约 18% 估算，32 GiB 堆等效容量只有约 26.2 GiB（比 31 GiB 少约 4.8 GiB），约到 38 GiB 才追平；Elastic 旧版指南估计更保守，需 40–50 GB 堆 [[7]](https://www.elastic.co/guide/en/elasticsearch/guide/current/heap-sizing.html) [[8]](https://www.elastic.co/docs/reference/elasticsearch/jvm-settings)。
 - **日志流可把 `refresh_interval` 放宽到 30s 提升写入速度，四级冷热分层把旧数据按时间下沉到更便宜的介质** [[9]](https://www.elastic.co/docs/deploy-manage/production-guidance/optimize-performance/indexing-speed) [[10]](https://www.elastic.co/docs/manage-data/lifecycle/index-lifecycle-management)。
 
-本文重点覆盖全书四个数据维度中的吞吐与放大（MergeTree 归并、Lucene 合并与 Mutation 写放大）和分片与恢复（分片膨胀收敛、ILM 冷热迁移与可搜索快照）。同时联动持久与事务，涵盖攒批与 `translog` 刷盘 RPO（见 [DATA-01](./01-btree-lsm-wal.md)），以及复制与共识中的 Keeper 块去重与 Master `ClusterState`（见 [DATA-06](./06-raft-paxos-quorum.md)、[DATA-08](./08-etcd-zk-controlplane.md)）。全篇上承消息流削峰（见 [DATA-16](./16-kafka-pulsar-log-stream.md)），下接对象存储与湖仓架构（见 [DATA-18](./18-object-storage-ec-cache.md)、[DATA-19](./19-lakehouse-training-data.md)），采集管线见 [`SRE-Observability`](https://zyaochen.github.io/sre-observability/)。
+本文重点覆盖全书四个数据维度中的吞吐与放大（MergeTree 归并、Lucene 合并与 Mutation 写放大）和分片与恢复（分片膨胀收敛、ILM 冷热迁移与可搜索快照）。同时联动持久与事务，涵盖攒批与 `translog` 刷盘 RPO（见 [DATA-01](./01-btree-lsm-wal.md)），以及复制与共识中的 Keeper 块去重与 Master `ClusterState`（见 [DATA-06](./06-raft-paxos-quorum.md)、[DATA-08](./08-etcd-zk-controlplane.md)）。全篇上承消息流削峰（见 [DATA-16](./16-kafka-pulsar-log-stream.md)），下接对象存储与湖仓架构（见 [DATA-18](./18-object-storage-ec-cache.md)、[DATA-19](./19-lakehouse-training-data.md)），采集管线见 `SRE-Observability`。
 
 ![列式颗粒与倒排段各司其职，写合并与分片元数据是核心瓶颈](assets/17-olap-search-engines/fig-01.svg)
 

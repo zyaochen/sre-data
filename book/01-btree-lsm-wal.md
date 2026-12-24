@@ -199,7 +199,7 @@ serial 500.0 TPS, group(x128) 64000.0 TPS, WAL 31.25 MiB/s
 
 ## 第 4 章 · 内核 I/O 路径抉择：`O_DIRECT`、`mmap` 陷阱与 `fsync` 错误吃吞
 
-存储引擎的数据页读写与 WAL 落盘均须穿过 Linux VFS 与页缓存，块层与回写水位细节见 [`SRE-System`](https://zyaochen.github.io/sre-system/)。选错内核 I/O 路径，轻则浪费半数内存，重则在磁盘瞬断时静默毁库。
+存储引擎的数据页读写与 WAL 落盘均须穿过 Linux VFS 与页缓存，块层与回写水位细节见 `SRE-System`。选错内核 I/O 路径，轻则浪费半数内存，重则在磁盘瞬断时静默毁库。
 
 ### 4.1 三种文件 I/O 路径全维度对比：为何自管缓冲池多选 `O_DIRECT`
 
@@ -260,7 +260,6 @@ Crotty、Leis 与 Pavlo 在 CIDR 2022 论文 [[9]](https://db.cs.cmu.edu/mmap-ci
 - [DATA-08｜共识与协调｜元数据控制面高可用：etcd BoltDB 配额锁死、碎片压缩、Watch 内存风暴与 ZooKeeper 会话闪断](./08-etcd-zk-controlplane.md)：剖析写时拷贝（CoW）B+Tree + `mmap` 引擎 BoltDB 在 8 GiB 配额下的运作方式与碎片压缩边界。
 - [DATA-10｜数据库与多活｜主从复制与高可用切换：半同步退化、复制延迟雪崩、GTID 无损选主与代理层防脑裂](./10-mysql-pg-replication-ha.md)：将单机双 1 组提交延伸至跨机半同步复制与并行回放。
 - [DATA-22｜索引｜数据工程算术速查：七组公式、适用条件与复算脚本](./22-data-arithmetic.md)：汇总本篇 `btree`、`lsm_waf`、`wal_sync`、`bloom` 四套算式及适用前提。
-- 兄弟系列 [`SRE-System`](https://zyaochen.github.io/sre-system/)：Linux VFS 页缓存回写水位（`dirty_ratio`）、`io_uring`、NVMe FTL 垃圾回收与 `TLB Shootdown` 微架构原理见该书存储与内存卷。
 
 ## 参考文献
 

@@ -260,7 +260,6 @@ HLC 用二元组 `(l, c)` 表示时间戳：`l` 记录迄今见过的最大物�
 - [DATA-13｜数据库与多活｜异地多活数据面：单元化分片路由、CRDT/LWW 双向同步冲突、CDC 延迟保护机制与跨地域对账](./13-multi-region-data-reconcile.md)：拆解跨区双写下 LWW 丢数机理、CRDT 收敛边界与准实时对账修复。
 - [DATA-15｜缓存与流存储｜缓存与数据库一致性：Cache-Aside 并发脏写、延迟双删盲区、CDC 异步失效与 Lease 租约保护机制](./15-cache-db-consistency.md)：看缓存层如何借 Lease 租约令牌消除读写并发回填脏数据。
 - [DATA-22｜索引｜数据工程算术速查：七组公式、适用条件与复算脚本](./22-data-arithmetic.md)：汇总 `raft_lease` 公式适用前提及全书核心算术速查。
-- 兄弟系列 [`SRE-System`](https://zyaochen.github.io/sre-system/) 与 [`SRE-Network`](https://zyaochen.github.io/sre-network/)：Linux `vDSO` 与 KVM 调度细节见 `SRE-System`；数据中心 PTP 硬件时间戳交换网络见 `SRE-Network`。
 
 ## 参考文献
 

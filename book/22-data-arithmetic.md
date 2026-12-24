@@ -478,8 +478,6 @@ vectors 286.10 GiB + graph 11.92 GiB = 298.02 GiB (SQ8 83.45 GiB), KV pool 16,38
 
 - [DATA-00｜索引｜SRE-Data：地图、篇目与阅读路径](./README.md)：按五层数据栈与线上症状检索全书 20 篇底层机制。
 - [DATA-21｜索引｜数据面排障 Runbook 总表与数据故障案例库](./21-data-runbook-index.md)：黄金五分钟数据面止血定界顺序与 18 例数据故障案例库。
-- [`SRE-System` · SYS-22 系统工程算术速查](https://zyaochen.github.io/sre-system/22-system-arithmetic/)：单机 CPU 流水线、USL 扩展律、页缓存脏页墙、NVMe 磨损寿命与 PCIe/NUMA 算术。
-- [`SRE-Network`](https://zyaochen.github.io/sre-network/)：跨地域 RTT 光速下界、带宽时延积（BDP）与 RDMA 无损网络水线核算。
 
 ## 参考文献
 
