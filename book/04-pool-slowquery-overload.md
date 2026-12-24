@@ -32,7 +32,7 @@
 
 1. **进程私有内存开销**：PostgreSQL 采用每连接一进程（Process-per-Connection）。在启用 `huge_pages` 等合理配置下，单条连接常驻内存低于 2 MiB，Andres Freund 据此认为内存不是连接扩展的主瓶颈。但长连接访问大量表后，系统表缓存（Relcache / Catcache）会持续膨胀（他用 10 万张表测得约 593 MB）[[3]](https://www.citusdata.com/blog/2020/10/08/analyzing-connection-scalability/)。若 5,000 连接并发触发排序或哈希连接，多倍 `work_mem`（`5,000 × 16 MiB ≈ 78 GiB`）极易触发 OOM Killer。
 2. **快照与轻量锁（LWLock）争用**：Andres Freund 在 PostgreSQL 12 上实测指出，瓶颈集中在 `GetSnapshotData()` 构建快照时遍历全局 `ProcArray` [[3]](https://www.citusdata.com/blog/2020/10/08/analyzing-connection-scalability/)。偶发查询连接从 100 涨到 5,000 时，单活跃连接 TPS 从 29,074 跌到 9,807（约 `−66%`），48 个活跃连接的总 TPS 跌约 33%；PostgreSQL 14 已改进快照扩展性。
-3. **上下文切换墙与通用可扩展性定律（USL）**：16 核机器上千级活跃线程争抢 CPU 会冲刷 L1/L2 缓存，调度细节见 `SRE-System` SYS-02。Neil Gunther 的 USL 公式刻画了这一吞吐倒挂 [[15]](https://doi.org/10.1007/978-3-540-31010-5)：
+3. **上下文切换墙与通用可扩展性定律（USL）**：16 核机器上千级活跃线程争抢 CPU 会冲刷 L1/L2 缓存。Neil Gunther 的 USL 公式刻画了这一吞吐倒挂 [[15]](https://doi.org/10.1007/978-3-540-31010-5)：
 
 $$C(N) = \frac{N}{1 + \alpha (N - 1) + \beta N (N - 1)}$$
 

@@ -10,7 +10,7 @@
 - **间隙锁（Gap Lock）互相兼容，恰是高并发「先查后插」死锁的直接诱因**。InnoDB `RR` 用左开右闭 Next-Key 锁防幻读 [[11]](https://dev.mysql.com/doc/refman/8.4/en/innodb-locking.html)。两笔事务对同一空隙 `(10, 20)` 申请的排他 Gap 锁互不排斥，双双通过 `SELECT ... FOR UPDATE` 后并发 `INSERT` 申请插入意向锁互等，便会报出 `ERROR 1213` [[12]](https://dev.mysql.com/doc/refman/8.4/en/innodb-deadlocks.html)。
 - **并发防护应按「同键争用度 × 不变量跨度」选型，切勿仅靠裸快照读扣款**。单行高争用选 `READ COMMITTED` + 原子条件 `UPDATE ... WHERE bal >= ?`；跨行低争用选 PostgreSQL / CockroachDB SSI + 客户端 40001 重试 [[13]](https://dl.acm.org/doi/10.1145/1620585.1620587) [[14]](https://www.vldb.org/pvldb/vol5/p1850_danrkports_vldb2012.pdf)；跨行高争用则在汇总父行加 `SELECT ... FOR UPDATE`。
 
-本文把全书四个数据维度落到并发引擎层。持久与事务界定各级隔离的异常边界与锁协议。复制与共识阐明 `READ COMMITTED` 需配对 `binlog_format=ROW`（见 [DATA-10](./10-mysql-pg-replication-ha.md)），以及本地锁向分布式事务的延伸，详见 [DATA-09](./09-2pc-saga-outbox.md) 与 [DATA-12](./12-newsql-distributed-sql.md)。吞吐与放大核算长快照导致的空间与读放大，衔接后台回收停顿（见 [DATA-03](./03-compaction-gc-stall.md)）。分片与恢复厘清大事务回滚与 MDL 锁链对在线 DDL 和切流 RTO 的约束（见 [DATA-11](./11-sharding-online-ddl.md)）。内核态 Futex 锁见 `SRE-System`，通用止血组织见 `SRE-RunBook`。
+本文把全书四个数据维度落到并发引擎层。持久与事务界定各级隔离的异常边界与锁协议。复制与共识阐明 `READ COMMITTED` 需配对 `binlog_format=ROW`（见 [DATA-10](./10-mysql-pg-replication-ha.md)），以及本地锁向分布式事务的延伸，详见 [DATA-09](./09-2pc-saga-outbox.md) 与 [DATA-12](./12-newsql-distributed-sql.md)。吞吐与放大核算长快照导致的空间与读放大，衔接后台回收停顿（见 [DATA-03](./03-compaction-gc-stall.md)）。分片与恢复厘清大事务回滚与 MDL 锁链对在线 DDL 和切流 RTO 的约束（见 [DATA-11](./11-sharding-online-ddl.md)）。
 
 | 章节 | 回答的线上核心问题 | 关键引擎机制与指标 | 首选诊断入口 |
 |---|---|---|---|

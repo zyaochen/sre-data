@@ -10,7 +10,7 @@
 - **裸读 Leader 内存无法保证线性一致，`ReadIndex` 用 0 磁盘写与 1 次轻量心跳 RTT 换无时钟假设强一致读**。旧主被隔离进少数派窗口期内直读内存会返回陈旧值 [[7]](https://dl.acm.org/doi/10.1145/78969.78972) [[8]](https://jepsen.io/analyses/etcd-3.4.3)。`ReadIndex` 记录 `commitIndex`，经一轮多数派心跳验主、待 `appliedIndex >= readIndex` 后返回，并支持 `Follower Read` 由从库就近分担读流量 [[9]](https://github.com/etcd-io/raft/blob/main/README.md) [[10]](https://docs.pingcap.com/tidb/stable/follower-read/)。
 - **生产应开启 `Pre-Vote` 与 `CheckQuorum`，不要一次性切入多节点成员配置**。单向断连孤岛若未开 `Pre-Vote` 会把任期空刷至 104 并在愈合时逼退 `Term 4` 现主 [[6]](https://web.stanford.edu/~ouster/cgi-bin/papers/OngaroPhD.pdf) [[11]](https://blog.cloudflare.com/a-byzantine-failure-in-the-real-world/)。3 扩 5 应先以无投票权 `Learner` 追快照，再拆成两次单节点 `ConfChange` 升格，阻断双多数派脑裂 [[5]](https://raft.github.io/raft.pdf) [[12]](https://etcd.io/docs/v3.5/learning/design-learner/)。
 
-本文是全书复制与共识维度的奠基篇。它承接单机 `WAL / fsync` 与快照恢复（见 [DATA-01](./01-btree-lsm-wal.md) 与 [DATA-05](./05-corruption-backup-pitr.md)），为时钟租约与 Fencing Token（见 [DATA-07](./07-clock-lease-fencing.md)）、etcd / ZooKeeper 控制面治理（见 [DATA-08](./08-etcd-zk-controlplane.md)）及分布式 SQL 多分片共识（见 [DATA-12](./12-newsql-distributed-sql.md)）提供协议基础。底层路由收敛见 `SRE-Network`。
+本文是全书复制与共识维度的奠基篇。它承接单机 `WAL / fsync` 与快照恢复（见 [DATA-01](./01-btree-lsm-wal.md) 与 [DATA-05](./05-corruption-backup-pitr.md)），为时钟租约与 Fencing Token（见 [DATA-07](./07-clock-lease-fencing.md)）、etcd / ZooKeeper 控制面治理（见 [DATA-08](./08-etcd-zk-controlplane.md)）及分布式 SQL 多分片共识（见 [DATA-12](./12-newsql-distributed-sql.md)）提供协议基础。
 
 ![多数派共识靠任期单调、日志匹配、本任期提交与读屏障闭合](assets/06-raft-paxos-quorum/fig-01.svg)
 
