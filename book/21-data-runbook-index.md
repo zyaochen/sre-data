@@ -159,7 +159,7 @@ $ psql -Atc "SELECT datname, checksum_failures FROM pg_stat_database WHERE check
 硬件未饱和却周期停写，源于引擎流控减速带或串行同步屏障：
 1. **LSM-Tree Write Stall**：刷盘快于后台合并时，`L0 >= 20`（默认 `level0_slowdown_writes_trigger`）触发 `delayed_write_rate` 限速，未配 rate limiter 时默认 16 MiB/s，合并欠债继续累积时还会进一步压低，`L0 >= 36` 则完全停写。查 RocksDB `LOG` 的 `Stalling writes`，调高后台合并并发与 `Rate Limiter`（见 [DATA-03](./03-compaction-gc-stall.md)）。
 2. **PostgreSQL `XID` 迫近回卷或 `SubTransSLRU` 争用**：`XID` 逼近 $`2^{31}`$ 剩不足 300 万 时强制停写。单事务同时打开的子事务超过 64 个时，由于每个后端在共享内存里仅缓存 64 个 subxid，查询须回查 `pg_subtrans`，进而引发 `SubTransSLRU` 争用（见 [DATA-02](./02-mvcc-locks-isolation.md)、[DATA-03](./03-compaction-gc-stall.md)）。
-3. **慢盘 `fsync` 串行锁**：云盘限速或脏页触及 `dirty_ratio` 令单次 `fdatasync` 卡 200 ms，组提交队列即同步冻结（见 [DATA-01](./01-btree-lsm-wal.md) 与 `SRE-System` SYS-04）。
+3. **慢盘 `fsync` 串行锁**：云盘限速或脏页触及 `dirty_ratio` 令单次 `fdatasync` 卡 200 ms，组提交队列即同步冻结。
 
 ### 3.2 症状 ②：QPS 未涨甚至下跌，连接池却在 5 s 内 100% 耗尽
 

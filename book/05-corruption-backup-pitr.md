@@ -10,7 +10,7 @@
 - **开启并行预取可将 2048 GiB 库 RTO 从串行 409.6 min 压至 117.0 min**。在 512 MiB/s 快照拉取、128 GiB 待回放 WAL 与 8 MiB/s 增量写入下，单线程冷读回放（16 MiB/s）会卡在 8192 s 回放加 12288 s 追平。开启 `recovery_prefetch` 推上 64 MiB/s 后，总 RTO 收敛至 117.0 min [[8]](https://www.postgresql.org/docs/17/continuous-archiving.html) [[9]](https://www.postgresql.org/docs/17/runtime-config-wal.html)。滞后 3600 s 的延迟备库更可将单表误删缩短为分钟级截停 [[10]](https://dev.mysql.com/doc/refman/8.0/en/replication-delayed.html)。
 - **未经跨账号 WORM 锁死与周级恢复沙箱验证的备份等同于零备份**。归档应单向投递至独立云账号，并开启保留期 30 天的 S3 Object Lock `Compliance` 合规锁与独立 KMS 密钥 [[11]](https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html) [[12]](https://doi.org/10.6028/NIST.SP.800-209)。同时每周自动拉起隔离沙箱实测 RTO 并完成全表行数 100% 对账。
 
-本文对应全书四个数据维度中的持久与事务（端到端页校验和与模糊热备前滚约定，承接 [DATA-01](./01-btree-lsm-wal.md) 与 [DATA-02](./02-mvcc-locks-isolation.md)）及分片与恢复（PITR RTO 核算、延迟备库截停与不可变防毁）。内容同时关联后台回收冻结（见 [DATA-03](./03-compaction-gc-stall.md)），以及主从高可用与纠删码重建，见 [DATA-10](./10-mysql-pg-replication-ha.md)、[DATA-13](./13-multi-region-data-reconcile.md) 与 [DATA-18](./18-object-storage-ec-cache.md)。通用事故指挥与密钥体系见 `SRE-RunBook` 与 `SRE-Security`。
+本文对应全书四个数据维度中的持久与事务（端到端页校验和与模糊热备前滚约定，承接 [DATA-01](./01-btree-lsm-wal.md) 与 [DATA-02](./02-mvcc-locks-isolation.md)）及分片与恢复（PITR RTO 核算、延迟备库截停与不可变防毁）。内容同时关联后台回收冻结（见 [DATA-03](./03-compaction-gc-stall.md)），以及主从高可用与纠删码重建，见 [DATA-10](./10-mysql-pg-replication-ha.md)、[DATA-13](./13-multi-region-data-reconcile.md) 与 [DATA-18](./18-object-storage-ec-cache.md)。
 
 ![端到端校验和、连续归档与对象锁闭合三类数据防线](assets/05-corruption-backup-pitr/fig-01.svg)
 

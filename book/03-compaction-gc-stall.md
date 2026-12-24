@@ -60,7 +60,7 @@ leveled WAF 32.0x / SAF 1.11x, tiered WAF 5.0x / SAF 10.0x
 
 ### 1.3 合并抢占前台 I/O：SILK 削峰填谷机制与生产 `RateLimiter` 限流
 
-后台合并太慢会停写，跑得太猛又会塞满 NVMe 提交队列（块层机制见 `SRE-System` SYS-04），把前台 4 KiB 点查 `p99` 从 < 2 ms 推到 50–150 ms。USENIX ATC 2019 的 SILK 给出了削峰填谷准则：按离前台阻塞的远近排定后台优先级，借流量波谷偿还深层合并债务 [[4]](https://www.usenix.org/conference/atc19/presentation/balmau)：
+后台合并太慢会停写，跑得太猛又会塞满 NVMe 提交队列，把前台 4 KiB 点查 `p99` 从 < 2 ms 推到 50–150 ms。USENIX ATC 2019 的 SILK 给出了削峰填谷准则：按离前台阻塞的远近排定后台优先级，借流量波谷偿还深层合并债务 [[4]](https://www.usenix.org/conference/atc19/presentation/balmau)：
 
 ![SILK 按前台负载削峰填谷，消除 L0→L1 合并引发的尾延迟尖峰](assets/03-compaction-gc-stall/fig-03.svg)
 
