@@ -72,25 +72,6 @@
 | CephFS / Lustre / 3FS 元数据 MDS 锁风暴、小文件把 100 GB/s OST 打成 1 GB/s 或 Checkpoint 饿死 DataLoader | DATA-25 | DATA-18、DATA-19 |
 | 值班被叫醒需要在 5 分钟内完成数据面止血定界，或设计数据库切换、恢复与对账混沌演练 | DATA-21 | 对应篇目的最后一章 |
 
-## 与我其他系列的分工
-
-| 主题 | 在这里（[SRE-Data](https://zyaochen.github.io/sre-data/)） | 在别处 |
-|---|---|---|
-| SLO 错误预算、On-call 事故指挥、变更灰度校验与容灾演练组织框架 | 落到有状态存储的 RPO/RTO 核算、选主防脑裂、PITR 演练与跨机房数据对账 | [SRE-RunBook](https://zyaochen.github.io/sre-runbook/) |
-| 网卡收发包协议栈、机房 Clos/eBGP、跨洋骨干、Anycast 与 RDMA 无损网络 | 只讲网络分区、跨区 RTT 与带宽对共识法定人数、复制追赶、纠删码重建与 KV 传输的约束 | [SRE-Network](https://zyaochen.github.io/sre-network/) |
-| Linux 内核调度、虚拟内存与页缓存回写、NVMe 块层、cgroups v2 与 GPU 节点硬件自愈 | 从存储引擎文件布局（B+Tree 页、LSM SSTable、WAL 段、Direct I/O 与 mmap）往上讲 | [SRE-System](https://zyaochen.github.io/sre-system/) |
-| 零信任身份认证、mTLS 证书轮换、KMS 信封加密、数据库脱敏审计与供应链安全 | 只讲存储校验和、租约 Fencing 与逻辑误删恢复，认证授权与密钥防线直接外链 | [SRE-Security](https://zyaochen.github.io/sre-security/) |
-| 指标/日志/链路采集管线、OpenTelemetry 采样、告警降噪与根因定位平台 | DATA-17 专讲 ClickHouse 与 Elasticsearch 作为列式与倒排引擎本身的合并、分片与冷热分层 | [SRE-Observability](https://zyaochen.github.io/sre-observability/) |
-| 限流、弃载、重试、熔断、自动扩缩、配置推送、渐进发布、功率封顶与全局切流的运行时控制 | DATA-04、DATA-08 只讲连接池与元数据控制面的过载保护，通用限流、重试预算、熔断与扩缩控制环外链 | [SRE-Control](https://zyaochen.github.io/sre-control/) |
-| 供电链、UPS 与柴发、制冷与热余量、物理故障域、硬件故障率与维修完整链路 | DATA-05、DATA-18 只讲介质损坏在存储层的校验、修复与纠删码重建，磁盘故障率、机房故障域与供电制冷外链 | [SRE-Facility](https://zyaochen.github.io/sre-facility/) |
-| GPU 算力池化、万卡训练容错与检查点、在线推理显存与 PD 分离、模型网关与 Agent 防失控 | DATA-18–20 聚焦对象存储、湖仓语料与向量/KV 存储引擎，上层 AI 平台编排外链 | [SRE-AI Infra](https://zyaochen.github.io/sre-ai-infra/) |
-| JVM/Go/Python/Node.js 运行时、应用消费端背压、异步任务幂等与持久化工作流 | DATA-04、DATA-09、DATA-16 聚焦数据库/消息队列服务端引擎，应用进程内并发与客户端外链 | [SRE-Runtime](https://zyaochen.github.io/sre-runtime/) |
-| IaC 状态与漂移、CI/CD 交付流水线、GitOps 多集群治理、容量压测与区域级冷启动 | DATA-08、DATA-11 只讲 etcd 存储与在线 DDL，平台交付与全栈冷启动自举外链 | [SRE-Platform](https://zyaochen.github.io/sre-platform/) |
-| 全球 CDN 多级缓存、Origin Shield、边缘最终一致性 KV、端侧离线同步与 95 计费 FinOps | DATA-14、DATA-15 讲机房内 Redis 缓存与数据库一致性，机房外边缘缓存与端侧同步外链 | [SRE-Edge](https://zyaochen.github.io/sre-edge/) |
-| 1978–2026 分布式共识、复制、事务、锁与形式化验证（TLA+/DST/Jepsen）的理论推演与 Python 仿真 | 本书聚焦线上存储引擎排障、参数算术与值班 Runbook，算法代际起源、反例推导与企业源码级分叉外链姊妹卷 | [分布式算法演进录](https://zyaochen.github.io/distributed-algorithms/) |
-| 22 起跨层大停机逐分钟解剖、50 道开放架构推演题与 TLA+/DES 形式化验证仿真 | 本书聚焦线上排障、定量算术与值班 Runbook，跨层全栈事故、评审推演与可执行形式化仿真外链其余四卷编外体系 | [世界级生产事故解剖录](https://zyaochen.github.io/outage-anatomy/)、[SRE 架构评审与故障推演](https://zyaochen.github.io/sre-review-drills/)、[可靠性形式化验证与故障仿真](https://zyaochen.github.io/reliability-verification/)、[生产故障现场取证与排障实录](https://zyaochen.github.io/sre-debugging-labs/) |
-| GPU 算子核函数与 vLLM / SGLang 推理引擎内部注意力页表、调度器实现 | DATA-18 至 DATA-20 专讲对象存储纠删码、湖仓训练语料供给、HNSW/DiskANN 与跨机分布式 KV 存储池 | [从 0 开始 GPU 优化](https://zyaochen.github.io/zero-to-gpu/)、[从 0 开始 vLLM](https://zyaochen.github.io/zero-to-vllm/)、[从 0 开始 SGLang](https://zyaochen.github.io/zero-to-sglang/) |
-
 ## 限制
 
 - **事实与数字全部来自公开资料**：数据库与存储系统官方文档、SIGMOD / VLDB / SOSP / OSDI / FAST 论文、Jepsen 一致性测试报告，以及公开发布的故障复盘报告；每处事实带内联引用，可直接核查。各篇案例章节多数按公开文档描述的机制构造，场景与数字为示意，章首注明哪些是公开事故。

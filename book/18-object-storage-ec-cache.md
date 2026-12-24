@@ -76,7 +76,7 @@ overhead 1.33x, repair read 240.0 TB, bandwidth 88.89 Gbps, ~17.4 nines durabili
 
 ![单块 16 TB 硬盘 4 小时重建，RS(8+4) 瞬时拉起 71.11 Gbps 跨架读流](assets/18-object-storage-ec-cache/fig-03.svg)
 
-对照图 3 中 25 Gbps 机架后台限速红线（双 100 Gbps ToR 留约 25% 后台带宽，拓扑见 [`SRE-Network`](https://zyaochen.github.io/sre-network/)），两条工程定律清晰可见：
+对照图 3 中 25 Gbps 机架后台限速红线（双 100 Gbps ToR 留约 25% 后台带宽，拓扑见 `SRE-Network`），两条工程定律清晰可见：
 
 - **强求极短修复窗口会自造网络雪崩**。16 TB 盘在 `RS(8+4)` 下 4h 全速重建需拉满 71.11 Gbps；20 TB 盘配 `RS(12+4)` 在 6h 修复需读取 240.0 TB、带宽冲上 88.89 Gbps；即便 `RS(6+3)` 全速 4h 修复（读取 96.0 TB）也达 53.33 Gbps，全部超过单机架后台配额。若整机 36 块盘离线立即并发重建，流量更会放大数十倍。
 - **`m=4` 的容错裕度足以「以时间换带宽」**。将 `RS(8+4)` 修复窗从 4h 放宽至 24h 限速修复（仍读取 128.0 TB），跨架带宽从 71.11 Gbps 骤降至 11.85 Gbps，持久性仍高达 15.8 个 9，远超 3 副本 4h 修复的 11.7 个 9。
@@ -195,7 +195,7 @@ JuiceFS [[8]](https://juicefs.com/docs/community/architecture/) 在对象存储�
 
 1. **三级切块（Chunk / Slice / Block）** [[8]](https://juicefs.com/docs/community/architecture/)：文件逻辑按 64 MiB Chunk 寻址，连续写入生成不可变 Slice 并按 4 MiB Block 对齐落入对象存储，兼顾底层对象大块吞吐与小切片读取时更低的读放大。
 2. **微秒级寻址与本地 RAID0 直返**：开训前先跑 `juicefs warmup -p 32` 并发预热消除首轮冷读（`-p` 并发数官方默认 50，本例取 32） [[9]](https://juicefs.com/docs/community/guide/cache/)。训练时 `DataLoader` 调 `read()` 经 FUSE 或 SDK 转发，查 Redis / TiKV 元数据集群解析 Chunk 与 Slice（< 0.5 ms）。命中本地 NVMe RAID0 缓存目录后以 3.5–12.0 GB/s 直返（稳态命中率 > 98%）；未命中才发起 4 MiB 对齐 `Range GET` 回源并异步回填。
-3. **元数据容量与 FUSE 容器 OOM 防护**：单机 Redis 仅适于文件数 < 1 亿（约 30–50 GiB 内存），亿级以上宜用 TiKV（见 [DATA-12](./12-newsql-distributed-sql.md)）。FUSE 挂载容器须预留 `>= 8–16 GiB` 内存，读场景加 `--read-only`（小文件写场景开 `--writeback`），防止高并发预读缓冲触发 cgroups OOM Kill（见 [`SRE-System`](https://zyaochen.github.io/sre-system/)）并报 `Transport endpoint is not connected (ENOTCONN)`。
+3. **元数据容量与 FUSE 容器 OOM 防护**：单机 Redis 仅适于文件数 < 1 亿（约 30–50 GiB 内存），亿级以上宜用 TiKV（见 [DATA-12](./12-newsql-distributed-sql.md)）。FUSE 挂载容器须预留 `>= 8–16 GiB` 内存，读场景加 `--read-only`（小文件写场景开 `--writeback`），防止高并发预读缓冲触发 cgroups OOM Kill并报 `Transport endpoint is not connected (ENOTCONN)`。
 
 ### 4.2 LRU 循环扫描颠簸（Cyclic Scan Thrashing）算术与分布式一致性哈希缓存池
 
@@ -241,7 +241,7 @@ $ juicefs warmup -p 32 /mnt/jfs/datasets/multimodal_14t/ && juicefs stats /mnt/j
 ![AWS S3 US-EAST-1 索引子系统误摘超量节点，重启全量校验拖长恢复至 4 小时](assets/18-object-storage-ec-cache/fig-08.svg)
 
 - **`09:37 PST`（命令参数输错）**：排查 S3 计费系统推进偏慢时，本意摘除计费流程所依赖子系统的少量服务器，因参数手误摘掉大批同时支撑 Index 与 Placement 两个子系统的服务器。
-- **`11:37 PST`（状态大盘恢复更新）**：大量容量被摘除导致 Index 与 Placement 子系统均须全量重启，重启期间 S3 无法服务请求。官方状态大盘（SHD）因管理控制台依赖 Amazon S3，直到 `11:37 PST` 才恢复逐服务状态更新（期间改用 Twitter 与 SHD 横幅通报，自依赖反模式见 [`SRE-RunBook`](https://zyaochen.github.io/sre-runbook/)）。
+- **`11:37 PST`（状态大盘恢复更新）**：大量容量被摘除导致 Index 与 Placement 子系统均须全量重启，重启期间 S3 无法服务请求。官方状态大盘（SHD）因管理控制台依赖 Amazon S3，直到 `11:37 PST` 才恢复逐服务状态更新（期间改用 Twitter 与 SHD 横幅通报，自依赖反模式见 `SRE-RunBook`）。
 - **（冷重启触发全量校验）**：Index 子系统全量冷重启，由于对象规模较上次重启已增长很多，重启服务并运行元数据完整性校验的耗时超出预期。
 - **`13:18 PST`–`13:54 PST`（分级恢复）**：`12:26 PST` 索引子系统恢复部分 `GET`/`LIST`/`DELETE` 服务，`13:18 PST` 索引子系统完全恢复，`13:54 PST` `PUT` 随 Placement 子系统恢复完成（自 `09:37` 起共 4 小时 17 分钟）。事后 AWS 改造摘机工具以限制摘除速率并防跌破法定容量，重启索引子系统分区拆分计划，并将 SHD 管理台迁至多区域运行 [[11]](https://aws.amazon.com/message/41926/)。
 
