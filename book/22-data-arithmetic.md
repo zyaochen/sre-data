@@ -453,6 +453,13 @@ vectors 286.10 GiB + graph 11.92 GiB = 298.02 GiB (SQ8 83.45 GiB), KV pool 16,38
 
 ---
 
+### 8.2 增补篇算术入口：`DATA-25` 与 `DATA-26`
+
+| 篇号 | 核心算术模型 | 一键复算命令 | 代表性实算拐点 |
+| --- | --- | --- | --- |
+| [DATA-25](./25-parallel-fs-metadata-sre.md) | MDS 元数据内存墙、Cap Recall 比率与小文件写放大 | `python3 tools/arith.py run 25` / `python3 calc/25.py` | 1 亿活跃文件下 CephFS 全载需 286.10 GiB、Lustre 需 143.05 GiB；64 GiB MDS 缓存仅容纳 2,237 万 inode（4.47 倍超载触发 Cap Recall 风暴） |
+| [DATA-26](./26-major-db-upgrade-cloud-disk-burst.md) | DB 大版本升级停机/回滚不对称、逻辑复制 WAL 堆积与云盘突发积分 | `python3 tools/arith.py ebs_burst 200 2400` / `python3 tools/arith.py run 26` | 4 TiB 库 `pg_upgrade --link` 停机 7.33 min 但不可逆（回滚 RTO 174.76 min），逻辑复制配反向同步停机 4.5 s 且回滚 RPO=0；80 MiB/s 全量拷贝 14.56 h 产生 1,280 GiB WAL（2.5 倍击穿 512 GiB 上限） |
+
 ## 第 9 章 · Runbook：数据架构评审与容量估算防翻车 12 条核对清单
 
 变更与投产签字前，按下方四维分流树定位 `tools/arith.py` 子命令逐项验算：
