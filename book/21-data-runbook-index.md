@@ -267,6 +267,13 @@ $ psql -Atc "SELECT datname, checksum_failures FROM pg_stat_database WHERE check
 
 ---
 
+### 5.4 增补篇清单索引：`DATA-25` 与 `DATA-26`
+
+| 篇号 | 核心故障域 | 首条只读定界命令 | 关键检查点（各 12 项） |
+| --- | --- | --- | --- |
+| [DATA-25](./25-parallel-fs-metadata-sre.md) | 并行文件系统 MDS 元数据与 AI 混合负载 | `ceph tell mds.* perf dump` / `lfs df -ih` | MDS 缓存与 Cap Recall 风暴、热目录单 MDT 锁倾斜、小文件 RPC 占比与 OST 条带对齐 |
+| [DATA-26](./26-major-db-upgrade-cloud-disk-burst.md) | 数据库大版本升级与云盘突发积分耗尽 | `pg_stat_replication_slots` / 云盘 `BurstBalance` | T+30 min 可逆回滚门禁、`glibc` 排序规则与 `amcheck` 校验、逻辑复制 WAL 槽上限与云盘 IOPS 断崖 |
+
 ## 第 6 章 · Runbook：有状态数据面季度巡检、灾备演练与变更上线总校验机制清单
 
 有状态 SRE 须按五步流程将每次复盘固化为自动化准入校验与季度盲测：
